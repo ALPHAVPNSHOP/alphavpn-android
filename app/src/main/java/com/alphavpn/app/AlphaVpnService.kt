@@ -9,17 +9,23 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.VpnService
+import android.net.TrafficStats
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import java.io.File
+import java.net.InetAddress
+import java.net.NetworkInterface
+import java.util.Collections
 import java.util.Locale
 
 class AlphaVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
+    private var tunInterfaceName: String? = null
+    private var noCountersLogged = false
     private val trafficHandler = Handler(Looper.getMainLooper())
     private var trafficMonitoring = false
     private var foregroundStarted = false
@@ -74,6 +80,7 @@ class AlphaVpnService : VpnService() {
             CrashLog.step("establish")
             val pfd = builder.establish() ?: throw IllegalStateException("VPN не разрешён системой")
             tun = pfd
+            tunInterfaceName = findTunInterfaceName()
 
             val yml = File(filesDir, "hev.yml")
             yml.writeText(
@@ -98,6 +105,11 @@ class AlphaVpnService : VpnService() {
 
     private fun beginTrafficMonitoring() {
         val initial = readTunCounters()
+        noCountersLogged = false
+        if (initial == null) {
+            AppEventLog.record(this, "ТРАФИК", "Не удалось определить счётчики TUN-интерфейса; проверяем повторно")
+            noCountersLogged = true
+        }
         baselineRx = initial?.first ?: 0L
         baselineTx = initial?.second ?: 0L
         previousRx = baselineRx
@@ -142,15 +154,31 @@ class AlphaVpnService : VpnService() {
      * RX is traffic delivered from the VPN userspace tunnel to device apps;
      * TX is traffic sent by device apps into the tunnel.
      */
+    private fun findTunInterfaceName(): String? {
+        return try {
+            NetworkInterface.getByInetAddress(InetAddress.getByName("198.18.0.1"))?.name
+        } catch (_: Exception) { null }
+    }
+
     private fun readTunCounters(): Pair<Long, Long>? {
         return try {
+            val interfaceName = tunInterfaceName ?: findTunInterfaceName()?.also { tunInterfaceName = it }
+            if (interfaceName != null) {
+                val rx = TrafficStats.getRxBytes(interfaceName)
+                val tx = TrafficStats.getTxBytes(interfaceName)
+                if (rx >= 0L && tx >= 0L) return Pair(rx, tx)
+            }
+
+            // Fallback for Android builds where per-interface TrafficStats is unavailable.
             var rx = 0L
             var tx = 0L
             var found = false
             File("/proc/net/dev").forEachLine { line ->
                 if (line.contains(":")) {
                     val name = line.substringBefore(":").trim()
-                    if (name.matches(Regex("tun[0-9]+"))) {
+                    val matchesTun = if (interfaceName != null) name == interfaceName
+                        else name.matches(Regex("tun[0-9]+"))
+                    if (matchesTun) {
                         val values = line.substringAfter(":").trim().split(Regex("\\s+"))
                         if (values.size >= 9) {
                             rx += values[0].toLongOrNull() ?: 0L
@@ -238,6 +266,7 @@ class AlphaVpnService : VpnService() {
         XrayCore.stop()
         try { tun?.close() } catch (_: Exception) { }
         tun = null
+        tunInterfaceName = null
         running = false
         publish(false, error)
         if (foregroundStarted) {
