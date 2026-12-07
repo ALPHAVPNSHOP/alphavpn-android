@@ -27,7 +27,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   static const events = EventChannel('alphavpn/events');
-  bool loading = true, busy = false, connected = false, guest = false, loggedOut = false;
+  bool loading = true, busy = false, connected = false, guest = false, loggedOut = false, showPassword = false;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String? error;
   int tab = 0, selected = 0;
@@ -46,9 +46,10 @@ class _HomeState extends State<Home> {
     super.initState();
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
+      final active = e['connected'] == true;
+      if (active) startSessionClock(); else stopSessionClock();
       setState(() {
-        connected = e['connected'] == true;
-        if (connected) startSessionClock(); else stopSessionClock();
+        connected = active;
         if (e['error'] != null) error = e['error'].toString();
       });
     }, onError: (Object e) {
@@ -120,14 +121,15 @@ class _HomeState extends State<Home> {
     try {
       final d = await native.invokeMapMethod<String, dynamic>('refresh') ?? {};
       if (!mounted) return;
+      final isActive = d['connected'] == true;
+      if (isActive) startSessionClock(); else stopSessionClock();
       setState(() {
         servers = (d['servers'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         if (selected >= servers.length) selected = 0;
         access = d['access']?.toString() ?? 'Доступ не загружен';
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
         expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; loggedOut = false;
-        connected = d['connected'] == true; loading = false;
-        if (connected) startSessionClock(); else stopSessionClock();
+        connected = isActive; loading = false;
       });
     } catch (e) { if (mounted) setState(() { error = e.toString(); access = 'Доступ не загружен'; loading = false; }); }
   }
@@ -305,6 +307,13 @@ class _HomeState extends State<Home> {
         ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: (1 - ((double.tryParse(usage.replaceAll('%', '')) ?? 0) / 100)).clamp(0.0, 1.0), minHeight: 8, backgroundColor: const Color(0xFF263B50), color: cyan)),
       ],
       const SizedBox(height: 8), Text('Действует до: ' + expiry, style: const TextStyle(color: muted, fontSize: 14)),
+      const SizedBox(height: 14),
+      Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xFF0B1724), borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          const Icon(Icons.timer_outlined, color: cyan), const SizedBox(width: 10),
+          const Expanded(child: Text('Текущая сессия', style: TextStyle(color: muted, fontSize: 13))),
+          Text(connected ? sessionLabel : '—', style: const TextStyle(color: cyan, fontSize: 16, fontWeight: FontWeight.w900)),
+        ])),
       const SizedBox(height: 16),
       Row(children: [
         Expanded(child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync), label: const Text('ОБНОВИТЬ'))),
@@ -325,14 +334,28 @@ class _HomeState extends State<Home> {
     header(), const Padding(padding: EdgeInsets.all(21), child: Text('ПРОФИЛЬ', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Icon(Icons.account_circle_outlined, size: 44, color: cyan), const SizedBox(height: 12),
-      Text(loggedOut ? 'Вы вышли из аккаунта' : (guest ? 'Гостевой режим' : (accountEmail.isNotEmpty ? accountEmail : 'Аккаунт AlphaVPN')), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Row(children: [
+        const CircleAvatar(radius: 23, backgroundColor: Color(0xFF1D394A), child: Icon(Icons.person_rounded, color: cyan, size: 27)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(loggedOut ? 'Вы вышли из аккаунта' : (guest ? 'Гостевой режим' : 'Аккаунт AlphaVPN'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          if (accountEmail.isNotEmpty) Text(accountEmail, style: const TextStyle(fontSize: 13, color: muted)),
+          if (guest) const Text('Бесплатный доступ', style: TextStyle(fontSize: 12, color: cyan)),
+        ])),
+        if (accountEmail.isNotEmpty) IconButton(onPressed: () {
+          Clipboard.setData(ClipboardData(text: accountEmail));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email скопирован')));
+        }, icon: const Icon(Icons.copy_rounded, color: muted)),
+      ]),
       const SizedBox(height: 6), const Text('Управление доступом и подключением', style: TextStyle(color: muted, fontSize: 13)),
       const SizedBox(height: 14), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: logout, icon: const Icon(Icons.logout), label: const Text('ВЫЙТИ / СМЕНИТЬ АККАУНТ'))),
     ]))),
     if (guest || loggedOut) Padding(padding: const EdgeInsets.fromLTRB(17, 12, 17, 0), child: card(Column(children: [
       const Align(alignment: Alignment.centerLeft, child: Text('ВХОД В АККАУНТ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
       const SizedBox(height: 12), TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', filled: true)),
-      const SizedBox(height: 10), TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Пароль', filled: true)),
+      const SizedBox(height: 10), TextField(controller: password, obscureText: !showPassword, decoration: InputDecoration(labelText: 'Пароль', filled: true,
+        suffixIcon: IconButton(onPressed: () => setState(() => showPassword = !showPassword),
+          icon: Icon(showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded)))),
       const SizedBox(height: 14), SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : login, child: const Text('ВОЙТИ'))),
     ]))),
     if (error != null) errorBox(),
@@ -346,5 +369,14 @@ class _HomeState extends State<Home> {
     ]))));
   Widget card(Widget child) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17283A), Color(0xFF101B29)]), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF2A4359)), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 16, offset: const Offset(0, 7))]), child: child);
   Widget empty(String text) => Padding(padding: const EdgeInsets.all(18), child: card(Text(text, style: const TextStyle(color: muted, fontSize: 15))));
-  Widget errorBox() => Padding(padding: const EdgeInsets.all(16), child: Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF3A1D29), borderRadius: BorderRadius.circular(14)), child: Text(error!, style: const TextStyle(color: Color(0xFFFFA0B1), fontSize: 13))));
+  Widget errorBox() => Padding(padding: const EdgeInsets.all(16), child: Container(width: double.infinity, padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(color: const Color(0xFF3A1D29), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF794052))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Row(children: [Icon(Icons.warning_amber_rounded, color: Color(0xFFFFA0B1), size: 19), SizedBox(width: 8),
+        Text('СООБЩЕНИЕ', style: TextStyle(color: Color(0xFFFFA0B1), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1))]),
+      const SizedBox(height: 8), Text(error!, style: const TextStyle(color: Color(0xFFFFC1CB), fontSize: 13)),
+      if (guest && servers.isEmpty) Align(alignment: Alignment.centerRight, child: TextButton.icon(
+        onPressed: busy ? null : retryGuest, icon: const Icon(Icons.refresh_rounded), label: const Text('ПОВТОРИТЬ')),
+      ),
+    ])));
 }
