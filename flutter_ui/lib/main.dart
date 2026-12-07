@@ -27,7 +27,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> {
   static const events = EventChannel('alphavpn/events');
-  bool loading = true, busy = false, connected = false, guest = false;
+  bool loading = true, busy = false, connected = false, guest = false, loggedOut = false;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String? error;
   int tab = 0, selected = 0;
@@ -77,7 +77,7 @@ class _HomeState extends State<Home> {
         if (selected >= servers.length) selected = 0;
         access = d['access']?.toString() ?? 'Доступ не загружен';
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
-        expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true;
+        expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; loggedOut = false;
         connected = d['connected'] == true; loading = false;
       });
     } catch (e) { if (mounted) setState(() { error = e.toString(); access = 'Доступ не загружен'; loading = false; }); }
@@ -96,7 +96,22 @@ class _HomeState extends State<Home> {
   });
   Future<void> activateGuest() => run(() async { await native.invokeMethod('guest'); await refresh(); });
   Future<void> logout() => run(() async {
-    await native.invokeMethod('logout'); await refresh(); setState(() { tab = 0; connected = false; });
+    await native.invokeMethod('logout');
+    if (!mounted) return;
+    setState(() {
+      tab = 0;
+      connected = false;
+      guest = false;
+      loggedOut = true;
+      accountEmail = '';
+      servers = [];
+      access = 'Войдите в аккаунт или получите бесплатный доступ';
+      traffic = '—';
+      usage = '—';
+      expiry = '—';
+      loading = false;
+      error = null;
+    });
   });
   Future<void> toggle() => run(() async {
     if (connected) { await native.invokeMethod('disconnect'); setState(() => connected = false); return; }
@@ -202,11 +217,11 @@ class _HomeState extends State<Home> {
     header(), const Padding(padding: EdgeInsets.all(21), child: Text('ПРОФИЛЬ', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Icon(Icons.account_circle_outlined, size: 44, color: cyan), const SizedBox(height: 12),
-      Text(guest ? 'Гостевой режим' : (accountEmail.isNotEmpty ? accountEmail : 'Аккаунт AlphaVPN'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text(loggedOut ? 'Вы вышли из аккаунта' : (guest ? 'Гостевой режим' : (accountEmail.isNotEmpty ? accountEmail : 'Аккаунт AlphaVPN')), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6), const Text('Управление доступом и подключением', style: TextStyle(color: muted, fontSize: 13)),
       const SizedBox(height: 14), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: logout, icon: const Icon(Icons.logout), label: const Text('ВЫЙТИ / СМЕНИТЬ АККАУНТ'))),
     ]))),
-    if (guest) Padding(padding: const EdgeInsets.fromLTRB(17, 12, 17, 0), child: card(Column(children: [
+    if (guest || loggedOut) Padding(padding: const EdgeInsets.fromLTRB(17, 12, 17, 0), child: card(Column(children: [
       const Align(alignment: Alignment.centerLeft, child: Text('ВХОД В АККАУНТ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
       const SizedBox(height: 12), TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', filled: true)),
       const SizedBox(height: 10), TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Пароль', filled: true)),
