@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:ui' show FontFeature;
 
 void main() => runApp(const AlphaVpnApp());
 
@@ -256,7 +255,7 @@ class _HomeState extends State<Home> {
 
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
     final compact = constraints.maxWidth < 370 || constraints.maxHeight < 620;
-    final buttonSize = (constraints.maxHeight * (compact ? .27 : .30)).clamp(132.0, 174.0);
+    final buttonSize = (constraints.maxHeight * (compact ? .27 : .30)).clamp(132.0, 174.0).toDouble();
     return Padding(
       padding: EdgeInsets.fromLTRB(18, compact ? 4 : 9, 18, compact ? 5 : 10),
       child: Column(
