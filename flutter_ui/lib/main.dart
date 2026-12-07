@@ -28,7 +28,7 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with WidgetsBindingObserver {
   static const events = EventChannel('alphavpn/events');
   bool loading = true, busy = false, connected = false, guest = false, loggedOut = false, showPassword = false;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
@@ -49,6 +49,7 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
       final active = e['connected'] == true;
@@ -68,7 +69,30 @@ class _HomeState extends State<Home> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      syncVpnState();
+    }
+  }
+
+  Future<void> syncVpnState() async {
+    try {
+      final status = await native.invokeMapMethod<String, dynamic>('vpn_status') ?? {};
+      final active = status['connected'] == true;
+      if (active) {
+        startSessionClock();
+      } else {
+        stopSessionClock();
+      }
+      if (mounted && connected != active) setState(() => connected = active);
+    } catch (e) {
+      if (mounted) setState(() => error = 'Не удалось проверить состояние VPN: $e');
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     vpnEvents?.cancel();
     sessionTicker?.cancel();
     email.dispose();
@@ -259,12 +283,21 @@ class _HomeState extends State<Home> {
     });
   });
   Future<void> toggle() => run(() async {
-    if (connected) { await native.invokeMethod('disconnect'); setState(() => connected = false); stopSessionClock(); return; }
+    // Do not trust a possibly stale Flutter flag: the foreground VPN service
+    // is the source of truth, especially after returning from Android notifications.
+    final status = await native.invokeMapMethod<String, dynamic>('vpn_status') ?? {};
+    final serviceActive = status['connected'] == true;
+    if (mounted && connected != serviceActive) setState(() => connected = serviceActive);
+    if (serviceActive) {
+      await native.invokeMethod('disconnect');
+      if (mounted) setState(() => connected = false);
+      stopSessionClock();
+      return;
+    }
     if (servers.isEmpty) throw Exception('Сначала войдите или получите бесплатный доступ');
     final response = await native.invokeMethod('connect', {'link': servers[selected]['link']});
     if (response == 'permission_required') return;
-    // The VPN service emits the connected event only after the tunnel is established.
-    // Do not display a false-positive connected state just because startService returned.
+    // The service event changes the UI only after the TUN tunnel is established.
   });
   Future<void> ping() => run(() async {
     final ms = await native.invokeMethod<int>('ping');
