@@ -98,7 +98,7 @@ class MainActivity : Activity() {
     private fun screen(): LinearLayout {
         root.removeAllViews()
         val scroll = ScrollView(this).apply {
-            fillViewport = true
+            isFillViewport = true
             clipToPadding = false
             isVerticalScrollBarEnabled = false
         }
@@ -461,3 +461,4 @@ class MainActivity : Activity() {
         private const val REQ_VPN = 1
     }
 }
+
