@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'account_center.dart';
+import 'account_center.dart'; // 3.5.0 in-app account
 
 void main() => runApp(const AlphaVpnApp());
 
