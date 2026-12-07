@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'account_center.dart';
 
 void main() => runApp(const AlphaVpnApp());
 
@@ -432,33 +433,7 @@ class _HomeState extends State<Home> {
     if (error != null) _errorPanel(),
   ]);
 
-  Widget profilePage() => ListView(padding: const EdgeInsets.fromLTRB(18, 0, 18, 20), children: [
-    header(), const SizedBox(height: 8), _eyebrow('ACCOUNT CENTER'), const SizedBox(height: 5),
-    const Text('Профиль', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.7)), const SizedBox(height: 16),
-    _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [
-        Container(width: 54, height: 54, decoration: BoxDecoration(gradient: const LinearGradient(colors: [cyan, violet]), borderRadius: BorderRadius.circular(18)), child: const Icon(Icons.person_rounded, color: Color(0xFF08131D), size: 30)),
-        const SizedBox(width: 13), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(loggedOut ? 'Сессия завершена' : (guest ? 'Гостевой режим' : 'Аккаунт AlphaVPN'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4), Text(accountEmail.isNotEmpty ? accountEmail : (guest ? 'Бесплатный доступ' : 'Управление аккаунтом'), style: const TextStyle(fontSize: 11, color: muted)),
-        ])),
-        if (accountEmail.isNotEmpty) IconButton(onPressed: () { Clipboard.setData(ClipboardData(text: accountEmail)); ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email скопирован'))); }, icon: const Icon(Icons.copy_rounded, color: muted)),
-      ]),
-      const SizedBox(height: 17), Container(height: 1, color: line), const SizedBox(height: 12),
-      const Row(children: [Icon(Icons.lock_outline_rounded, color: cyan, size: 18), SizedBox(width: 9), Expanded(child: Text('Ваш аккаунт защищён', style: TextStyle(color: muted, fontSize: 12)))]),
-      const SizedBox(height: 12), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: logout, icon: const Icon(Icons.logout_rounded), label: const Text('ВЫЙТИ / СМЕНИТЬ АККАУНТ'))),
-    ])),
-    if (guest || loggedOut) ...[
-      const SizedBox(height: 12), _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Вход в аккаунт', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 5), const Text('Авторизуйтесь, чтобы управлять подпиской.', style: TextStyle(fontSize: 11, color: muted)),
-        const SizedBox(height: 14), TextField(controller: email, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next, decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.alternate_email_rounded))),
-        const SizedBox(height: 10), TextField(controller: password, obscureText: !showPassword, onSubmitted: (_) => login(), decoration: InputDecoration(labelText: 'Пароль', prefixIcon: const Icon(Icons.lock_outline_rounded), suffixIcon: IconButton(onPressed: () => setState(() => showPassword = !showPassword), icon: Icon(showPassword ? Icons.visibility_off_rounded : Icons.visibility_rounded)))),
-        const SizedBox(height: 14), SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: busy ? null : login, style: FilledButton.styleFrom(backgroundColor: cyan, foregroundColor: const Color(0xFF07131C), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))), child: const Text('ВОЙТИ В АККАУНТ', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .5)))),
-      ])),
-    ],
-    if (error != null) _errorPanel(),
-  ]);
+  Widget profilePage() => AccountCenter(email: accountEmail, guest: guest, onAccountChanged: refresh);
 
   Widget settingsPage() => ListView(
     padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
