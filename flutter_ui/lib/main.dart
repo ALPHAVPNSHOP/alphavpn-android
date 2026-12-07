@@ -231,6 +231,10 @@ class _HomeState extends State<Home> {
       Text(access, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
       const SizedBox(height: 12), Text('Использовано: ' + traffic, style: const TextStyle(color: muted, fontSize: 14)),
       const SizedBox(height: 8), Text('Остаток: ' + usage, style: const TextStyle(color: cyan, fontSize: 15, fontWeight: FontWeight.bold)),
+      if (usage.endsWith('%')) ...[
+        const SizedBox(height: 10),
+        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: (1 - ((double.tryParse(usage.replaceAll('%', '')) ?? 0) / 100)).clamp(0.0, 1.0), minHeight: 8, backgroundColor: const Color(0xFF263B50), color: cyan)),
+      ],
       const SizedBox(height: 8), Text('Действует до: ' + expiry, style: const TextStyle(color: muted, fontSize: 14)),
       const SizedBox(height: 16), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync), label: const Text('ОБНОВИТЬ ДАННЫЕ'))),
     ]))),
