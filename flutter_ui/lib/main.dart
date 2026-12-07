@@ -33,7 +33,7 @@ class _HomeState extends State<Home> {
   int tab = 0, selected = 0;
   int? latency;
   List<Map<String, dynamic>> servers = [];
-  final email = TextEditingController(), password = TextEditingController();
+  final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
 
   @override
@@ -56,6 +56,7 @@ class _HomeState extends State<Home> {
     vpnEvents?.cancel();
     email.dispose();
     password.dispose();
+    serverSearch.dispose();
     super.dispose();
   }
 
@@ -94,7 +95,8 @@ class _HomeState extends State<Home> {
     await native.invokeMethod('login', {'email': email.text.trim(), 'password': password.text});
     await refresh();
   });
-  Future<void> activateGuest() => run(() async { await native.invokeMethod('guest'); await refresh(); });
+  Future<void> activateGuest() => run(() async { await native.invokeMethod('guest'); if (mounted) setState(() { guest = true; loggedOut = false; }); await refresh(); });
+  Future<void> retryGuest() => run(() async { await refresh(); });
   Future<void> logout() => run(() async {
     await native.invokeMethod('logout');
     if (!mounted) return;
