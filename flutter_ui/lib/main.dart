@@ -192,18 +192,37 @@ class _HomeState extends State<Home> {
     const SizedBox(height: 18),
   ]);
 
-  Widget serverPage() => ListView(children: [
-    header(), const Padding(padding: EdgeInsets.all(21), child: Text('ВЫБОР СЕРВЕРА', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
-    if (servers.isEmpty) empty('Список серверов пока пуст'),
-    ...List.generate(servers.length, (i) => Padding(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 5), child: card(ListTile(
-      contentPadding: EdgeInsets.zero, leading: const CircleAvatar(backgroundColor: Color(0xFF1B3445), child: Icon(Icons.public, color: cyan)),
-      title: Text(servers[i]['name']?.toString() ?? 'Сервер', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-      subtitle: Text(i == selected ? 'Выбран для подключения' : 'Нажмите, чтобы выбрать', style: const TextStyle(color: muted)),
-      trailing: Icon(i == selected ? Icons.check_circle : Icons.radio_button_unchecked, color: cyan),
-      onTap: () => setState(() => selected = i),
-    )))),
-    if (error != null) errorBox(),
-  ]);
+  Widget serverPage() {
+    final filtered = servers.asMap().entries.where((e) =>
+      (e.value['name']?.toString() ?? '').toLowerCase().contains(serverSearch.text.trim().toLowerCase())).toList();
+    return ListView(children: [
+      header(),
+      Padding(padding: const EdgeInsets.fromLTRB(20, 15, 20, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ЛОКАЦИИ', style: TextStyle(color: cyan, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 2)),
+        const SizedBox(height: 5), const Text('Выбор сервера', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5), Text('${servers.length} доступно • выберите точку подключения', style: const TextStyle(color: muted, fontSize: 13)),
+        const SizedBox(height: 16),
+        TextField(controller: serverSearch, onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: 'Поиск локации',
+            filled: true, fillColor: panel, contentPadding: const EdgeInsets.symmetric(vertical: 14),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none))),
+      ])),
+      if (servers.isEmpty) empty(guest ? 'Гостевой доступ ещё загружается. Можно повторить запрос.' : 'Войдите в аккаунт или получите бесплатный доступ'),
+      ...filtered.map((entry) {
+        final i = entry.key; final name = entry.value['name']?.toString() ?? 'Сервер'; final chosen = i == selected;
+        return Padding(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 5), child: card(ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Container(width: 44, height: 44, decoration: BoxDecoration(color: chosen ? cyan.withOpacity(.15) : const Color(0xFF1B3445), borderRadius: BorderRadius.circular(14)),
+            child: Icon(Icons.public_rounded, color: chosen ? cyan : muted)),
+          title: Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          subtitle: Text(chosen ? 'Выбран для подключения' : 'Нажмите, чтобы выбрать', style: const TextStyle(color: muted)),
+          trailing: Icon(chosen ? Icons.check_circle_rounded : Icons.radio_button_unchecked, color: chosen ? cyan : muted),
+          onTap: () => setState(() => selected = i),
+        )));
+      }),
+      if (error != null) errorBox(),
+    ]);
+  }
 
   Widget accessPage() => ListView(children: [
     header(), const Padding(padding: EdgeInsets.all(21), child: Text('ВАШ ДОСТУП', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
