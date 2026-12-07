@@ -38,11 +38,13 @@ manifest.write_text(s)
 
 gradle = Path(sys.argv[2])
 g = gradle.read_text()
+g = g.replace('namespace "com.example.app"', 'namespace "com.alphavpn.app"')
+g = g.replace('namespace = "com.example.app"', 'namespace = "com.alphavpn.app"')
 g = g.replace('applicationId "com.example.app"', 'applicationId "com.alphavpn.app"')
-g = g.replace('applicationId "com.example.app"', 'applicationId "com.alphavpn.app"')
-g = g.replace('versionCode flutter.versionCode', 'versionCode 10')
-g = g.replace('versionName flutter.versionName', 'versionName "2.0.8"')
-g = g.replace('minSdk flutter.minSdkVersion', 'minSdk 29')
+g = g.replace('applicationId = "com.example.app"', 'applicationId = "com.alphavpn.app"')
+g = g.replace('versionCode flutter.versionCode', 'versionCode 10').replace('versionCode = flutter.versionCode', 'versionCode = 10')
+g = g.replace('versionName flutter.versionName', 'versionName "2.0.8"').replace('versionName = flutter.versionName', 'versionName = "2.0.8"')
+g = g.replace('minSdk flutter.minSdkVersion', 'minSdk 29').replace('minSdk = flutter.minSdkVersion', 'minSdk = 29')
 if 'applicationIdSuffix ".test"' not in g:
     g = g.replace('buildTypes {', 'buildTypes {\n        debug { applicationIdSuffix ".test" }', 1)
 if 'buildConfigField "String", "BASE_URL"' not in g:
