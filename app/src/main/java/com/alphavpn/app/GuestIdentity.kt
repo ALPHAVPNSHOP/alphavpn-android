@@ -1,10 +1,12 @@
 package com.alphavpn.app
 
 import android.content.Context
+import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Cipher
@@ -31,9 +33,26 @@ object GuestIdentity {
             return Values(decrypt(savedInstall), decrypt(savedAccess))
         }
 
-        val installId = UUID.randomUUID().toString()
-        val random = ByteArray(32).also { SecureRandom().nextBytes(it) }
-        val accessKey = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        // Android ID is scoped to this app-signing key, Android user and device.
+        // Deriving both values from it lets a fresh install recover the same guest trial.
+        // Keep existing random identities untouched for users who already activated a trial.
+        val androidId = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+            ?.takeIf { it.isNotBlank() && it != "9774d56d682e549c" }
+        val installId: String
+        val accessKey: String
+        if (androidId != null) {
+            fun stableValue(label: String): String {
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(("alphavpn-guest-v1:$label:$androidId").toByteArray(Charsets.UTF_8))
+                return Base64.encodeToString(digest, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+            }
+            installId = stableValue("install")
+            accessKey = stableValue("access")
+        } else {
+            installId = UUID.randomUUID().toString()
+            val random = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            accessKey = Base64.encodeToString(random, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        }
         val ok = prefs.edit()
             .putString(INSTALL, encrypt(installId))
             .putString(ACCESS, encrypt(accessKey))
