@@ -146,7 +146,7 @@ internal fun CompactDashboard(
                                     if(loginOpen) {
                                         OutlinedTextField(value=email,onValueChange={email=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Email")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
                                         OutlinedTextField(value=password,onValueChange={password=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Пароль")},visualTransformation=PasswordVisualTransformation())
-                                        Button(onClick={ { onLogin(email,password) } },enabled=true,modifier=Modifier.fillMaxWidth()){Text("ВОЙТИ") }
+                                        Button(onClick={ onLogin(email,password) },enabled=true,modifier=Modifier.fillMaxWidth()){Text("ВОЙТИ") }
                                     }
                                 } else OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.Logout,null);Spacer(Modifier.width(7.dp));Text("ВЫЙТИ ИЗ АККАУНТА")}
                                 Spacer(Modifier.weight(1f)); Text("AlphaVPN • Android • Xray Core",color=CMuted,fontSize=10.sp)
