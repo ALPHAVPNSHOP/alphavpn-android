@@ -66,8 +66,7 @@ class MainActivity : FlutterActivity() {
                 "onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(this); result.success(true) }
                 "verification_link" -> {
                     val data = intent?.data
-                    val valid = data?.scheme == "https" && data.host == "alphavpnshop.ru" &&
-                        data.path == "/api/auth/verify" && !data.getQueryParameter("token").isNullOrBlank()
+                    val valid = data?.scheme == "alphavpn" && data.host == "email-verified"
                     result.success(valid)
                 }
                 "register" -> Thread {
