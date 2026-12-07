@@ -68,7 +68,7 @@ if kts:
         if re.search(r'(?m)^\s*dependencies\s*\{', g):
             g = add_inside(g, "dependencies", dep)
         else:
-            g += "\ndependencies {\n    " + dep + "\\n}\\n"
+            g += "\ndependencies {\n    " + dep + "\n}\n"
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
@@ -85,7 +85,7 @@ else:
         if re.search(r'(?m)^\s*dependencies\s*\{', g):
             g = add_inside(g, "dependencies", dep)
         else:
-            g += "\ndependencies {\n    " + dep + "\\n}\\n"
+            g += "\ndependencies {\n    " + dep + "\n}\n"
 gradle.write_text(g)
 print(f"Configured {gradle}")
 PY
