@@ -10,10 +10,10 @@ class _AlphaPalette {
   final String name;
   final Color background, panel, accent, muted, secondary, line;
   final Brightness brightness;
-  _AlphaPalette(this.name, this.background, this.panel, this.accent, this.muted, this.secondary, this.line, this.brightness);
+  const _AlphaPalette(this.name, this.background, this.panel, this.accent, this.muted, this.secondary, this.line, this.brightness);
 }
 
-_alphaPalettes = <_AlphaPalette>[
+const _alphaPalettes = <_AlphaPalette>[
   _AlphaPalette('Графит', Color(0xFF11151B), Color(0xFF1B222B), Color(0xFF9AAFC2), Color(0xFFADB7C2), Color(0xFF8F9EAE), Color(0xFF303A45), Brightness.dark),
   _AlphaPalette('Океан', Color(0xFF081923), Color(0xFF102B3A), Color(0xFF58C7D9), Color(0xFFA8C4CE), Color(0xFF4D9EB5), Color(0xFF245064), Brightness.dark),
   _AlphaPalette('Аметист', Color(0xFF171321), Color(0xFF241D32), Color(0xFFB7A0E8), Color(0xFFC5BBD4), Color(0xFF8F79C2), Color(0xFF44365A), Brightness.dark),
