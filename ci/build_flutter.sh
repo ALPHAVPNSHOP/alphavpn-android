@@ -21,7 +21,7 @@ cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
 
 python3 - "$FLUTTER_DIR/android/app/src/main/AndroidManifest.xml" "$FLUTTER_DIR/android/app" <<'PY'
-import re, sys
+import os, re, sys
 from pathlib import Path
 manifest = Path(sys.argv[1])
 s = manifest.read_text()
@@ -103,6 +103,40 @@ else:
             g = add_inside(g, "dependencies", dep)
         else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
+if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
+    if kts:
+        signing = '''
+    signingConfigs {
+        create("alphavpnRelease") {
+            storeFile = file(System.getenv("RELEASE_KEYSTORE_PATH") ?: error("RELEASE_KEYSTORE_PATH is required"))
+            storePassword = System.getenv("RELEASE_STORE_PASSWORD") ?: error("RELEASE_STORE_PASSWORD is required")
+            keyAlias = System.getenv("RELEASE_KEY_ALIAS") ?: error("RELEASE_KEY_ALIAS is required")
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD") ?: error("RELEASE_KEY_PASSWORD is required")
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("alphavpnRelease")
+        }
+    }
+'''
+    else:
+        signing = '''
+    signingConfigs {
+        alphavpnRelease {
+            storeFile file(System.getenv("RELEASE_KEYSTORE_PATH") ?: { throw new GradleException("RELEASE_KEYSTORE_PATH is required") }())
+            storePassword System.getenv("RELEASE_STORE_PASSWORD") ?: { throw new GradleException("RELEASE_STORE_PASSWORD is required") }()
+            keyAlias System.getenv("RELEASE_KEY_ALIAS") ?: { throw new GradleException("RELEASE_KEY_ALIAS is required") }()
+            keyPassword System.getenv("RELEASE_KEY_PASSWORD") ?: { throw new GradleException("RELEASE_KEY_PASSWORD is required") }()
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.alphavpnRelease
+        }
+    }
+'''
+    g = add_inside(g, "android", signing)
 gradle.write_text(g)
 print(f"Configured {gradle}")
 PY
@@ -110,4 +144,9 @@ PY
 cd "$FLUTTER_DIR"
 flutter pub get
 flutter analyze --no-fatal-infos
-flutter build apk --debug
+if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
+  [[ "${ALPHAVPN_RELEASE_SIGNING:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
+  flutter build apk --release --no-shrink
+else
+  flutter build apk --debug
+fi
