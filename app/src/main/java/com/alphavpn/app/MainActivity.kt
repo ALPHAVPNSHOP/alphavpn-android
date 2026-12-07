@@ -103,7 +103,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         token = prefs.getString("token", null)
-        guestMode = BuildConfig.GUEST_TRIAL_ENABLED && prefs.getBoolean("guest_mode", false) && token == null
+        guestMode = BuildConfig.GUEST_TRIAL_ENABLED && token == null
+        if (guestMode) prefs.edit().putBoolean("guest_mode", true).apply()
         activePalette = palettes.firstOrNull { it.id == prefs.getString("theme", "midnight") } ?: palettes.first()
         selectedServer = prefs.getInt("server", 0)
         connected = AlphaVpnService.running
@@ -122,6 +123,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Night) {
                     AlphaApp(
                         loggedIn = token != null || guestMode,
+                        isGuest = guestMode && token == null,
                         servers = servers,
                         selectedServer = selectedServer,
                         connected = connected,
@@ -237,8 +239,7 @@ class MainActivity : ComponentActivity() {
                 if (e.message == "SESSION") logout()
                 else {
                     if (isGuest && e.message?.contains("Бесплатный период завершён") == true) {
-                        prefs.edit().putBoolean("guest_mode", false).apply()
-                        guestMode = false
+                        // Keep dashboard available after trial expiry for optional account login.
                         servers = emptyList()
                     }
                     accessDescription = "Доступ не загружен"
@@ -300,16 +301,17 @@ class MainActivity : ComponentActivity() {
 
     private fun logout() {
         startService(Intent(this, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
-        prefs.edit().remove("token").putBoolean("guest_mode", false).apply()
+        prefs.edit().remove("token").putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
         token = null
-        guestMode = false
+        guestMode = BuildConfig.GUEST_TRIAL_ENABLED
         servers = emptyList()
         selectedServer = 0
         connected = false
-        accessDescription = "Войдите, чтобы проверить доступ"
+        accessDescription = if (guestMode) "Проверяем гостевой доступ…" else "Доступ не загружен"
         usageRatio = 0f
         usageLabel = "—"
         error = null
+        if (guestMode) loadAccess()
     }
 
     private fun deviceHeaders(): Map<String, String> {
@@ -328,6 +330,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AlphaApp(
     loggedIn: Boolean,
+    isGuest: Boolean,
     servers: List<Server>,
     selectedServer: Int,
     connected: Boolean,
@@ -344,9 +347,10 @@ private fun AlphaApp(
     onToggle: () -> Unit,
     onLogout: () -> Unit
 ) {
-    if (!loggedIn) LoginScreen(busy, error, onLogin, onGuest) else Dashboard(
+    Dashboard(
         servers, selectedServer, connected, busy, loadingAccess, error,
-        accessDescription, usageRatio, usageLabel, onRefresh, onSelectServer, onToggle, onLogout
+        accessDescription, usageRatio, usageLabel, onRefresh, onSelectServer, onToggle,
+        onLogout, isGuest, onLogin
     )
 }
 
@@ -421,8 +425,12 @@ private fun Dashboard(
     servers: List<Server>, selectedServer: Int, connected: Boolean, busy: Boolean,
     loadingAccess: Boolean, error: String?, accessDescription: String,
     usageRatio: Float, usageLabel: String, onRefresh: () -> Unit,
-    onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit
+    onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit,
+    isGuest: Boolean, onLogin: (String, String) -> Unit
 ) {
+    var loginExpanded by remember { mutableStateOf(false) }
+    var loginEmail by remember { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
     var tab by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val uiPrefs = remember { context.getSharedPreferences("alphavpn_ui", Context.MODE_PRIVATE) }
@@ -689,16 +697,29 @@ private fun Dashboard(
                             Icon(Icons.Rounded.AccountCircle, null, tint = Cyan, modifier = Modifier.size(34.dp))
                         }
                         Spacer(Modifier.height(14.dp))
-                        Text("Аккаунт AlphaVPN", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                        Text("Вход выполнен. Управление доступом и подключением доступно в приложении.", color = Muted, fontSize = 12.sp)
+                        Text(if (isGuest) "Гостевой доступ AlphaVPN" else "Аккаунт AlphaVPN", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text(if (isGuest) "Бесплатный доступ на 3 дня и 1 устройство. Вход в аккаунт необязателен." else "Вход выполнен. Управление доступом и подключением доступно в приложении.", color = Muted, fontSize = 12.sp)
                         Spacer(Modifier.height(18.dp))
-                        OutlinedButton(
-                            onClick = onLogout, modifier = Modifier.fillMaxWidth(),
-                            border = BorderStroke(1.dp, Edge), shape = RoundedCornerShape(15.dp)
-                        ) {
-                            Icon(Icons.Rounded.Logout, null, tint = Ink)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Выйти из аккаунта", color = Ink)
+                        if (isGuest) {
+                            OutlinedButton(onClick = { loginExpanded = !loginExpanded }, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Cyan.copy(alpha = .7f)), shape = RoundedCornerShape(15.dp)) {
+                                Icon(Icons.Rounded.Login, null, tint = Cyan)
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (loginExpanded) "Скрыть вход" else "Войти в аккаунт", color = Cyan)
+                            }
+                            if (loginExpanded) {
+                                Spacer(Modifier.height(12.dp))
+                                OutlinedTextField(value = loginEmail, onValueChange = { loginEmail = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), shape = RoundedCornerShape(15.dp), colors = fieldColors())
+                                Spacer(Modifier.height(10.dp))
+                                OutlinedTextField(value = loginPassword, onValueChange = { loginPassword = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Пароль") }, visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(15.dp), colors = fieldColors())
+                                Spacer(Modifier.height(12.dp))
+                                GradientButton("ВОЙТИ В АККАУНТ", busy, Modifier.fillMaxWidth()) { onLogin(loginEmail, loginPassword) }
+                            }
+                        } else {
+                            OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, Edge), shape = RoundedCornerShape(15.dp)) {
+                                Icon(Icons.Rounded.Logout, null, tint = Ink)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Выйти из аккаунта", color = Ink)
+                            }
                         }
                     }
                     PremiumCard {
