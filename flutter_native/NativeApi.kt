@@ -3,6 +3,7 @@ package com.alphavpn.app
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import org.json.JSONObject
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -23,6 +24,66 @@ object NativeApi {
         require(email.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
         val token = Api.login(email.trim(), password)
         prefs(context).edit().putString("token", token).putString("email", email.trim()).putBoolean("guest_mode", false).apply()
+    }
+
+    fun register(context: Context, email: String, password: String) {
+        require(email.isNotBlank() && password.length in 10..128) { "Проверьте email и пароль (10–128 символов)" }
+        Api.register(email.trim(), password)
+        val token = Api.login(email.trim(), password)
+        prefs(context).edit().putString("token", token).putString("email", email.trim()).putBoolean("guest_mode", false).apply()
+    }
+
+    fun createOrder(context: Context, planId: String): Map<String, Any?> {
+        val token = prefs(context).getString("token", null) ?: throw ApiException("Войдите в аккаунт для покупки подписки")
+        val order = Api.createOrder(token, planId)
+        return orderMap(order)
+    }
+
+    fun checkOrder(context: Context, orderId: String): Map<String, Any?> {
+        val token = prefs(context).getString("token", null) ?: throw ApiException("Сессия завершена. Войдите снова.")
+        return try {
+            orderMap(Api.getOrder(token, orderId))
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            throw e
+        }
+    }
+
+    fun accountOrders(context: Context): List<Map<String, Any?>> {
+        val token = prefs(context).getString("token", null) ?: throw ApiException("Войдите в аккаунт, чтобы увидеть заказы")
+        return try {
+            val orders = Api.accountOrders(token)
+            (0 until orders.length()).map { index -> orderMap(orders.getJSONObject(index)) }
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            throw e
+        }
+    }
+
+    private fun orderMap(order: JSONObject): Map<String, Any?> {
+        fun value(key: String): String? = if (order.isNull(key)) null else order.optString(key).takeIf { it.isNotBlank() }
+        return mapOf(
+            "id" to (value("id") ?: value("order_id")),
+            "order_id" to value("order_id"),
+            "plan_id" to value("plan_id"),
+            "plan_name" to value("plan_name"),
+            "amount" to value("amount"),
+            "status" to (value("status") ?: value("payment_status")),
+            "payment_status" to value("payment_status"),
+            "provisioning_status" to value("provisioning_status"),
+            "payment_url" to value("payment_url"),
+            "subscription_url" to value("subscription_url"),
+            "created_at" to value("created_at"),
+            "paid_at" to value("paid_at"),
+            "expires_at" to value("expires_at"),
+            "qr_code" to value("qr_code")
+        )
     }
 
     fun guest(context: Context) {
