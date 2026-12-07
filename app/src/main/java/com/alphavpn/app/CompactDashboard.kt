@@ -133,7 +133,7 @@ internal fun CompactDashboard(
                             Column(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(CPanel).border(1.dp,CEdge,RoundedCornerShape(22.dp)).padding(18.dp),verticalArrangement=Arrangement.spacedBy(13.dp)) {
                                 Icon(Icons.Rounded.VerifiedUser,null,tint=accent,modifier=Modifier.size(36.dp)); Text(if(isGuest) "ГОСТЕВОЙ ДОСТУП" else "ПОДПИСКА АКТИВНА",color=CText,fontSize=20.sp,fontWeight=FontWeight.Black); Text(accessDescription,color=CMuted,fontSize=13.sp)
                                 Row(verticalAlignment=Alignment.CenterVertically){Text("Использовано",color=CMuted,modifier=Modifier.weight(1f));Text(usageLabel,color=accent,fontWeight=FontWeight.Bold)}
-                                LinearProgressIndicator(progress={usageRatio.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=accent,trackColor=CPanel2)
+                                LinearProgressIndicator(progress=usageRatio.coerceIn(0f,1f),modifier=Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),color=accent,trackColor=CPanel2)
                                 Spacer(Modifier.weight(1f)); Button(onClick=onRefresh,enabled=!loadingAccess,modifier=Modifier.fillMaxWidth().height(48.dp),colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color(0xFF061622))){Icon(Icons.Rounded.Sync,null);Spacer(Modifier.width(7.dp));Text(if(loadingAccess)"ОБНОВЛЯЕМ…" else "ОБНОВИТЬ ДОСТУП",fontWeight=FontWeight.Bold)}
                             }
                         }
