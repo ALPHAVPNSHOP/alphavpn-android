@@ -93,13 +93,23 @@ jobs:
           ci/build_flutter.sh
 
       - name: Verify APK package, version and signature
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
           set -euo pipefail
           APK="flutter_ui/build/app/outputs/flutter-apk/app-release.apk"
+          KEYSTORE="$RUNNER_TEMP/alphavpn-signing/alphavpn-production-release.jks"
           test -s "$APK"
           apksigner verify --verbose --print-certs "$APK" | tee signing-report.txt
+          EXPECTED_CERT="$(keytool -exportcert -keystore "$KEYSTORE" -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" | sha256sum | awk '{print tolower($1)}')"
+          ACTUAL_CERT="$(sed -n 's/.*Signer #1 certificate SHA-256 digest: //p' signing-report.txt | head -n1 | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+          test -n "$ACTUAL_CERT"
+          test "$ACTUAL_CERT" = "$EXPECTED_CERT"
+          ! grep -qi 'CN=Android Debug' signing-report.txt
           aapt dump badging "$APK" | tee apk-metadata.txt
           grep -F "package: name='com.alphavpn.app' versionCode='18' versionName='3.5.0'" apk-metadata.txt
+          grep -F "application-label:'ALPHAVPN'" apk-metadata.txt
           sha256sum "$APK" | tee apk-sha256.txt
           mkdir -p release-artifacts
           cp "$APK" release-artifacts/AlphaVPN-3.5.0-release.apk
