@@ -37,9 +37,9 @@ object NativeApi {
 
     fun register(context: Context, email: String, password: String) {
         require(email.isNotBlank() && password.length in 10..128) { "Проверьте email и пароль (10–128 символов)" }
+        // Registration only creates the account and triggers the verification email.
+        // Do not call login or persist a session until the user verifies their email.
         Api.register(email.trim(), password)
-        val token = Api.login(email.trim(), password)
-        prefs(context).edit().putString("token", token).putString("email", email.trim()).putBoolean("guest_mode", false).apply()
     }
 
     fun createOrder(context: Context, planId: String): Map<String, Any?> {
