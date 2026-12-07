@@ -110,7 +110,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(18), dp(20), dp(30))
         }
-        sc.addView(body, ScrollView.LayoutParams(-1, -2))
+        sc.addView(body, FrameLayout.LayoutParams(-1, -2))
         root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
         return body
     }
