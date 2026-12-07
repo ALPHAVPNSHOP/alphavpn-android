@@ -385,7 +385,7 @@ private fun AlphaApp(
     onToggle: () -> Unit,
     onLogout: () -> Unit
 ) {
-    Dashboard(
+    CompactDashboard(
         servers, selectedServer, connected, busy, loadingAccess, error,
         accessDescription, usageRatio, usageLabel, networkLatency, checkingNetwork, onCheckNetwork,
         onRefresh, onSelectServer, onToggle, onLogout, isGuest, onLogin
