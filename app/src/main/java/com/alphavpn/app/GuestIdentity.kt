@@ -18,6 +18,7 @@ object GuestIdentity {
     private const val KEY_ALIAS = "alphavpn_guest_identity_v1"
     private const val INSTALL = "install_id"
     private const val ACCESS = "access_key"
+    private const val SUBSCRIPTION_URL = "subscription_url"
 
     data class Values(val installId: String, val accessKey: String)
 
@@ -39,6 +40,22 @@ object GuestIdentity {
             .commit()
         if (!ok) throw IllegalStateException("Не удалось сохранить гостевой доступ на устройстве")
         return Values(installId, accessKey)
+    }
+
+    /** Persist the guest subscription URL encrypted with the same Keystore key. */
+    @Synchronized
+    fun saveSubscriptionUrl(context: Context, url: String) {
+        require(url.startsWith("https://", ignoreCase = true)) { "Некорректная ссылка гостевой подписки" }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val ok = prefs.edit().putString(SUBSCRIPTION_URL, encrypt(url)).commit()
+        if (!ok) throw IllegalStateException("Не удалось сохранить гостевую подписку")
+    }
+
+    @Synchronized
+    fun getSubscriptionUrl(context: Context): String? {
+        val encrypted = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(SUBSCRIPTION_URL, null) ?: return null
+        return decrypt(encrypted).takeIf { it.startsWith("https://", ignoreCase = true) }
     }
 
     private fun secretKey(): SecretKey {
