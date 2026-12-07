@@ -65,9 +65,13 @@ class MainActivity : FlutterActivity() {
                 "onboarding_seen" -> result.success(NativeApi.onboardingSeen(this))
                 "onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(this); result.success(true) }
                 "verification_link" -> {
+                    val p = getSharedPreferences("alphavpn", MODE_PRIVATE)
                     val data = intent?.data
-                    val valid = data?.scheme == "alphavpn" && data.host == "email-verified"
-                    result.success(valid)
+                    val fromIntent = data?.scheme == "alphavpn" && data.host == "email-verified"
+                    val pending = p.getBoolean("email_verified_pending", false)
+                    p.edit().remove("email_verified_pending").apply()
+                    if (fromIntent) intent?.data = null
+                    result.success(fromIntent || pending)
                 }
                 "register" -> Thread {
                     try {
@@ -142,6 +146,12 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val data = intent.data
+        if (data?.scheme == "alphavpn" && data.host == "email-verified") {
+            getSharedPreferences("alphavpn", MODE_PRIVATE).edit()
+                .putBoolean("email_verified_pending", true).apply()
+            events?.success(mapOf("emailVerified" to true))
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
