@@ -1,6 +1,9 @@
 package com.alphavpn.app
 
 import android.app.Activity
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.content.Intent
 import android.net.VpnService
 import androidx.annotation.NonNull
@@ -26,6 +29,13 @@ class MainActivity : FlutterActivity() {
         }
         methods?.setMethodCallHandler { call, result ->
             when (call.method) {
+                "request_notification_permission" -> {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_POST_NOTIFICATIONS)
+                    }
+                    result.success(true)
+                }
                 "bootstrap" -> result.success(NativeApi.bootstrap(this))
                 "kill_switch_status" -> {
                     val alwaysOn = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_app") == packageName
@@ -101,5 +111,8 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    companion object { private const val REQUEST_VPN = 7412 }
+    companion object {
+        private const val REQUEST_VPN = 7412
+        private const val REQUEST_POST_NOTIFICATIONS = 7413
+    }
 }
