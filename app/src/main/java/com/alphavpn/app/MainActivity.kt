@@ -158,6 +158,7 @@ class MainActivity : ComponentActivity() {
             busy = false
         }
         connected = AlphaVpnService.running
+        if (token != null || guestMode) loadAccess()
     }
 
     override fun onPause() {
@@ -228,8 +229,9 @@ class MainActivity : ComponentActivity() {
                 val used = String.format(Locale.US, "%.1f", info.usedBytes / gb)
                 val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
                 val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
+                val remaining = remainingAccessLabel(info.expireEpoch)
                 accessDescription = if (isGuest) {
-                    "Бесплатный гостевой доступ • 1 устройство • до $expiry"
+                    "Бесплатный доступ • 1 устройство • $remaining"
                 } else {
                     "$used ГБ из $total использовано  •  до $expiry"
                 }
@@ -314,7 +316,20 @@ class MainActivity : ComponentActivity() {
         if (guestMode) loadAccess()
     }
 
-    private fun deviceHeaders(): Map<String, String> {
+    private fun remainingAccessLabel(expireEpoch: Long): String {
+    if (expireEpoch <= 0L) return "срок не указан"
+    val seconds = expireEpoch - System.currentTimeMillis() / 1000L
+    if (seconds <= 0L) return "бесплатный период завершён"
+    val days = seconds / 86400L
+    val hours = (seconds % 86400L) / 3600L
+    return when {
+        days > 0 -> "осталось $days дн. $hours ч."
+        hours > 0 -> "осталось $hours ч."
+        else -> "осталось менее часа"
+    }
+}
+
+private fun deviceHeaders(): Map<String, String> {
         val id = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
         val hwid = MessageDigest.getInstance("SHA-256")
             .digest("alphavpn:$id".toByteArray())
