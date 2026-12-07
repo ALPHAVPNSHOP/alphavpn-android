@@ -8,12 +8,21 @@ android {
     compileSdk 34
     ndkVersion "26.1.10909125"
 
+    signingConfigs {
+        debug {
+            storeFile rootProject.file("ci/debug.keystore")
+            storePassword "android"
+            keyAlias "androiddebugkey"
+            keyPassword "android"
+        }
+    }
+
     defaultConfig {
         applicationId "com.alphavpn.app"
         minSdk 29
         targetSdk 34
-        versionCode 3
-        versionName "2.0.1"
+        versionCode 4
+        versionName "2.0.2"
         buildConfigField "String", "BASE_URL", "\"https://alphavpnshop.ru\""
         buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
@@ -23,6 +32,7 @@ android {
         debug {
             applicationIdSuffix ".test"
             versionNameSuffix "-test"
+            signingConfig signingConfigs.debug
         }
         release {
             minifyEnabled false
