@@ -1,0 +1,76 @@
+name: AlphaVPN Flutter Migration Build
+
+on:
+  push:
+    branches:
+      - "migration/flutter-alpha-v1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alphavpn-flutter-migration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;26.1.10909125"
+
+      - name: Prepare stable debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f ci/debug.keystore ]; then
+            echo "Missing ci/debug.keystore; refusing to create an incompatible signing key"
+            exit 1
+          fi
+          cp ci/debug.keystore "$HOME/.android/debug.keystore"
+
+      - name: Download pinned Xray core
+        env:
+          XRAY_VERSION: v26.12.2
+        run: |
+          mkdir -p app/libs
+          curl --fail --location --retry 3 \
+            -o app/libs/libv2ray.aar \
+            "https://github.com/2dust/AndroidLibXrayLite/releases/download/${XRAY_VERSION}/libv2ray.aar"
+          test -s app/libs/libv2ray.aar
+          sha256sum app/libs/libv2ray.aar
+
+      - name: Generate Flutter Android host and build
+        run: |
+          chmod +x ci/build_flutter.sh
+          ci/build_flutter.sh
+
+      - name: Upload Flutter debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlphaVPN-Flutter-debug-apk
+          path: flutter_ui/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
