@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private var pendingConfig: String? = null
 
     private var statusView: TextView? = null
+    private var connectionBadge: TextView? = null
     private var infoView: TextView? = null
     private var errorView: TextView? = null
     private var spinner: Spinner? = null
@@ -181,92 +182,190 @@ class MainActivity : Activity() {
         errorView = null
         spinner = null
         connectBtn = null
+        connectionBadge = null
         val body = screen()
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(2))
         }
-        val brand = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        brand.addView(text("ALPHA VPN", 19, white, true, letterSpacing = 0.08f))
-        brand.addView(text("SECURE CONNECTION", 10, dim, true, letterSpacing = 0.16f))
+        val logo = TextView(this).apply {
+            text = "A"
+            textSize = 23f
+            gravity = Gravity.CENTER
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            setTextColor(bg)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(accent, Color.rgb(103, 116, 255))
+            ).apply { shape = GradientDrawable.RECTANGLE; cornerRadius = dp(15).toFloat() }
+        }
+        top.addView(logo, LinearLayout.LayoutParams(dp(48), dp(48)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        brand.addView(text("ALPHA VPN", 19, white, true, letterSpacing = 0.06f))
+        brand.addView(text("YOUR PRIVATE INTERNET", 9, dim, true, letterSpacing = 0.15f))
         top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val badge = text("●  PROTECTED", 10, green, true).apply {
-            background = shape(Color.rgb(13, 54, 51), 30)
-            setPadding(dp(12), dp(9), dp(12), dp(9))
+        val profile = TextView(this).apply {
+            text = "⌘"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(white)
+            background = shape(panel2, 16)
         }
-        top.addView(badge)
+        top.addView(profile, LinearLayout.LayoutParams(dp(46), dp(46)))
         body.addView(top)
-        body.addView(space(26))
+        body.addView(space(24))
 
-        val hero = card(panel2, 26)
-        hero.addView(text("ВАША ПРИВАТНОСТЬ", 11, accent, true, letterSpacing = 0.16f))
-        statusView = text("Не подключено", 24, white, true)
-        hero.addView(space(8))
+        val hero = card(panel2, 30)
+        hero.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.rgb(20, 43, 66), Color.rgb(12, 21, 36), Color.rgb(20, 28, 54))
+        ).apply {
+            cornerRadius = dp(30).toFloat()
+            setStroke(dp(1), Color.rgb(38, 67, 91))
+        }
+        val heroTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val eyebrow = text("PRIVATE CONNECTION", 10, accent, true, letterSpacing = 0.16f)
+        heroTop.addView(eyebrow, LinearLayout.LayoutParams(0, -2, 1f))
+        connectionBadge = text("●  OFF", 10, dim, true).apply {
+            background = shape(Color.rgb(34, 43, 57), 30)
+            setPadding(dp(11), dp(8), dp(11), dp(8))
+        }
+        heroTop.addView(connectionBadge)
+        hero.addView(heroTop)
+        hero.addView(space(18))
+
+        statusView = text("Ваш интернет не защищён", 23, white, true).apply {
+            gravity = Gravity.CENTER
+        }
         hero.addView(statusView)
-        hero.addView(text("Ваш трафик будет проходить через защищённый туннель", 13, dim))
-        hero.addView(space(24))
+        hero.addView(text("Подключитесь, чтобы защитить интернет-трафик", 12, dim).apply {
+            gravity = Gravity.CENTER
+        })
+        hero.addView(space(22))
 
+        val orbWrap = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(20, 61, 83))
+                setStroke(dp(1), Color.rgb(39, 117, 145))
+            }
+        }
         val orb = TextView(this).apply {
             text = "⏻"
             textSize = 42f
             gravity = Gravity.CENTER
-            setTextColor(bg)
+            setTextColor(Color.rgb(5, 20, 31))
             typeface = Typeface.DEFAULT_BOLD
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, green)
+                intArrayOf(Color.rgb(73, 226, 238), Color.rgb(34, 171, 224), Color.rgb(112, 132, 255))
             ).apply { shape = GradientDrawable.OVAL }
-            elevation = dp(8).toFloat()
+            elevation = dp(10).toFloat()
         }
-        hero.addView(orb, LinearLayout.LayoutParams(dp(104), dp(104)).apply {
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
-        connectBtn = button("Подключить VPN", primary = true)
+        orbWrap.addView(orb, LinearLayout.LayoutParams(dp(112), dp(112)))
+        hero.addView(orbWrap, LinearLayout.LayoutParams(-1, -2))
+        hero.addView(space(18))
+
+        connectBtn = button("Подключить VPN", primary = true).apply {
+            textSize = 16f
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(65, 220, 232), Color.rgb(76, 158, 255))
+            ).apply { cornerRadius = dp(17).toFloat() }
+        }
         hero.addView(connectBtn)
         connectBtn?.setOnClickListener { toggle() }
-        hero.addView(space(4))
-        hero.addView(text("Шифрование и маршрутизация обеспечиваются Xray", 11, dim).apply {
+        hero.addView(text("Защита на базе Xray • Одно касание", 10, dim).apply {
             gravity = Gravity.CENTER
+            setPadding(0, dp(11), 0, 0)
         })
         body.addView(hero)
-        body.addView(space(18))
+        body.addView(space(20))
 
-        val serverCard = card()
-        serverCard.addView(text("ЛОКАЦИЯ", 11, accent, true, letterSpacing = 0.15f))
-        serverCard.addView(space(5))
-        serverCard.addView(text("Выберите сервер", 18, white, true))
-        spinner = Spinner(this).apply {
+        val serverCard = card(panel, 24)
+        val serverHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val serverIcon = TextView(this).apply {
+            text = "◎"
+            textSize = 24f
+            gravity = Gravity.CENTER
+            setTextColor(accent)
             background = shape(panel2, 14)
+        }
+        serverHeader.addView(serverIcon, LinearLayout.LayoutParams(dp(46), dp(46)))
+        val serverTitle = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), 0, 0, 0)
+        }
+        serverTitle.addView(text("ЛОКАЦИЯ", 9, dim, true, letterSpacing = 0.15f))
+        serverTitle.addView(text("Выберите сервер", 17, white, true))
+        serverHeader.addView(serverTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        serverCard.addView(serverHeader)
+        spinner = Spinner(this).apply {
+            background = shape(panel2, 15)
             setPadding(dp(12), dp(4), dp(12), dp(4))
         }
-        serverCard.addView(spinner, LinearLayout.LayoutParams(-1, dp(54)).apply { topMargin = dp(12) })
+        serverCard.addView(spinner, LinearLayout.LayoutParams(-1, dp(56)).apply {
+            topMargin = dp(16)
+        })
+        serverCard.addView(text("Выбранная локация будет использоваться при следующем подключении", 11, dim).apply {
+            setPadding(0, dp(9), 0, 0)
+        })
         body.addView(serverCard)
-        body.addView(space(18))
+        body.addView(space(16))
 
-        val subCard = card()
-        subCard.addView(text("ВАША ПОДПИСКА", 11, accent, true, letterSpacing = 0.15f))
-        infoView = text("Загрузка данных подписки…", 15, white, true)
-        subCard.addView(space(8))
+        val subCard = card(panel, 24)
+        val subHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val subTitle = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        subTitle.addView(text("ВАШ ТАРИФ", 9, dim, true, letterSpacing = 0.15f))
+        subTitle.addView(text("Подписка AlphaVPN", 17, white, true))
+        subHeader.addView(subTitle, LinearLayout.LayoutParams(0, -2, 1f))
+        val subMark = text("PRO", 10, accent, true).apply {
+            background = shape(Color.rgb(18, 53, 76), 9)
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+        }
+        subHeader.addView(subMark)
+        subCard.addView(subHeader)
+        infoView = text("Загружаем данные подписки…", 14, white, true).apply {
+            setPadding(0, dp(14), 0, dp(4))
+        }
         subCard.addView(infoView)
-        errorView = text("", 13, danger)
+        errorView = text("", 12, danger).apply { setPadding(0, dp(4), 0, 0) }
         subCard.addView(errorView)
-        refreshBtn = button("Обновить подписку", primary = false)
+        refreshBtn = button("Обновить данные", primary = false)
         subCard.addView(refreshBtn)
         refreshBtn?.setOnClickListener { loadSubscription() }
         body.addView(subCard)
-        body.addView(space(18))
+        body.addView(space(16))
 
-        val account = card()
-        account.addView(text("АККАУНТ", 11, accent, true, letterSpacing = 0.15f))
-        account.addView(text("Управление подпиской и устройствами", 16, white, true))
-        account.addView(text("Оплата, продление и удаление устройств доступны в личном кабинете на сайте.", 13, dim))
+        val account = card(panel, 24)
+        account.addView(text("АККАУНТ", 9, dim, true, letterSpacing = 0.15f))
+        account.addView(space(5))
+        account.addView(text("Всё под контролем", 18, white, true))
+        account.addView(text("Управление оплатой, подпиской и устройствами доступно в личном кабинете.", 12, dim))
         val logout = button("Выйти из аккаунта", primary = false)
         account.addView(logout)
         logout.setOnClickListener { logout() }
         body.addView(account)
         body.addView(space(22))
-        body.addView(text("ALPHAVPN  •  PRIVATE BY DESIGN", 10, dim, true, letterSpacing = 0.12f))
+        body.addView(text("ALPHAVPN  •  PRIVACY IS YOUR POWER", 9, dim, true, letterSpacing = 0.12f).apply {
+            gravity = Gravity.CENTER
+        })
 
         render(AlphaVpnService.running, null)
         loadSubscription()
@@ -362,14 +461,20 @@ class MainActivity : Activity() {
     }
 
     private fun render(running: Boolean, error: String?) {
-        statusView?.text = if (running) "Защищённое соединение активно" else "Не подключено"
+        statusView?.text = when {
+            error != null -> "Не удалось подключиться"
+            running -> "Вы под защитой"
+            else -> "Ваш интернет не защищён"
+        }
         statusView?.setTextColor(if (running) green else white)
+        connectionBadge?.text = if (running) "●  ON" else "●  OFF"
+        connectionBadge?.setTextColor(if (running) green else dim)
+        connectionBadge?.background = shape(
+            if (running) Color.rgb(13, 61, 54) else Color.rgb(34, 43, 57), 30
+        )
         connectBtn?.text = if (running) "Отключить VPN" else "Подключить VPN"
         connectBtn?.isEnabled = running || servers.isNotEmpty()
-        if (error != null) {
-            errorView?.text = error
-            statusView?.text = "Не удалось подключиться"
-        }
+        if (error != null) errorView?.text = error
     }
 
     private fun deviceHeaders(): Map<String, String> {
