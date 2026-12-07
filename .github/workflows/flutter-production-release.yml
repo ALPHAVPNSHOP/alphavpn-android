@@ -44,6 +44,12 @@ jobs:
             "build-tools;35.0.0" \
             "ndk;26.1.10909125"
 
+      - name: Add Android build-tools to PATH
+        run: |
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt"
+
       - name: Decode and validate production keystore
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
