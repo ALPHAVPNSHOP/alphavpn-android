@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
+const _accountEvents = EventChannel('alphavpn/events');
 const _accountPanel = Color(0xFF1B222B);
 const _accountLine = Color(0xFF303A45);
 const _accountText = Color(0xFFADB7C2);
@@ -27,6 +29,7 @@ class _AccountCenterState extends State<AccountCenter> {
   String _signedInEmail = '';
   String? _error, _notice;
   List<Map<String, dynamic>> _orders = [];
+  StreamSubscription<dynamic>? _verificationSubscription;
 
   static const List<Map<String, dynamic>> _plans = [
     {'id': '1m', 'name': '1 месяц', 'duration': '30 дней', 'price': 199, 'devices': '3 устройства', 'tag': ''},
@@ -44,6 +47,9 @@ class _AccountCenterState extends State<AccountCenter> {
     _signedInEmail = widget.email;
     _restoreIdentity();
     _checkVerificationReturn();
+    _verificationSubscription = _accountEvents.receiveBroadcastStream().listen((event) {
+      if (event is Map && event['emailVerified'] == true) _checkVerificationReturn();
+    });
   }
 
   @override
@@ -65,6 +71,7 @@ class _AccountCenterState extends State<AccountCenter> {
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
+    _verificationSubscription?.cancel();
     super.dispose();
   }
 
