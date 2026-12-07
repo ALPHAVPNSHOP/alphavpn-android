@@ -130,9 +130,13 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(child: loading && servers.isEmpty
-      ? const Center(child: CircularProgressIndicator(color: cyan))
-      : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage()])),
+    body: Container(
+      decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF0D1B2A), Color(0xFF070D16), Color(0xFF090F1B)])),
+      child: SafeArea(child: loading && servers.isEmpty
+        ? const Center(child: CircularProgressIndicator(color: cyan))
+        : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage()])),
+    ),
     bottomNavigationBar: NavigationBar(
       height: 72, backgroundColor: const Color(0xFF0B1521), indicatorColor: const Color(0xFF1A3A48),
       selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
@@ -150,8 +154,8 @@ class _HomeState extends State<Home> {
       Container(width: 44, height: 44, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border.all(color: cyan.withOpacity(.45))), child: const Icon(Icons.bolt_rounded, color: cyan, size: 28)),
       const SizedBox(width: 12),
       const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('ALPHA VPN', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
-        Text('PRIVATE NETWORK', style: TextStyle(fontSize: 10, color: muted, letterSpacing: 2)),
+        Text('ALPHA', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 3)),
+        Text('VPN  •  PRIVATE NETWORK', style: TextStyle(fontSize: 9, color: muted, letterSpacing: 1.7)),
       ]),
       const Spacer(), IconButton(onPressed: refresh, icon: const Icon(Icons.refresh_rounded, color: muted)),
     ]),
@@ -161,7 +165,7 @@ class _HomeState extends State<Home> {
     header(),
     Padding(padding: const EdgeInsets.fromLTRB(22, 18, 22, 10), child: Text(connected ? 'ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ' : 'ВАШ ИНТЕРНЕТ. ВАШИ ПРАВИЛА.', style: const TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
     Center(child: GestureDetector(onTap: busy ? null : toggle, child: AnimatedContainer(
-      duration: const Duration(milliseconds: 350), width: 218, height: 218,
+      duration: const Duration(milliseconds: 450), width: 232, height: 232,
       decoration: BoxDecoration(shape: BoxShape.circle,
         gradient: RadialGradient(colors: connected ? [const Color(0xFF1D806E), const Color(0xFF102C30), bg] : [const Color(0xFF245A6C), const Color(0xFF142A3D), bg]),
         border: Border.all(color: connected ? const Color(0xFF63E7B2) : cyan.withOpacity(.7), width: 2),
@@ -184,7 +188,7 @@ class _HomeState extends State<Home> {
       const SizedBox(height: 8), Row(children: [Expanded(child: Text('Трафик: ' + traffic, style: const TextStyle(fontSize: 13, color: muted))), Text(usage, style: const TextStyle(fontSize: 14, color: cyan, fontWeight: FontWeight.bold))]),
     ]))),
     if (error != null) errorBox(),
-    if (servers.isEmpty) Padding(padding: const EdgeInsets.all(18), child: OutlinedButton(onPressed: activateGuest, child: const Text('ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП'))),
+    if (servers.isEmpty) Padding(padding: const EdgeInsets.all(18), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : (guest ? retryGuest : activateGuest), icon: Icon(guest ? Icons.refresh_rounded : Icons.card_giftcard_rounded), label: Text(guest ? 'ПОВТОРИТЬ ЗАГРУЗКУ ДОСТУПА' : 'ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП')))),
     const SizedBox(height: 18),
   ]);
 
@@ -238,7 +242,7 @@ class _HomeState extends State<Home> {
       Text(title, style: const TextStyle(fontSize: 10, color: muted, letterSpacing: 1, fontWeight: FontWeight.bold)),
       const SizedBox(height: 5), Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
     ]))));
-  Widget card(Widget child) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF263B50))), child: child);
+  Widget card(Widget child) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17283A), Color(0xFF101B29)]), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF2A4359)), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 16, offset: const Offset(0, 7))]), child: child);
   Widget empty(String text) => Padding(padding: const EdgeInsets.all(18), child: card(Text(text, style: const TextStyle(color: muted, fontSize: 15))));
   Widget errorBox() => Padding(padding: const EdgeInsets.all(16), child: Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF3A1D29), borderRadius: BorderRadius.circular(14)), child: Text(error!, style: const TextStyle(color: Color(0xFFFFA0B1), fontSize: 13))));
 }
