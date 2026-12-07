@@ -94,6 +94,7 @@ class MainActivity : FlutterActivity() {
             if (resultCode == Activity.RESULT_OK) {
                 pendingConfig?.let { NativeApi.connect(this, it) }
             } else {
+                AppEventLog.record(this, "ОШИБКА", "Пользователь не предоставил разрешение Android на VPN")
                 events?.success(mapOf("connected" to false, "error" to "Разрешение на VPN не предоставлено"))
             }
             pendingConfig = null
