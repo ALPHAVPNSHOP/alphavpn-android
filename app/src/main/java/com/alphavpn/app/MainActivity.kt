@@ -219,6 +219,7 @@ class MainActivity : Activity() {
             background = shape(panel2, 16)
         }
         top.addView(profile, LinearLayout.LayoutParams(dp(46), dp(46)))
+        profile.setOnClickListener { contentScroll.smoothScrollTo(0, account.top) }
         body.addView(top)
         body.addView(space(24))
 
@@ -275,6 +276,11 @@ class MainActivity : Activity() {
             elevation = dp(10).toFloat()
         }
         orbWrap.addView(orb, LinearLayout.LayoutParams(dp(112), dp(112)))
+        orbWrap.isClickable = true
+        orbWrap.isFocusable = true
+        orbWrap.setOnClickListener { toggle() }
+        orb.isClickable = true
+        orb.setOnClickListener { toggle() }
         hero.addView(orbWrap, LinearLayout.LayoutParams(-1, -2))
         hero.addView(space(18))
 
@@ -427,7 +433,7 @@ class MainActivity : Activity() {
         addNav("◎", "Серверы", serverCard)
         addNav("◇", "Подписка", subCard)
         addNav("◉", "Профиль", account)
-        root.addView(nav, LinearLayout.LayoutParams(-1, dp(66)))
+        root.addView(nav, LinearLayout.LayoutParams(-1, dp(76)).apply { setMargins(dp(10), 0, dp(10), dp(8)) })
 
         render(AlphaVpnService.running, null)
         loadSubscription()
