@@ -433,7 +433,7 @@ private fun Dashboard(
                         Text(usageLabel, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.height(9.dp))
-                    LinearProgressIndicator(progress = { fill }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                    LinearProgressIndicator(progress = fill, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
                         color = Cyan, trackColor = Panel2)
                 }
             }
