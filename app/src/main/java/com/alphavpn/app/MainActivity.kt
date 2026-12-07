@@ -87,6 +87,7 @@ private val AlphaColors get() = if (activePalette.id == "light") lightColorSchem
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("alphavpn", Context.MODE_PRIVATE) }
     private var token by mutableStateOf<String?>(null)
+    private var guestMode by mutableStateOf(false)
     private var servers by mutableStateOf<List<Server>>(emptyList())
     private var selectedServer by mutableIntStateOf(0)
     private var connected by mutableStateOf(false)
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         token = prefs.getString("token", null)
+        guestMode = prefs.getBoolean("guest_mode", false) && token == null
         activePalette = palettes.firstOrNull { it.id == prefs.getString("theme", "midnight") } ?: palettes.first()
         selectedServer = prefs.getInt("server", 0)
         connected = AlphaVpnService.running
@@ -119,7 +121,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = AlphaColors) {
                 Surface(Modifier.fillMaxSize(), color = Night) {
                     AlphaApp(
-                        loggedIn = token != null,
+                        loggedIn = token != null || guestMode,
                         servers = servers,
                         selectedServer = selectedServer,
                         connected = connected,
@@ -130,6 +132,7 @@ class MainActivity : ComponentActivity() {
                         usageRatio = usageRatio,
                         usageLabel = usageLabel,
                         onLogin = ::login,
+                        onGuest = ::startGuestTrial,
                         onRefresh = ::loadAccess,
                         onSelectServer = {
                             selectedServer = it
@@ -141,7 +144,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        if (token != null) loadAccess()
+        if (token != null || guestMode) loadAccess()
     }
 
     override fun onResume() {
@@ -167,8 +170,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { Api.login(email.trim(), password) }
-                prefs.edit().putString("token", result).apply()
+                prefs.edit().putString("token", result).putBoolean("guest_mode", false).apply()
                 token = result
+                guestMode = false
                 loadAccess()
             } catch (e: Exception) {
                 error = e.message ?: "Не удалось войти"
@@ -179,15 +183,22 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadAccess() {
-        val auth = token ?: return
+        val auth = token
+        val isGuest = guestMode && auth == null
+        if (auth == null && !isGuest) return
         if (loadingAccess) return
         loadingAccess = true
         error = null
-        accessDescription = "Загружаем доступ аккаунта…"
+        accessDescription = if (isGuest) "Загружаем бесплатный гостевой доступ…" else "Загружаем доступ аккаунта…"
         lifecycleScope.launch {
             try {
                 val info = withContext(Dispatchers.IO) {
-                    val url = Api.subscriptionUrl(auth)
+                    val url = if (isGuest) {
+                        val identity = GuestIdentity.getOrCreate(this@MainActivity)
+                        Api.guestTrial(identity.installId, identity.accessKey).subscriptionUrl
+                    } else {
+                        Api.subscriptionUrl(auth!!)
+                    }
                     Api.fetchSubscription(url, deviceHeaders())
                 }
                 servers = info.servers
@@ -197,17 +208,48 @@ class MainActivity : ComponentActivity() {
                 val used = String.format(Locale.US, "%.1f", info.usedBytes / gb)
                 val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
                 val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
-                accessDescription = "$used ГБ из $total использовано  •  до $expiry"
+                accessDescription = if (isGuest) {
+                    "Бесплатный гостевой доступ • 1 устройство • до $expiry"
+                } else {
+                    "$used ГБ из $total использовано  •  до $expiry"
+                }
                 usageRatio = if (info.totalBytes > 0) (info.usedBytes.toDouble() / info.totalBytes).toFloat().coerceIn(0f, 1f) else 0f
                 usageLabel = if (info.totalBytes > 0) "${(usageRatio * 100).toInt()}%" else "∞"
             } catch (e: Exception) {
                 if (e.message == "SESSION") logout()
                 else {
+                    if (isGuest && e.message?.contains("Бесплатный период завершён") == true) {
+                        prefs.edit().putBoolean("guest_mode", false).apply()
+                        guestMode = false
+                        servers = emptyList()
+                    }
                     accessDescription = "Доступ не загружен"
                     error = e.message ?: "Проверьте интернет и повторите попытку"
                 }
             } finally {
                 loadingAccess = false
+            }
+        }
+    }
+
+    private fun startGuestTrial() {
+        if (busy || loadingAccess) return
+        busy = true
+        error = null
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val identity = GuestIdentity.getOrCreate(this@MainActivity)
+                    Api.guestTrial(identity.installId, identity.accessKey)
+                }
+                prefs.edit().putBoolean("guest_mode", true).remove("token").apply()
+                token = null
+                guestMode = true
+                loadAccess()
+            } catch (e: Exception) {
+                error = e.message ?: "Не удалось активировать бесплатный доступ"
+            } finally {
+                busy = false
             }
         }
     }
@@ -219,7 +261,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val server = servers.getOrNull(selectedServer) ?: run {
-            error = "Для подключения нужен активный доступ аккаунта"
+            error = "Сначала активируйте гостевой доступ или войдите в аккаунт"
             return
         }
         pendingConfig = try { XrayConfig.build(server.link) }
@@ -239,8 +281,9 @@ class MainActivity : ComponentActivity() {
 
     private fun logout() {
         startService(Intent(this, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
-        prefs.edit().clear().apply()
+        prefs.edit().remove("token").putBoolean("guest_mode", false).apply()
         token = null
+        guestMode = false
         servers = emptyList()
         selectedServer = 0
         connected = false
@@ -276,19 +319,20 @@ private fun AlphaApp(
     usageRatio: Float,
     usageLabel: String,
     onLogin: (String, String) -> Unit,
+    onGuest: () -> Unit,
     onRefresh: () -> Unit,
     onSelectServer: (Int) -> Unit,
     onToggle: () -> Unit,
     onLogout: () -> Unit
 ) {
-    if (!loggedIn) LoginScreen(busy, error, onLogin) else Dashboard(
+    if (!loggedIn) LoginScreen(busy, error, onLogin, onGuest) else Dashboard(
         servers, selectedServer, connected, busy, loadingAccess, error,
         accessDescription, usageRatio, usageLabel, onRefresh, onSelectServer, onToggle, onLogout
     )
 }
 
 @Composable
-private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String) -> Unit) {
+private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String) -> Unit, onGuest: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1C2C), Night)))) {
@@ -332,6 +376,19 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
                     GradientButton("ВОЙТИ В ALPHAVPN", busy, Modifier.fillMaxWidth()) {
                         onLogin(email, password)
                     }
+                }
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onGuest, enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    border = BorderStroke(1.dp, Cyan.copy(alpha = .8f)),
+                    shape = RoundedCornerShape(17.dp)
+                ) {
+                    if (busy) {
+                        CircularProgressIndicator(Modifier.size(17.dp), color = Cyan, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(9.dp))
+                    }
+                    Text("ПОПРОБОВАТЬ БЕСПЛАТНО • 3 ДНЯ", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(24.dp))
                 Text("ЗАЩИТА  •  СВОБОДА  •  КОНФИДЕНЦИАЛЬНОСТЬ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
