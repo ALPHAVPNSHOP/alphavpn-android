@@ -194,8 +194,12 @@ class MainActivity : ComponentActivity() {
             try {
                 val info = withContext(Dispatchers.IO) {
                     val url = if (isGuest) {
-                        val identity = GuestIdentity.getOrCreate(this@MainActivity)
-                        Api.guestTrial(identity.installId, identity.accessKey).subscriptionUrl
+                        GuestIdentity.getSubscriptionUrl(this@MainActivity) ?: run {
+                            val identity = GuestIdentity.getOrCreate(this@MainActivity)
+                            Api.guestTrial(identity.installId, identity.accessKey).subscriptionUrl.also {
+                                GuestIdentity.saveSubscriptionUrl(this@MainActivity, it)
+                            }
+                        }
                     } else {
                         Api.subscriptionUrl(auth!!)
                     }
@@ -240,7 +244,8 @@ class MainActivity : ComponentActivity() {
             try {
                 withContext(Dispatchers.IO) {
                     val identity = GuestIdentity.getOrCreate(this@MainActivity)
-                    Api.guestTrial(identity.installId, identity.accessKey)
+                    val trial = Api.guestTrial(identity.installId, identity.accessKey)
+                    GuestIdentity.saveSubscriptionUrl(this@MainActivity, trial.subscriptionUrl)
                 }
                 prefs.edit().putBoolean("guest_mode", true).remove("token").apply()
                 token = null
@@ -261,7 +266,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val server = servers.getOrNull(selectedServer) ?: run {
-            error = "Сначала активируйте гостевой доступ или войдите в аккаунт"
+            error = "Сначала получите доступ: войдите в аккаунт или активируйте бесплатный режим"
             return
         }
         pendingConfig = try { XrayConfig.build(server.link) }
