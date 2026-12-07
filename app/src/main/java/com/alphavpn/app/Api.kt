@@ -10,6 +10,7 @@ class ApiException(message: String) : Exception(message)
 
 data class Server(val name: String, val link: String)
 data class SubInfo(val servers: List<Server>, val usedBytes: Long, val totalBytes: Long, val expireEpoch: Long)
+data class GuestTrial(val subscriptionUrl: String, val expiresAt: String, val days: Int, val deviceLimit: Int)
 
 object Api {
     private const val UA = "AlphaVPN-Android/1.0"
@@ -44,6 +45,38 @@ object Api {
             throw ApiException(detail ?: "Ошибка входа (${c.responseCode})")
         }
         return JSONObject(text).getString("access_token")
+    }
+
+    /** POST /api/guest/trial -> отдельная гостевая подписка; не затрагивает аккаунт и заказы. */
+    fun guestTrial(installId: String, accessKey: String): GuestTrial {
+        val c = open(BuildConfig.BASE_URL + "/api/guest/trial", "POST", null, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use {
+            it.write(JSONObject().put("install_id", installId).put("access_key", accessKey)
+                .toString().toByteArray(Charsets.UTF_8))
+        }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            val message = when (c.responseCode) {
+                404 -> "Гостевой доступ пока не включён на сервере"
+                409 -> "Ключ гостевого доступа не совпадает. Обратитесь в поддержку."
+                410 -> "Бесплатный период завершён. Войдите в аккаунт или оформите подписку."
+                429 -> "Слишком много запросов. Попробуйте позже."
+                else -> detail ?: "Не удалось получить гостевой доступ (${c.responseCode})"
+            }
+            throw ApiException(message)
+        }
+        val json = JSONObject(text)
+        val url = json.optString("subscription_url")
+        if (url.isBlank()) throw ApiException("Сервер не вернул ссылку гостевой подписки")
+        return GuestTrial(
+            subscriptionUrl = url,
+            expiresAt = json.optString("expires_at"),
+            days = json.optInt("days", 3),
+            deviceLimit = json.optInt("device_limit", 1)
+        )
     }
 
     /** GET /api/account/orders -> subscription_url последнего оплаченного заказа */
