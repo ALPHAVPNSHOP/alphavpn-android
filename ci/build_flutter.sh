@@ -35,7 +35,7 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
     </application>''')
 s = s.replace('android:label="app"', 'android:label="ALPHAVPN TEST"')
 if 'android.permission.INTERNET' not in s:
-    s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\\n    <application', 1)
+    s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
 manifest.write_text(s)
 
 app_dir = Path(sys.argv[2])
@@ -46,35 +46,35 @@ g = gradle.read_text()
 kts = gradle.suffix == ".kts"
 
 def add_inside(text, block, addition):
-    m = re.search(rf"(?m)^{block}\\s*\\{{", text)
+    m = re.search(rf"(?m)^{block}\s*\{{", text)
     if not m:
         raise SystemExit(f"Gradle block not found: {block}")
     pos = m.end()
-    return text[:pos] + "\\n" + addition + text[pos:]
+    return text[:pos] + "\n" + addition + text[pos:]
 
 if kts:
-    g = re.sub(r'namespace\\s*=\\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
-    g = re.sub(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
-    g = re.sub(r'versionCode\\s*=\\s*[^\\n]+', 'versionCode = 10', g)
-    g = re.sub(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "2.0.8"', g)
-    g = re.sub(r'minSdk\\s*=\\s*[^\\n]+', 'minSdk = 29', g)
-    g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\\"https://alphavpnshop.ru\\\"")\\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
+    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
+    g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
+    g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 10', g)
+    g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "2.0.8"', g)
+    g = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 29', g)
+    g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\"https://alphavpnshop.ru\\"")\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
     if "applicationIdSuffix" not in g:
-        g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\\s*debug\\s*\\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
-    if not re.search(r'(?m)^\\s*buildFeatures\\s*\\{', g):
+        g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\s*debug\s*\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
+    if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig = true }')
     if 'fileTree(mapOf("dir" to "libs"' not in g:
         g = add_inside(g, "dependencies", 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))')
 else:
-    g = re.sub(r'namespace\\s+"[^"]+"|namespace\\s*=\\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
-    g = re.sub(r'applicationId\\s+"[^"]+"|applicationId\\s*=\\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
-    g = re.sub(r'versionCode\\s+[^\\n]+|versionCode\\s*=\\s*[^\\n]+', 'versionCode 10', g)
-    g = re.sub(r'versionName\\s+"[^"]+"|versionName\\s*=\\s*"[^"]+"', 'versionName "2.0.8"', g)
-    g = re.sub(r'minSdk\\s+[^\\n]+|minSdk\\s*=\\s*[^\\n]+', 'minSdk 29', g)
-    g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\\"https://alphavpnshop.ru\\\""\\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
+    g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
+    g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
+    g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode 10', g)
+    g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "2.0.8"', g)
+    g = re.sub(r'minSdk\s+[^\n]+|minSdk\s*=\s*[^\n]+', 'minSdk 29', g)
+    g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
     if "applicationIdSuffix" not in g:
         g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
-    if not re.search(r'(?m)^\\s*buildFeatures\\s*\\{', g):
+    if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig true }')
     if 'fileTree(dir: "libs"' not in g:
         g = add_inside(g, "dependencies", 'implementation fileTree(dir: "libs", include: ["*.aar"])')
