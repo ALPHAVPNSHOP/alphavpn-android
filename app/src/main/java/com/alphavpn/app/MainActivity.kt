@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,21 +51,37 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFF070C14)
-private val Panel = Color(0xFF101A29)
-private val Panel2 = Color(0xFF152438)
-private val Edge = Color(0xFF263B52)
-private val Cyan = Color(0xFF63E8E4)
-private val Blue = Color(0xFF6D9EFF)
-private val Mint = Color(0xFF57E2B3)
-private val Ink = Color(0xFFF2F7FF)
-private val Muted = Color(0xFF91A4BA)
-private val Danger = Color(0xFFFF7188)
+private data class AlphaPalette(
+    val id: String, val title: String, val subtitle: String,
+    val bg: Color, val panel: Color, val panel2: Color, val edge: Color,
+    val accent: Color, val secondary: Color, val mint: Color,
+    val ink: Color, val muted: Color, val danger: Color
+)
 
-private val AlphaColors = darkColorScheme(
+private val palettes = listOf(
+    AlphaPalette("midnight", "Midnight", "Фирменная бирюза", Color(0xFF070C14), Color(0xFF101A29), Color(0xFF152438), Color(0xFF263B52), Color(0xFF63E8E4), Color(0xFF6D9EFF), Color(0xFF57E2B3), Color(0xFFF2F7FF), Color(0xFF91A4BA), Color(0xFFFF7188)),
+    AlphaPalette("emerald", "Emerald", "Изумрудный неон", Color(0xFF06110F), Color(0xFF0D211C), Color(0xFF143329), Color(0xFF245344), Color(0xFF62E6A7), Color(0xFF55CFC2), Color(0xFF8BF0B5), Color(0xFFF0FFF7), Color(0xFF91B9A7), Color(0xFFFF8294)),
+    AlphaPalette("violet", "Violet", "Космический фиолетовый", Color(0xFF0D0918), Color(0xFF19132B), Color(0xFF251B3D), Color(0xFF443365), Color(0xFFB99AFF), Color(0xFF7C9DFF), Color(0xFF77E4D0), Color(0xFFF8F3FF), Color(0xFFB0A3C9), Color(0xFFFF829F)),
+    AlphaPalette("crimson", "Crimson", "Глубокий рубиновый", Color(0xFF15090D), Color(0xFF251219), Color(0xFF351A24), Color(0xFF61303F), Color(0xFFFF829E), Color(0xFFFFB36B), Color(0xFF8BE0B5), Color(0xFFFFF3F5), Color(0xFFC5A0AA), Color(0xFFFF7188)),
+    AlphaPalette("light", "Arctic", "Светлая арктика", Color(0xFFF1F6FC), Color(0xFFFFFFFF), Color(0xFFE5EDF7), Color(0xFFC9D6E6), Color(0xFF087F91), Color(0xFF4169C8), Color(0xFF168A66), Color(0xFF122238), Color(0xFF60748C), Color(0xFFC53D5B))
+)
+private var activePalette by mutableStateOf(palettes.first())
+private val Night get() = activePalette.bg
+private val Panel get() = activePalette.panel
+private val Panel2 get() = activePalette.panel2
+private val Edge get() = activePalette.edge
+private val Cyan get() = activePalette.accent
+private val Blue get() = activePalette.secondary
+private val Mint get() = activePalette.mint
+private val Ink get() = activePalette.ink
+private val Muted get() = activePalette.muted
+private val Danger get() = activePalette.danger
+private val AlphaColors get() = if (activePalette.id == "light") lightColorScheme(
     primary = Cyan, secondary = Blue, background = Night, surface = Panel,
-    onPrimary = Color(0xFF04131B), onBackground = Ink, onSurface = Ink,
-    error = Danger
+    onPrimary = Color.White, onBackground = Ink, onSurface = Ink, error = Danger
+) else darkColorScheme(
+    primary = Cyan, secondary = Blue, background = Night, surface = Panel,
+    onPrimary = Color(0xFF04131B), onBackground = Ink, onSurface = Ink, error = Danger
 )
 
 class MainActivity : ComponentActivity() {
@@ -85,10 +102,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         token = prefs.getString("token", null)
+        activePalette = palettes.firstOrNull { it.id == prefs.getString("theme", "midnight") } ?: palettes.first()
         selectedServer = prefs.getInt("server", 0)
         connected = AlphaVpnService.running
-        window.statusBarColor = android.graphics.Color.rgb(7, 12, 20)
-        window.navigationBarColor = android.graphics.Color.rgb(7, 12, 20)
+        window.statusBarColor = Night.toArgb()
+        window.navigationBarColor = Night.toArgb()
         if (Build.VERSION.SDK_INT >= 29) {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
@@ -336,6 +354,9 @@ private fun Dashboard(
     var favoritesOnly by remember { mutableStateOf(false) }
     var favoriteNames by remember { mutableStateOf(uiPrefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
     var recentNames by remember { mutableStateOf(uiPrefs.getString("recent", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()) }
+    LaunchedEffect(activePalette.id) {
+        uiPrefs.edit().putString("theme", activePalette.id).apply()
+    }
     val fill by animateFloatAsState(usageRatio, label = "traffic")
     val tabs = listOf("Главная", "Серверы", "Доступ", "Профиль")
     Scaffold(
@@ -632,6 +653,41 @@ private fun Dashboard(
                                 Text("${favoriteNames.size} в избранном", color = Muted, fontSize = 11.sp)
                             }
                             TextButton(onClick = { tab = 1; favoritesOnly = true }) { Text("ОТКРЫТЬ", color = Cyan) }
+                        }
+                    }
+                    PremiumCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("ВНЕШНИЙ ВИД", color = Cyan, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                                Text("Выбери тему AlphaVPN", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("Изменения применяются сразу и сохраняются на устройстве.", color = Muted, fontSize = 11.sp)
+                            }
+                            Icon(Icons.Rounded.Palette, null, tint = Cyan, modifier = Modifier.size(28.dp))
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        palettes.forEach { palette ->
+                            val chosen = activePalette.id == palette.id
+                            Surface(
+                                onClick = { activePalette = palette },
+                                color = if (chosen) palette.panel2 else Panel,
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) palette.accent else Edge),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            ) {
+                                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        listOf(palette.bg, palette.panel, palette.accent, palette.secondary).forEach { shade ->
+                                            Box(Modifier.size(17.dp).clip(CircleShape).background(shade).border(1.dp, palette.muted.copy(alpha = .35f), CircleShape))
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(palette.title, color = Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                        Text(palette.subtitle, color = Muted, fontSize = 10.sp)
+                                    }
+                                    if (chosen) Icon(Icons.Rounded.CheckCircle, null, tint = palette.accent)
+                                }
+                            }
                         }
                     }
                     PremiumCard {
