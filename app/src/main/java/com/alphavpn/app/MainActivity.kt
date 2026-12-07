@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -327,171 +329,254 @@ private fun Dashboard(
     onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
-    var picker by remember { mutableStateOf(false) }
     val fill by animateFloatAsState(usageRatio, label = "traffic")
+    val tabs = listOf("Главная", "Серверы", "Доступ", "Профиль")
     Scaffold(
         containerColor = Night,
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF0D1724), contentColor = Cyan) {
-                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text("Главная") })
-                NavigationBarItem(selected = tab == 1, onClick = { tab = 1; picker = true }, icon = { Icon(Icons.Rounded.Public, null) }, label = { Text("Серверы") })
-                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Rounded.Shield, null) }, label = { Text("Доступ") })
-                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Rounded.Person, null) }, label = { Text("Профиль") })
+            NavigationBar(
+                containerColor = Color(0xFF0A1420),
+                contentColor = Cyan,
+                tonalElevation = 0.dp
+            ) {
+                NavigationBarItem(
+                    selected = tab == 0, onClick = { tab = 0 },
+                    icon = { Icon(Icons.Rounded.Home, null) }, label = { Text("Главная") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Cyan, selectedTextColor = Cyan,
+                        indicatorColor = Color(0xFF183548), unselectedIconColor = Muted,
+                        unselectedTextColor = Muted
+                    )
+                )
+                NavigationBarItem(
+                    selected = tab == 1, onClick = { tab = 1 },
+                    icon = { Icon(Icons.Rounded.Public, null) }, label = { Text("Серверы") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Cyan, selectedTextColor = Cyan,
+                        indicatorColor = Color(0xFF183548), unselectedIconColor = Muted,
+                        unselectedTextColor = Muted
+                    )
+                )
+                NavigationBarItem(
+                    selected = tab == 2, onClick = { tab = 2 },
+                    icon = { Icon(Icons.Rounded.Shield, null) }, label = { Text("Доступ") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Cyan, selectedTextColor = Cyan,
+                        indicatorColor = Color(0xFF183548), unselectedIconColor = Muted,
+                        unselectedTextColor = Muted
+                    )
+                )
+                NavigationBarItem(
+                    selected = tab == 3, onClick = { tab = 3 },
+                    icon = { Icon(Icons.Rounded.Person, null) }, label = { Text("Профиль") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Cyan, selectedTextColor = Cyan,
+                        indicatorColor = Color(0xFF183548), unselectedIconColor = Muted,
+                        unselectedTextColor = Muted
+                    )
+                )
             }
         }
     ) { inset ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(inset),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+        Column(
+            Modifier.fillMaxSize()
+                .padding(inset)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            item { BrandHeader(compact = true) }
-            item {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF173B55), Color(0xFF111C31), Color(0xFF171D3C))))
-                        .border(1.dp, Color(0xFF31546D), RoundedCornerShape(30.dp)).padding(22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("SECURE CONNECTION", color = Cyan, fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
-                        StatusChip(connected)
-                    }
-                    Spacer(Modifier.height(25.dp))
-                    Text(if (connected) "Вы под защитой" else "Ваш интернет\nне защищён",
-                        color = if (connected) Mint else Ink, fontSize = 26.sp, lineHeight = 31.sp,
-                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(5.dp))
-                    Text(if (connected) "Соединение AlphaVPN активно" else "Подключитесь к защищённой сети",
-                        color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
-                    Spacer(Modifier.height(25.dp))
-                    Box(
-                        Modifier.size(164.dp).clip(CircleShape)
-                            .background(Brush.radialGradient(listOf(Color(0xFF286D88), Color(0xFF152D48), Color(0xFF17263C))))
-                            .border(1.dp, Color(0xFF438AA4), CircleShape),
-                        contentAlignment = Alignment.Center
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BrandHeader(compact = true)
+                Spacer(Modifier.weight(1f))
+                if (tab == 0) StatusChip(connected)
+            }
+            Text(
+                when (tab) {
+                    0 -> "ТВОЯ СЕТЬ.\nТВОИ ПРАВИЛА."
+                    1 -> "ВЫБЕРИ\nСВОЮ ЛОКАЦИЮ."
+                    2 -> "ТВОЙ ДОСТУП."
+                    else -> "ТВОЙ\nАККАУНТ."
+                },
+                color = Ink, fontSize = 27.sp, lineHeight = 31.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = (-.5).sp
+            )
+            Text(
+                when (tab) {
+                    0 -> "Управляй защищённым соединением в одно касание."
+                    1 -> "Выбери точку подключения для своего соединения."
+                    2 -> "Информация о состоянии VPN-доступа."
+                    else -> "Настройки и управление аккаунтом AlphaVPN."
+                },
+                color = Muted, fontSize = 13.sp
+            )
+
+            when (tab) {
+                0 -> {
+                    Column(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFF173B55), Color(0xFF101D30), Color(0xFF171D3C))))
+                            .border(1.dp, Color(0xFF31546D), RoundedCornerShape(28.dp))
+                            .padding(22.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
+                        Text(
+                            if (connected) "СОЕДИНЕНИЕ ЗАЩИЩЕНО" else "ЗАЩИТА ОТКЛЮЧЕНА",
+                            color = if (connected) Mint else Muted,
+                            fontSize = 10.sp, letterSpacing = 1.7.sp, fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(20.dp))
                         Box(
-                            Modifier.size(128.dp).shadow(20.dp, CircleShape)
-                                .background(Brush.linearGradient(listOf(Cyan, Blue)), CircleShape)
-                                .border(2.dp, Color.White.copy(alpha = .24f), CircleShape)
-                                .clickable(enabled = !busy) { onToggle() },
+                            Modifier.size(174.dp).clip(CircleShape)
+                                .background(Brush.radialGradient(listOf(Color(0xFF286D88), Color(0xFF152D48), Color(0xFF101B2D))))
+                                .border(1.dp, Color(0xFF438AA4), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Rounded.PowerSettingsNew, null, tint = Color(0xFF061722), modifier = Modifier.size(58.dp))
+                            Box(
+                                Modifier.size(132.dp).shadow(22.dp, CircleShape)
+                                    .background(Brush.linearGradient(listOf(Cyan, Blue)), CircleShape)
+                                    .border(2.dp, Color.White.copy(alpha = .25f), CircleShape)
+                                    .clickable(enabled = !busy) { onToggle() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.PowerSettingsNew, null, tint = Color(0xFF061722), modifier = Modifier.size(58.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(20.dp))
+                        Text(
+                            if (connected) "Вы под защитой" else "Подключиться",
+                            color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            if (connected) "AlphaVPN активно защищает соединение" else "Нажми кнопку, чтобы включить VPN",
+                            color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        GradientButton(if (connected) "ОТКЛЮЧИТЬ VPN" else "ПОДКЛЮЧИТЬ VPN", busy, Modifier.fillMaxWidth(), onClick = onToggle)
+                    }
+                    PremiumCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Public, null, tint = Cyan, modifier = Modifier.size(25.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("ТЕКУЩИЙ СЕРВЕР", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
+                                Text(servers.getOrNull(selectedServer)?.name ?: "Нет доступного сервера", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            TextButton(onClick = { tab = 1 }) { Text("ВЫБРАТЬ", color = Cyan, fontSize = 10.sp) }
                         }
                     }
-                    Spacer(Modifier.height(22.dp))
-                    GradientButton(if (connected) "ОТКЛЮЧИТЬ VPN" else "ПОДКЛЮЧИТЬ VPN", busy,
-                        Modifier.fillMaxWidth(), onClick = onToggle)
-                    Spacer(Modifier.height(13.dp))
-                    Text("ЗАЩИТА НА БАЗЕ XRAY", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
-                }
-            }
-            item {
-                PremiumCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Public, null, tint = Cyan, modifier = Modifier.size(25.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("ЛОКАЦИЯ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
-                            Text(servers.getOrNull(selectedServer)?.name ?: "Сервер не выбран",
-                                color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                    PremiumCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("ТРАФИК АККАУНТА", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+                                Text(accessDescription, color = Ink, fontSize = 13.sp)
+                            }
+                            Text(usageLabel, color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         }
-                        TextButton(onClick = { picker = true }) { Text("ИЗМЕНИТЬ", color = Cyan, fontSize = 10.sp) }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Surface(
-                        onClick = { picker = true }, color = Panel2, shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Edge), modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(servers.getOrNull(selectedServer)?.name ?: if (loadingAccess) "Загрузка серверов…" else "Нет доступных серверов",
-                                color = Ink, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                            Icon(Icons.Rounded.ExpandMore, null, tint = Cyan)
-                        }
-                    }
-                }
-            }
-            item {
-                PremiumCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("ДОСТУП АККАУНТА", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
-                            Text("Состояние доступа", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        }
-                        IconButton(onClick = onRefresh, enabled = !loadingAccess) {
-                            if (loadingAccess) CircularProgressIndicator(Modifier.size(20.dp), color = Cyan, strokeWidth = 2.dp)
-                            else Icon(Icons.Rounded.Refresh, null, tint = Cyan)
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text(accessDescription, color = Ink, fontSize = 13.sp)
-                    Spacer(Modifier.height(16.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("ИСПОЛЬЗОВАНИЕ ТРАФИКА", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
-                        Text(usageLabel, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.height(9.dp))
-                    LinearProgressIndicator(progress = fill, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                        color = Cyan, trackColor = Panel2)
-                }
-            }
-            if (!error.isNullOrBlank()) item {
-                Surface(color = Color(0xFF351D2A), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Color(0xFF6A3546))) {
-                    Text(error, color = Color(0xFFFFB6C2), fontSize = 12.sp, modifier = Modifier.padding(14.dp))
-                }
-            }
-            item {
-                PremiumCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AccountCircle, null, tint = Cyan, modifier = Modifier.size(28.dp))
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("ПРОФИЛЬ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
-                            Text("Ваш аккаунт AlphaVPN", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    Text("Доступ к VPN предоставляется после входа в аккаунт.", color = Muted, fontSize = 12.sp)
-                    Spacer(Modifier.height(14.dp))
-                    OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(),
-                        border = BorderStroke(1.dp, Edge), shape = RoundedCornerShape(15.dp)) {
-                        Icon(Icons.Rounded.Logout, null, tint = Ink)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Выйти из аккаунта", color = Ink)
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(progress = fill, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape), color = Cyan, trackColor = Panel2)
+                        TextButton(onClick = { tab = 2 }) { Text("ПОДРОБНЕЕ О ДОСТУПЕ", color = Cyan, fontSize = 10.sp) }
                     }
                 }
-            }
-            item { Text("ALPHAVPN  •  PRIVACY IS YOUR POWER", color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
-        }
-    }
-    if (picker) {
-        AlertDialog(
-            onDismissRequest = { picker = false },
-            title = { Text("Выберите сервер") },
-            text = {
-                if (servers.isEmpty()) Text("Нет доступных серверов. Обновите доступ аккаунта.")
-                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    servers.forEachIndexed { index, server ->
-                        Surface(
-                            onClick = { onSelectServer(index); picker = false },
-                            color = if (index == selectedServer) Color(0xFF17394A) else Panel2,
-                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Public, null, tint = Cyan)
-                                Spacer(Modifier.width(10.dp))
-                                Text(server.name, color = Ink, modifier = Modifier.weight(1f))
-                                if (index == selectedServer) Icon(Icons.Rounded.Check, null, tint = Mint)
+                1 -> {
+                    PremiumCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("ЛОКАЦИИ", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                Text(if (servers.isEmpty()) "Список пока пуст" else "${servers.size} доступно для подключения", color = Muted, fontSize = 12.sp)
+                            }
+                            IconButton(onClick = onRefresh, enabled = !loadingAccess) {
+                                if (loadingAccess) CircularProgressIndicator(Modifier.size(20.dp), color = Cyan, strokeWidth = 2.dp)
+                                else Icon(Icons.Rounded.Refresh, null, tint = Cyan)
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        if (servers.isEmpty()) {
+                            Text("Серверы появятся здесь после загрузки доступа аккаунта.", color = Muted, fontSize = 13.sp)
+                        } else {
+                            servers.forEachIndexed { index, server ->
+                                val selected = index == selectedServer
+                                Surface(
+                                    onClick = { onSelectServer(index) },
+                                    color = if (selected) Color(0xFF17394A) else Panel2,
+                                    shape = RoundedCornerShape(17.dp),
+                                    border = BorderStroke(1.dp, if (selected) Cyan.copy(alpha = .55f) else Edge),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+                                ) {
+                                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Color(0xFF203D52)), contentAlignment = Alignment.Center) {
+                                            Icon(Icons.Rounded.Public, null, tint = Cyan)
+                                        }
+                                        Spacer(Modifier.width(13.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            Text(server.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                            Text(if (selected) "Выбран для подключения" else "Нажмите, чтобы выбрать", color = Muted, fontSize = 11.sp)
+                                        }
+                                        if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Mint)
+                                        else Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
+                                    }
+                                }
                             }
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { picker = false }) { Text("ГОТОВО") } },
-            containerColor = Panel, titleContentColor = Ink, textContentColor = Muted
-        )
+                2 -> {
+                    PremiumCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Shield, null, tint = Cyan, modifier = Modifier.size(30.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Column {
+                                Text("СТАТУС ДОСТУПА", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
+                                Text(if (servers.isNotEmpty()) "Аккаунт загружен" else "Нет активного доступа", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Text(accessDescription, color = Ink, fontSize = 14.sp)
+                        Spacer(Modifier.height(18.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Использовано", color = Muted, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                            Text(usageLabel, color = Cyan, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(progress = fill, modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape), color = Cyan, trackColor = Panel2)
+                        Spacer(Modifier.height(18.dp))
+                        GradientButton("ОБНОВИТЬ ДАННЫЕ", loadingAccess, Modifier.fillMaxWidth(), onClick = onRefresh)
+                    }
+                    Text("Доступ привязан к вашему аккаунту AlphaVPN. При повторном входе приложение загрузит его снова.", color = Muted, fontSize = 12.sp)
+                }
+                else -> {
+                    PremiumCard {
+                        Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF203D52)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.AccountCircle, null, tint = Cyan, modifier = Modifier.size(34.dp))
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        Text("Аккаунт AlphaVPN", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Text("Вход выполнен. Управление доступом и подключением доступно в приложении.", color = Muted, fontSize = 12.sp)
+                        Spacer(Modifier.height(18.dp))
+                        OutlinedButton(
+                            onClick = onLogout, modifier = Modifier.fillMaxWidth(),
+                            border = BorderStroke(1.dp, Edge), shape = RoundedCornerShape(15.dp)
+                        ) {
+                            Icon(Icons.Rounded.Logout, null, tint = Ink)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Выйти из аккаунта", color = Ink)
+                        }
+                    }
+                    PremiumCard {
+                        Text("ALPHAVPN", color = Cyan, fontSize = 10.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(7.dp))
+                        Text("Privacy is your power.", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Версия приложения 2.0", color = Muted, fontSize = 12.sp)
+                    }
+                }
+            }
+            if (!error.isNullOrBlank()) {
+                Surface(color = Color(0xFF351D2A), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Color(0xFF6A3546))) {
+                    Text(error, color = Color(0xFFFFB6C2), fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
     }
 }
 
