@@ -61,6 +61,7 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.success(true) }
                     } catch (e: Exception) { runOnUiThread { result.error("LOGIN", e.message, null) } }
                 }.start()
+                "account_identity" -> result.success(NativeApi.accountIdentity(this))
                 "register" -> Thread {
                     try {
                         NativeApi.register(this, call.argument<String>("email") ?: "", call.argument<String>("password") ?: "")
