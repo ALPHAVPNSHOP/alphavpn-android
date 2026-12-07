@@ -406,10 +406,10 @@ class MainActivity : Activity() {
             }
             nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
         }
-        addNav("⌂\\nГлавная", top, true)
-        addNav("◎\\nСерверы", serverCard)
-        addNav("◇\\nПодписка", subCard)
-        addNav("◉\\nПрофиль", account)
+        addNav("⌂\nГлавная", top, true)
+        addNav("◎\nСерверы", serverCard)
+        addNav("◇\nПодписка", subCard)
+        addNav("◉\nПрофиль", account)
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(66)))
 
         render(AlphaVpnService.running, null)
