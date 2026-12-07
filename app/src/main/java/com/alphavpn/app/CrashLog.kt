@@ -64,7 +64,7 @@ object AppEventLog {
         try {
             val file = File(context.filesDir, FILE_NAME)
             val safe = message
-                .replace(Regex("(?i)https?://\\S+"), "[ссылка скрыта]")
+                .replace(Regex("(?i)(https?|ss|vless|vmess|trojan|socks5?)://\\S+"), "[ссылка скрыта]")
                 .replace(Regex("(?i)(token|password|secret|access_key)=?[^\\s&]+")) { match -> "${match.groupValues[1]}=[скрыто]" }
                 .replace(Regex("\\s+"), " ")
                 .take(220)
