@@ -117,10 +117,10 @@ if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     }
 """
         g = add_inside(g, "android", signing)
-        pattern = r'(?ms)(getByName\\("release"\\)\\s*\\{)(.*?)(^\\s*\\})'
+        pattern = r'(?ms)(getByName\("release"\)\s*\{)(.*?)(^\s*\})'
         def set_kts_release(m):
-            body = re.sub(r'(?m)^\\s*signingConfig\\s*=.*\\n?', '', m.group(2))
-            return m.group(1) + body + '\n            signingConfig = signingConfigs.getByName("alphavpnRelease")\\n' + m.group(3)
+            body = re.sub(r'(?m)^\s*signingConfig\s*=.*\n?', '', m.group(2))
+            return m.group(1) + body + '\\n            signingConfig = signingConfigs.getByName("alphavpnRelease")\n' + m.group(3)
         g, count = re.subn(pattern, set_kts_release, g, count=1)
     else:
         signing = """
@@ -134,10 +134,10 @@ if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     }
 """
         g = add_inside(g, "android", signing)
-        pattern = r'(?ms)(^\\s*release\\s*\\{)(.*?)(^\\s*\\})'
+        pattern = r'(?ms)(^\s*release\s*\{)(.*?)(^\s*\})'
         def set_groovy_release(m):
-            body = re.sub(r'(?m)^\\s*signingConfig\\s+.*\\n?', '', m.group(2))
-            return m.group(1) + body + '\n            signingConfig signingConfigs.alphavpnRelease\\n' + m.group(3)
+            body = re.sub(r'(?m)^\s*signingConfig\s+.*\n?', '', m.group(2))
+            return m.group(1) + body + '\\n            signingConfig signingConfigs.alphavpnRelease\n' + m.group(3)
         g, count = re.subn(pattern, set_groovy_release, g, count=1)
     if count != 1:
         raise SystemExit("Could not locate generated release buildType; refusing an unverified signing setup")
