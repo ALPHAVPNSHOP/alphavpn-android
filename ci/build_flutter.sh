@@ -32,7 +32,7 @@ for permission in (
     "android.permission.POST_NOTIFICATIONS",
 ):
     if permission not in s:
-        s = s.replace("<application", f'<uses-permission android:name="{permission}" />\\n    <application', 1)
+        s = s.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
 if 'com.alphavpn.app.AlphaVpnService' not in s:
     s = s.replace('</application>', '''<service
             android:name="com.alphavpn.app.AlphaVpnService"
