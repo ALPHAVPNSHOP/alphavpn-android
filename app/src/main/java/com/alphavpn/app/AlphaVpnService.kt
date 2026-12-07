@@ -18,14 +18,12 @@ import android.os.SystemClock
 import java.io.File
 import java.net.InetAddress
 import java.net.NetworkInterface
-import java.util.Collections
 import java.util.Locale
 
 class AlphaVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
     private var tunInterfaceName: String? = null
-    private var noCountersLogged = false
     private val trafficHandler = Handler(Looper.getMainLooper())
     private var trafficMonitoring = false
     private var foregroundStarted = false
@@ -105,10 +103,8 @@ class AlphaVpnService : VpnService() {
 
     private fun beginTrafficMonitoring() {
         val initial = readTunCounters()
-        noCountersLogged = false
         if (initial == null) {
             AppEventLog.record(this, "ТРАФИК", "Не удалось определить счётчики TUN-интерфейса; проверяем повторно")
-            noCountersLogged = true
         }
         baselineRx = initial?.first ?: 0L
         baselineTx = initial?.second ?: 0L
@@ -163,13 +159,9 @@ class AlphaVpnService : VpnService() {
     private fun readTunCounters(): Pair<Long, Long>? {
         return try {
             val interfaceName = tunInterfaceName ?: findTunInterfaceName()?.also { tunInterfaceName = it }
-            if (interfaceName != null) {
-                val rx = TrafficStats.getRxBytes(interfaceName)
-                val tx = TrafficStats.getTxBytes(interfaceName)
-                if (rx >= 0L && tx >= 0L) return Pair(rx, tx)
-            }
 
-            // Fallback for Android builds where per-interface TrafficStats is unavailable.
+            // Prefer kernel counters from /proc/net/dev: some Android builds return
+            // zero from TrafficStats for VPN interfaces even while packets flow.
             var rx = 0L
             var tx = 0L
             var found = false
@@ -188,7 +180,15 @@ class AlphaVpnService : VpnService() {
                     }
                 }
             }
-            if (found) Pair(rx, tx) else null
+            if (found) return Pair(rx, tx)
+
+            // Per-interface TrafficStats is a fallback when procfs is restricted.
+            if (interfaceName != null) {
+                val trafficRx = TrafficStats.getRxBytes(interfaceName)
+                val trafficTx = TrafficStats.getTxBytes(interfaceName)
+                if (trafficRx >= 0L && trafficTx >= 0L) return Pair(trafficRx, trafficTx)
+            }
+            null
         } catch (_: Exception) { null }
     }
 
