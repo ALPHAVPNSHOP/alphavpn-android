@@ -26,6 +26,12 @@ object NativeApi {
         prefs(context).edit().putString("token", token).putString("email", email.trim()).putBoolean("guest_mode", false).apply()
     }
 
+    fun accountIdentity(context: Context): Map<String, Any?> {
+        val p = prefs(context)
+        val token = p.getString("token", null)
+        return mapOf("authenticated" to (token != null), "email" to if (token != null) (p.getString("email", "") ?: "") else "")
+    }
+
     fun register(context: Context, email: String, password: String) {
         require(email.isNotBlank() && password.length in 10..128) { "Проверьте email и пароль (10–128 символов)" }
         Api.register(email.trim(), password)
