@@ -46,7 +46,7 @@ g = gradle.read_text()
 kts = gradle.suffix == ".kts"
 
 def add_inside(text, block, addition):
-    m = re.search(rf"(?m)^{block}\s*\{{", text)
+    m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
     if not m:
         raise SystemExit(f"Gradle block not found: {block}")
     pos = m.end()
