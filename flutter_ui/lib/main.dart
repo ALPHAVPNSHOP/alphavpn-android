@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,19 +34,30 @@ class _HomeState extends State<Home> {
   int? latency;
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController();
+  StreamSubscription<dynamic>? vpnEvents;
 
   @override
   void initState() {
     super.initState();
-    events.receiveBroadcastStream().listen((e) {
+    vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
-      setState(() { connected = e['connected'] == true; if (e['error'] != null) error = e['error'].toString(); });
-    }, onError: (_) {});
+      setState(() {
+        connected = e['connected'] == true;
+        if (e['error'] != null) error = e['error'].toString();
+      });
+    }, onError: (Object e) {
+      if (mounted) setState(() { connected = false; error = 'Ошибка связи с VPN-службой: $e'; });
+    });
     bootstrap();
   }
 
   @override
-  void dispose() { email.dispose(); password.dispose(); super.dispose(); }
+  void dispose() {
+    vpnEvents?.cancel();
+    email.dispose();
+    password.dispose();
+    super.dispose();
+  }
 
   Future<void> bootstrap() async {
     try {
@@ -91,7 +103,8 @@ class _HomeState extends State<Home> {
     if (servers.isEmpty) throw Exception('Сначала войдите или получите бесплатный доступ');
     final response = await native.invokeMethod('connect', {'link': servers[selected]['link']});
     if (response == 'permission_required') return;
-    setState(() => connected = true);
+    // The VPN service emits the connected event only after the tunnel is established.
+    // Do not display a false-positive connected state just because startService returned.
   });
   Future<void> ping() => run(() async {
     final ms = await native.invokeMethod<int>('ping');
