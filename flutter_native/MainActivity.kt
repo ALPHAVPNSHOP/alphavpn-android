@@ -27,6 +27,20 @@ class MainActivity : FlutterActivity() {
         methods?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "bootstrap" -> result.success(NativeApi.bootstrap(this))
+                "kill_switch_status" -> {
+                    val alwaysOn = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_app") == packageName
+                    val lockdown = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_lockdown") == "1" ||
+                        android.provider.Settings.Secure.getString(contentResolver, "lockdown_vpn") == "1"
+                    result.success(mapOf("alwaysOn" to alwaysOn, "lockdown" to lockdown, "enabled" to (alwaysOn && lockdown)))
+                }
+                "open_kill_switch_settings" -> {
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    } catch (e: Exception) { result.error("SETTINGS", "Не удалось открыть настройки VPN Android", null) }
+                }
+                "logs_get" -> result.success(AppEventLog.read(this))
+                "logs_clear" -> { AppEventLog.clear(this); result.success(true) }
                 "refresh" -> Thread {
                     try { val value = NativeApi.refresh(this); runOnUiThread { result.success(value) } }
                     catch (e: Exception) { runOnUiThread { result.error("API", e.message, null) } }
@@ -48,10 +62,11 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "logout" -> { NativeApi.logout(this); result.success(true) }
-                "disconnect" -> { NativeApi.disconnect(this); result.success(true) }
+                "disconnect" -> { AppEventLog.record(this, "VPN", "Запрошено отключение"); NativeApi.disconnect(this); result.success(true) }
                 "connect" -> {
                     try {
                         val link = call.argument<String>("link") ?: throw IllegalArgumentException("Сервер не выбран")
+                        AppEventLog.record(this, "VPN", "Запрошено подключение")
                         val config = XrayConfig.build(link)
                         val permission = VpnService.prepare(this)
                         if (permission != null) {
@@ -62,7 +77,7 @@ class MainActivity : FlutterActivity() {
                             NativeApi.connect(this, config)
                             result.success("started")
                         }
-                    } catch (e: Exception) { result.error("VPN", e.message, null) }
+                    } catch (e: Exception) { AppEventLog.record(this, "ОШИБКА", "Ошибка запроса VPN: ${e.javaClass.simpleName}"); result.error("VPN", e.message, null) }
                 }
                 "ping" -> Thread {
                     try { val ms = Api.checkReachability(); runOnUiThread { result.success(ms.toInt()) } }
