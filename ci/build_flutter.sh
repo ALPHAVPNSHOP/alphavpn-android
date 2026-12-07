@@ -45,6 +45,14 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
 s = s.replace('android:label="app"', 'android:label="ALPHAVPN TEST"')
 if 'android.permission.INTERNET' not in s:
     s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
+if 'android:scheme="alphavpn"' not in s:
+    s = s.replace('</activity>', '''<intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="alphavpn" android:host="email-verified" />
+            </intent-filter>
+        </activity>''', 1)
 manifest.write_text(s)
 
 app_dir = Path(sys.argv[2])
