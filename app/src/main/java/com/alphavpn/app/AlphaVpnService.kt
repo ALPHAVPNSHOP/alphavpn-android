@@ -191,34 +191,44 @@ class AlphaVpnService : VpnService() {
                 }
             }
             val exact = preferredName?.let { name -> entries.firstOrNull { it.first == name } }
-            if (exact != null) return exact.second
             val tunnels = entries.filter { it.first.matches(Regex("(tun|vpn)[0-9]+")) }
-            if (tunnels.isEmpty()) null else Pair(
+            val aggregate = if (tunnels.isEmpty()) null else Pair(
                 tunnels.sumOf { it.second.first },
                 tunnels.sumOf { it.second.second }
             )
+            when {
+                exact == null -> aggregate
+                aggregate == null -> exact.second
+                else -> Pair(
+                    maxOf(exact.second.first, aggregate.first),
+                    maxOf(exact.second.second, aggregate.second)
+                )
+            }
         } catch (_: Exception) { null }
     }
 
     private fun readTunCounters(): Pair<Long, Long>? {
         return try {
             val interfaceName = tunInterfaceName ?: findTunInterfaceName()?.also { tunInterfaceName = it }
-            if (interfaceName != null) {
-                readSysfsCounters(interfaceName)?.let {
-                    if (lastTrafficSource != "sysfs:$interfaceName") {
-                        lastTrafficSource = "sysfs:$interfaceName"
-                        AppEventLog.record(this, "ТРАФИК", "Счётчики получены из sysfs: $interfaceName")
-                    }
-                    return it
+            val sysfs = interfaceName?.let { readSysfsCounters(it) }
+            val proc = readProcCounters(interfaceName)
+            if (sysfs != null || proc != null) {
+                val counters = when {
+                    sysfs == null -> proc!!
+                    proc == null -> sysfs
+                    else -> Pair(maxOf(sysfs.first, proc.first), maxOf(sysfs.second, proc.second))
                 }
-            }
-            readProcCounters(interfaceName)?.let {
-                val source = if (interfaceName != null) "proc:$interfaceName" else "proc:tun*"
+                val source = when {
+                    sysfs != null && proc != null -> "sysfs+proc:$interfaceName"
+                    sysfs != null -> "sysfs:$interfaceName"
+                    interfaceName != null -> "proc:$interfaceName"
+                    else -> "proc:tun*"
+                }
                 if (lastTrafficSource != source) {
                     lastTrafficSource = source
-                    AppEventLog.record(this, "ТРАФИК", "Счётчики получены из /proc/net/dev ($source)")
+                    AppEventLog.record(this, "ТРАФИК", "Счётчики получены: $source")
                 }
-                return it
+                return counters
             }
 
             // TrafficStats often reports zero for VPN interfaces on Android OEM builds.
