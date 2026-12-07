@@ -236,6 +236,14 @@ class _AccountCenterState extends State<AccountCenter> {
             Text(_registerMode ? 'Создать аккаунт' : 'Войти в аккаунт', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
             Text(_registerMode ? 'Регистрация AlphaVPN — один раз, чтобы управлять подпиской и платежами.' : 'Войдите, чтобы покупать и управлять подпиской.', style: const TextStyle(color: _accountText, fontSize: 11)),
+            if (_notice != null) ...[
+              const SizedBox(height: 10),
+              _message(_notice!, false),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              _message(_error!, true),
+            ],
             const SizedBox(height: 14),
             TextField(controller: _email, keyboardType: TextInputType.emailAddress, textInputAction: TextInputAction.next, decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.alternate_email_rounded))),
             const SizedBox(height: 10),
@@ -287,8 +295,8 @@ class _AccountCenterState extends State<AccountCenter> {
           if (!_loadingOrders && _orders.isEmpty) _card(const Text('Заказов пока нет. Выберите тариф выше, чтобы оформить подписку.', style: TextStyle(color: _accountText, fontSize: 12))),
           for (final order in _orders.take(10)) _orderCard(order),
         ],
-        if (_notice != null) _message(_notice!, false),
-        if (_error != null) _message(_error!, true),
+        if (_authorized && _notice != null) _message(_notice!, false),
+        if (_authorized && _error != null) _message(_error!, true),
         const SizedBox(height: 16),
       ],
     );
