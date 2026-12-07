@@ -239,6 +239,11 @@ class _HomeState extends State<Home> {
       const SizedBox(height: 16), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync), label: const Text('ОБНОВИТЬ ДАННЫЕ'))),
     ]))),
     if (guest) Padding(padding: const EdgeInsets.all(17), child: card(const Text('Вы используете бесплатный гостевой доступ. Для управления покупками войдите в аккаунт.', style: TextStyle(fontSize: 14, color: muted)))),
+    Padding(padding: const EdgeInsets.fromLTRB(17, 0, 17, 12), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('ДИАГНОСТИКА', style: TextStyle(color: cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3, fontSize: 11)),
+      const SizedBox(height: 7), const Text('Проверка доступности API AlphaVPN', style: TextStyle(color: muted, fontSize: 13)),
+      const SizedBox(height: 10), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: busy ? null : ping, icon: const Icon(Icons.speed_rounded), label: Text(latency == null ? 'ПРОВЕРИТЬ СОЕДИНЕНИЕ' : 'ПОВТОРИТЬ • ' + latency.toString() + ' мс'))),
+    ]))),
     if (error != null) errorBox(),
   ]);
 
