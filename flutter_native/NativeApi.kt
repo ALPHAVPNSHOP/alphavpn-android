@@ -97,7 +97,7 @@ object NativeApi {
 
     private fun deviceHeaders(context: Context): Map<String, String> {
         val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
-        val hwid = MessageDigest.getInstance("SHA-256").digest("alphavpn:" + id.toByteArray())
+        val hwid = MessageDigest.getInstance("SHA-256").digest(("alphavpn:" + id).toByteArray())
             .joinToString("") { "%02x".format(it) }.take(32)
         return mapOf(
             "x-hwid" to hwid, "x-device-os" to "Android",
