@@ -201,7 +201,10 @@ class _HomeState extends State<Home> {
   Widget header() => Padding(
     padding: const EdgeInsets.fromLTRB(21, 17, 15, 12),
     child: Row(children: [
-      Container(width: 44, height: 44, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border.all(color: cyan.withOpacity(.45))), child: const Icon(Icons.bolt_rounded, color: cyan, size: 28)),
+      Container(width: 48, height: 48, decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2AB8B0), Color(0xFF164C69)]),
+        borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: cyan.withOpacity(.22), blurRadius: 18, offset: const Offset(0, 5))]),
+        child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 30)),
       const SizedBox(width: 12),
       const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('ALPHA', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 3)),
@@ -213,13 +216,23 @@ class _HomeState extends State<Home> {
 
   Widget dashboard() => ListView(padding: EdgeInsets.zero, children: [
     header(),
-    Padding(padding: const EdgeInsets.fromLTRB(22, 18, 22, 10), child: Text(connected ? 'ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ' : 'ВАШ ИНТЕРНЕТ. ВАШИ ПРАВИЛА.', style: const TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
+    Padding(padding: const EdgeInsets.fromLTRB(20, 15, 20, 13), child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(connected ? 'Вы под защитой' : 'Добро пожаловать', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -.4)),
+        const SizedBox(height: 4), Text(connected ? 'Ваш трафик проходит через VPN' : 'Подключитесь к защищённой сети', style: const TextStyle(color: muted, fontSize: 12)),
+      ])),
+      Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), decoration: BoxDecoration(
+        color: connected ? const Color(0xFF123C35) : const Color(0xFF263342), borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: connected ? const Color(0xFF287C68) : const Color(0xFF3B4D60))),
+        child: Row(children: [Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF65E6B0) : muted), const SizedBox(width: 7),
+          Text(connected ? 'ЗАЩИЩЕНО' : 'ОТКЛЮЧЕНО', style: TextStyle(color: connected ? const Color(0xFF65E6B0) : muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6))])),
+    ])),
     Center(child: GestureDetector(onTap: busy ? null : toggle, child: AnimatedContainer(
       duration: const Duration(milliseconds: 450), width: 232, height: 232,
       decoration: BoxDecoration(shape: BoxShape.circle,
         gradient: RadialGradient(colors: connected ? [const Color(0xFF1D806E), const Color(0xFF102C30), bg] : [const Color(0xFF245A6C), const Color(0xFF142A3D), bg]),
         border: Border.all(color: connected ? const Color(0xFF63E7B2) : cyan.withOpacity(.7), width: 2),
-        boxShadow: [BoxShadow(color: cyan.withOpacity(.16), blurRadius: 38, spreadRadius: 4)]),
+        boxShadow: [BoxShadow(color: (connected ? const Color(0xFF63E7B2) : cyan).withOpacity(.22), blurRadius: 48, spreadRadius: 7)]),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(connected ? Icons.lock_rounded : Icons.power_settings_new_rounded, size: 55, color: cyan),
         const SizedBox(height: 12), Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1)),
