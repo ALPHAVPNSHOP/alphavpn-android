@@ -41,6 +41,12 @@ class MainActivity : FlutterActivity() {
                     try { NativeApi.guest(this); runOnUiThread { result.success(true) } }
                     catch (e: Exception) { runOnUiThread { result.error("GUEST", e.message, null) } }
                 }.start()
+                "favorites_get" -> result.success(NativeApi.getFavorites(this))
+                "favorites_set" -> {
+                    val values = call.argument<List<String>>("values") ?: emptyList()
+                    NativeApi.saveFavorites(this, values)
+                    result.success(true)
+                }
                 "logout" -> { NativeApi.logout(this); result.success(true) }
                 "disconnect" -> { NativeApi.disconnect(this); result.success(true) }
                 "connect" -> {
