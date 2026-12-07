@@ -62,6 +62,14 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) { runOnUiThread { result.error("LOGIN", e.message, null) } }
                 }.start()
                 "account_identity" -> result.success(NativeApi.accountIdentity(this))
+                "onboarding_seen" -> result.success(NativeApi.onboardingSeen(this))
+                "onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(this); result.success(true) }
+                "verification_link" -> {
+                    val data = intent?.data
+                    val valid = data?.scheme == "https" && data.host == "alphavpnshop.ru" &&
+                        data.path == "/api/auth/verify" && !data.getQueryParameter("token").isNullOrBlank()
+                    result.success(valid)
+                }
                 "register" -> Thread {
                     try {
                         NativeApi.register(this, call.argument<String>("email") ?: "", call.argument<String>("password") ?: "")
@@ -132,7 +140,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+    override fun onNewIntent(intent: Intent) {\n        super.onNewIntent(intent)\n        setIntent(intent)\n    }\n\n    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_VPN) {
             if (resultCode == Activity.RESULT_OK) {
