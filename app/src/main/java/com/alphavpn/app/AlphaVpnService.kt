@@ -24,6 +24,7 @@ class AlphaVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
     private var tunInterfaceName: String? = null
+    private var lastTrafficSource: String? = null
     private val trafficHandler = Handler(Looper.getMainLooper())
     private var trafficMonitoring = false
     private var foregroundStarted = false
@@ -115,6 +116,7 @@ class AlphaVpnService : VpnService() {
         currentTxRate = 0L
         sessionRx = 0L
         sessionTx = 0L
+        lastTrafficSource = null
         trafficMonitoring = true
         trafficHandler.removeCallbacks(trafficTick)
         trafficHandler.post(trafficTick)
@@ -152,44 +154,98 @@ class AlphaVpnService : VpnService() {
      */
     private fun findTunInterfaceName(): String? {
         return try {
-            NetworkInterface.getByInetAddress(InetAddress.getByName("198.18.0.1"))?.name
+            val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+            while (interfaces.hasMoreElements()) {
+                val network = interfaces.nextElement()
+                val hasTunnelAddress = network.inetAddresses.toList().any {
+                    it.hostAddress?.substringBefore("%") == "198.18.0.1"
+                }
+                if (hasTunnelAddress) return network.name
+            }
+            null
+        } catch (_: Exception) { null }
+    }
+
+    private fun readSysfsCounters(name: String): Pair<Long, Long>? {
+        return try {
+            val root = File("/sys/class/net/$name/statistics")
+            val rx = File(root, "rx_bytes").readText().trim().toLongOrNull() ?: return null
+            val tx = File(root, "tx_bytes").readText().trim().toLongOrNull() ?: return null
+            Pair(rx, tx)
+        } catch (_: Exception) { null }
+    }
+
+    private fun readProcCounters(preferredName: String?): Pair<Long, Long>? {
+        return try {
+            val entries = mutableListOf<Pair<String, Pair<Long, Long>>>()
+            File("/proc/net/dev").forEachLine { line ->
+                val separator = line.indexOf(':')
+                if (separator > 0) {
+                    val name = line.substring(0, separator).trim()
+                    val values = line.substring(separator + 1).trim().split(Regex("\\s+"))
+                    if (values.size >= 9) {
+                        val rx = values[0].toLongOrNull()
+                        val tx = values[8].toLongOrNull()
+                        if (rx != null && tx != null) entries += name to Pair(rx, tx)
+                    }
+                }
+            }
+            val exact = preferredName?.let { name -> entries.firstOrNull { it.first == name } }
+            if (exact != null) return exact.second
+            val tunnels = entries.filter { it.first.matches(Regex("(tun|vpn)[0-9]+")) }
+            if (tunnels.isEmpty()) null else Pair(
+                tunnels.sumOf { it.second.first },
+                tunnels.sumOf { it.second.second }
+            )
         } catch (_: Exception) { null }
     }
 
     private fun readTunCounters(): Pair<Long, Long>? {
         return try {
             val interfaceName = tunInterfaceName ?: findTunInterfaceName()?.also { tunInterfaceName = it }
-
-            // Prefer kernel counters from /proc/net/dev: some Android builds return
-            // zero from TrafficStats for VPN interfaces even while packets flow.
-            var rx = 0L
-            var tx = 0L
-            var found = false
-            File("/proc/net/dev").forEachLine { line ->
-                if (line.contains(":")) {
-                    val name = line.substringBefore(":").trim()
-                    val matchesTun = if (interfaceName != null) name == interfaceName
-                        else name.matches(Regex("tun[0-9]+"))
-                    if (matchesTun) {
-                        val values = line.substringAfter(":").trim().split(Regex("\\s+"))
-                        if (values.size >= 9) {
-                            rx += values[0].toLongOrNull() ?: 0L
-                            tx += values[8].toLongOrNull() ?: 0L
-                            found = true
-                        }
+            if (interfaceName != null) {
+                readSysfsCounters(interfaceName)?.let {
+                    if (lastTrafficSource != "sysfs:$interfaceName") {
+                        lastTrafficSource = "sysfs:$interfaceName"
+                        AppEventLog.record(this, "ТРАФИК", "Счётчики получены из sysfs: $interfaceName")
                     }
+                    return it
                 }
             }
-            if (found) return Pair(rx, tx)
+            readProcCounters(interfaceName)?.let {
+                val source = if (interfaceName != null) "proc:$interfaceName" else "proc:tun*"
+                if (lastTrafficSource != source) {
+                    lastTrafficSource = source
+                    AppEventLog.record(this, "ТРАФИК", "Счётчики получены из /proc/net/dev ($source)")
+                }
+                return it
+            }
 
-            // Per-interface TrafficStats is a fallback when procfs is restricted.
+            // TrafficStats often reports zero for VPN interfaces on Android OEM builds.
+            // Treat zero as unavailable so it cannot mask the kernel counters fallback.
             if (interfaceName != null) {
-                val trafficRx = TrafficStats.getRxBytes(interfaceName)
-                val trafficTx = TrafficStats.getTxBytes(interfaceName)
-                if (trafficRx >= 0L && trafficTx >= 0L) return Pair(trafficRx, trafficTx)
+                val rx = TrafficStats.getRxBytes(interfaceName)
+                val tx = TrafficStats.getTxBytes(interfaceName)
+                if (rx > 0L || tx > 0L) {
+                    if (lastTrafficSource != "traffic-stats:$interfaceName") {
+                        lastTrafficSource = "traffic-stats:$interfaceName"
+                        AppEventLog.record(this, "ТРАФИК", "Счётчики получены через TrafficStats: $interfaceName")
+                    }
+                    return Pair(rx, tx)
+                }
+            }
+            if (lastTrafficSource != "unavailable") {
+                lastTrafficSource = "unavailable"
+                AppEventLog.record(this, "ТРАФИК", "Счётчики TUN недоступны; проверьте /sys/class/net и /proc/net/dev")
             }
             null
-        } catch (_: Exception) { null }
+        } catch (e: Exception) {
+            if (lastTrafficSource != "error") {
+                lastTrafficSource = "error"
+                AppEventLog.record(this, "ТРАФИК", "Ошибка чтения счётчиков: ${e.javaClass.simpleName}")
+            }
+            null
+        }
     }
 
     private fun updateNotification() {
@@ -267,6 +323,7 @@ class AlphaVpnService : VpnService() {
         try { tun?.close() } catch (_: Exception) { }
         tun = null
         tunInterfaceName = null
+        lastTrafficSource = null
         running = false
         publish(false, error)
         if (foregroundStarted) {
