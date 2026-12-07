@@ -193,17 +193,31 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 val info = withContext(Dispatchers.IO) {
-                    val url = if (isGuest) {
-                        GuestIdentity.getSubscriptionUrl(this@MainActivity) ?: run {
+                    val headers = deviceHeaders()
+                    if (isGuest) {
+                        val cachedUrl = GuestIdentity.getSubscriptionUrl(this@MainActivity)
+                        if (cachedUrl == null) {
                             val identity = GuestIdentity.getOrCreate(this@MainActivity)
-                            Api.guestTrial(identity.installId, identity.accessKey).subscriptionUrl.also {
-                                GuestIdentity.saveSubscriptionUrl(this@MainActivity, it)
+                            val trial = Api.guestTrial(identity.installId, identity.accessKey)
+                            GuestIdentity.saveSubscriptionUrl(this@MainActivity, trial.subscriptionUrl)
+                            Api.fetchSubscription(trial.subscriptionUrl, headers)
+                        } else {
+                            try {
+                                Api.fetchSubscription(cachedUrl, headers)
+                            } catch (e: ApiException) {
+                                val subscriptionRejected = listOf(403, 404, 410).any {
+                                    e.message?.startsWith("Сервер подписки вернул $it") == true
+                                }
+                                if (!subscriptionRejected) throw e
+                                val identity = GuestIdentity.getOrCreate(this@MainActivity)
+                                val trial = Api.guestTrial(identity.installId, identity.accessKey)
+                                GuestIdentity.saveSubscriptionUrl(this@MainActivity, trial.subscriptionUrl)
+                                Api.fetchSubscription(trial.subscriptionUrl, headers)
                             }
                         }
                     } else {
-                        Api.subscriptionUrl(auth!!)
+                        Api.fetchSubscription(Api.subscriptionUrl(auth!!), headers)
                     }
-                    Api.fetchSubscription(url, deviceHeaders())
                 }
                 servers = info.servers
                 if (selectedServer !in servers.indices) selectedServer = 0
