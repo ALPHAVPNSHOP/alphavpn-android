@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
@@ -329,10 +330,12 @@ private fun Dashboard(
     onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
+    val context = LocalContext.current
+    val uiPrefs = remember { context.getSharedPreferences("alphavpn_ui", Context.MODE_PRIVATE) }
     var serverQuery by remember { mutableStateOf("") }
     var favoritesOnly by remember { mutableStateOf(false) }
-    var favoriteNames by remember { mutableStateOf(setOf<String>()) }
-    var recentNames by remember { mutableStateOf(listOf<String>()) }
+    var favoriteNames by remember { mutableStateOf(uiPrefs.getStringSet("favorites", emptySet())?.toSet() ?: emptySet()) }
+    var recentNames by remember { mutableStateOf(uiPrefs.getString("recent", "")?.split("|")?.filter { it.isNotBlank() } ?: emptyList()) }
     val fill by animateFloatAsState(usageRatio, label = "traffic")
     val tabs = listOf("Главная", "Серверы", "Доступ", "Профиль")
     Scaffold(
@@ -530,7 +533,7 @@ private fun Dashboard(
                                 val server = indexed.value
                                 val selected = index == selectedServer
                                 Surface(
-                                    onClick = { recentNames = (listOf(server.name) + recentNames.filterNot { it == server.name }).take(5); onSelectServer(index) },
+                                    onClick = { recentNames = (listOf(server.name) + recentNames.filterNot { it == server.name }).take(5).also { uiPrefs.edit().putString("recent", it.joinToString("|")).apply() }; onSelectServer(index) },
                                     color = if (selected) Color(0xFF17394A) else Panel2,
                                     shape = RoundedCornerShape(17.dp),
                                     border = BorderStroke(1.dp, if (selected) Cyan.copy(alpha = .55f) else Edge),
@@ -546,7 +549,7 @@ private fun Dashboard(
                                             Text(if (selected) "Выбран для подключения" else "Нажмите, чтобы выбрать", color = Muted, fontSize = 11.sp)
                                         }
                                         IconButton(onClick = {
-                                            favoriteNames = if (server.name in favoriteNames) favoriteNames - server.name else favoriteNames + server.name
+                                            (if (server.name in favoriteNames) favoriteNames - server.name else favoriteNames + server.name).also { favoriteNames = it; uiPrefs.edit().putStringSet("favorites", it).apply() }
                                         }) {
                                             Icon(if (server.name in favoriteNames) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
                                                 tint = if (server.name in favoriteNames) Color(0xFFFFD166) else Muted)
