@@ -65,7 +65,7 @@ object AppEventLog {
             val file = File(context.filesDir, FILE_NAME)
             val safe = message
                 .replace(Regex("(?i)https?://\\S+"), "[ссылка скрыта]")
-                .replace(Regex("(?i)(token|password|secret|access_key)=?[^\\s&]+"), "$1=[скрыто]")
+                .replace(Regex("(?i)(token|password|secret|access_key)=?[^\\s&]+")) { match -> "${match.groupValues[1]}=[скрыто]" }
                 .replace(Regex("\\s+"), " ")
                 .take(220)
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
