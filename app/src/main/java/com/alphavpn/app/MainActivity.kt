@@ -441,7 +441,7 @@ class MainActivity : Activity() {
                     updateSelectedServer()
                     subscriptionInfo?.text = describe(sub)
                     val ratio = if (sub.totalBytes > 0) (sub.usedBytes.toDouble() / sub.totalBytes).coerceIn(0.0, 1.0) else 0.0
-                    usagePercent?.text = if (sub.totalBytes > 0) "\${(ratio * 100).toInt()}%" else "∞"
+                    usagePercent?.text = if (sub.totalBytes > 0) "${(ratio * 100).toInt()}%" else "∞"
                     usageTrack?.post {
                         val width = usageTrack?.width ?: 0
                         usageFill?.layoutParams = FrameLayout.LayoutParams(
@@ -546,7 +546,7 @@ class MainActivity : Activity() {
         val until = if (s.expireEpoch > 0)
             SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(s.expireEpoch * 1000))
         else "—"
-        return "Израсходовано  $used ГБ из $total\nДействует до  $until\nДоступно серверов  \${s.servers.size}"
+        return "Израсходовано  $used ГБ из $total\nДействует до  $until\nДоступно серверов  ${s.servers.size}"
     }
 
     private fun clearUiRefs() {
