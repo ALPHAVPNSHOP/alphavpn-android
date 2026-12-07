@@ -55,6 +55,7 @@ class _HomeState extends State<Home> {
       if (active) startSessionClock(); else stopSessionClock();
       setState(() {
         connected = active;
+        if (e['emailVerified'] == true) tab = 3;
         if (e['error'] != null) error = e['error'].toString();
       });
     }, onError: (Object e) {
