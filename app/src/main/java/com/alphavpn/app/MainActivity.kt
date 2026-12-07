@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private var spinner: Spinner? = null
     private var connectBtn: Button? = null
     private var refreshBtn: Button? = null
+    private var usageFill: View? = null
 
     private val bg = Color.rgb(7, 11, 18)
     private val panel = Color.rgb(15, 23, 35)
@@ -108,7 +109,7 @@ class MainActivity : Activity() {
             setPadding(dp(22), dp(28), dp(22), dp(30))
         }
         scroll.addView(body)
-        root.addView(scroll, ViewGroup.LayoutParams(-1, -1))
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         return body
     }
 
@@ -184,6 +185,7 @@ class MainActivity : Activity() {
         connectBtn = null
         connectionBadge = null
         val body = screen()
+        val contentScroll = root.getChildAt(0) as ScrollView
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -342,9 +344,25 @@ class MainActivity : Activity() {
         subHeader.addView(subMark)
         subCard.addView(subHeader)
         infoView = text("Загружаем данные подписки…", 14, white, true).apply {
-            setPadding(0, dp(14), 0, dp(4))
+            setPadding(0, dp(14), 0, dp(8))
         }
         subCard.addView(infoView)
+        subCard.addView(text("ИСПОЛЬЗОВАНИЕ ТРАФИКА", 9, dim, true, letterSpacing = 0.13f))
+        val usageTrack = android.widget.FrameLayout(this).apply {
+            background = shape(Color.rgb(31, 45, 62), 20)
+            clipToOutline = true
+        }
+        usageFill = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(43, 220, 220), Color.rgb(69, 143, 255))).apply {
+                cornerRadius = dp(20).toFloat()
+            }
+        }
+        usageTrack.addView(usageFill, android.widget.FrameLayout.LayoutParams(0, dp(7), Gravity.START))
+        subCard.addView(usageTrack, LinearLayout.LayoutParams(-1, dp(7)).apply { topMargin = dp(9) })
+        subCard.addView(text("Статистика обновляется из вашей подписки", 10, dim).apply {
+            setPadding(0, dp(8), 0, 0)
+        })
         errorView = text("", 12, danger).apply { setPadding(0, dp(4), 0, 0) }
         subCard.addView(errorView)
         refreshBtn = button("Обновить данные", primary = false)
@@ -366,6 +384,33 @@ class MainActivity : Activity() {
         body.addView(text("ALPHAVPN  •  PRIVACY IS YOUR POWER", 9, dim, true, letterSpacing = 0.12f).apply {
             gravity = Gravity.CENTER
         })
+
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(12, 19, 30))
+                setStroke(dp(1), Color.rgb(30, 47, 66))
+            }
+        }
+        fun addNav(label: String, target: View, selected: Boolean = false) {
+            val item = TextView(this).apply {
+                text = label
+                textSize = 11f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (selected) accent else dim)
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                setOnClickListener { contentScroll.smoothScrollTo(0, target.top) }
+            }
+            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        addNav("⌂\\nГлавная", top, true)
+        addNav("◎\\nСерверы", serverCard)
+        addNav("◇\\nПодписка", subCard)
+        addNav("◉\\nПрофиль", account)
+        root.addView(nav, LinearLayout.LayoutParams(-1, dp(66)))
 
         render(AlphaVpnService.running, null)
         loadSubscription()
@@ -391,6 +436,12 @@ class MainActivity : Activity() {
                     val saved = prefs.getInt("server", 0)
                     if (saved in servers.indices) spinner?.setSelection(saved)
                     infoView?.text = describe(sub)
+                    val ratio = if (sub.totalBytes > 0) (sub.usedBytes.toDouble() / sub.totalBytes).coerceIn(0.0, 1.0) else 0.0
+                    usageFill?.post {
+                        val track = usageFill?.parent as? android.widget.FrameLayout
+                        val width = track?.width ?: 0
+                        usageFill?.layoutParams = android.widget.FrameLayout.LayoutParams((width * ratio).toInt().coerceAtLeast(if (ratio > 0) dp(4) else 0), dp(7), Gravity.START)
+                    }
                     connectBtn?.isEnabled = servers.isNotEmpty()
                     refreshBtn?.isEnabled = true
                 }
