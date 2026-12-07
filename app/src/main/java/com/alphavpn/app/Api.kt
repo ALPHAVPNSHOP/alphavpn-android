@@ -47,6 +47,19 @@ object Api {
         return JSONObject(text).getString("access_token")
     }
 
+    /** GET /api/auth/me -> authenticated user profile. */
+    fun currentUserEmail(token: String): String {
+        val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось получить профиль (" + c.responseCode + ")")
+        val user = JSONObject(text).optJSONObject("user")
+            ?: throw ApiException("Сервер не вернул данные профиля")
+        return user.optString("email").trim().also {
+            if (it.isBlank()) throw ApiException("Email аккаунта не найден")
+        }
+    }
+
     /** POST /api/guest/trial -> отдельная гостевая подписка; не затрагивает аккаунт и заказы. */
     fun guestTrial(installId: String, accessKey: String): GuestTrial {
         val c = open(BuildConfig.BASE_URL + "/api/guest/trial", "POST", null, null)
