@@ -61,6 +61,39 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.success(true) }
                     } catch (e: Exception) { runOnUiThread { result.error("LOGIN", e.message, null) } }
                 }.start()
+                "register" -> Thread {
+                    try {
+                        NativeApi.register(this, call.argument<String>("email") ?: "", call.argument<String>("password") ?: "")
+                        runOnUiThread { result.success(true) }
+                    } catch (e: Exception) { runOnUiThread { result.error("REGISTER", e.message, null) } }
+                }.start()
+                "create_order" -> Thread {
+                    try {
+                        val value = NativeApi.createOrder(this, call.argument<String>("plan_id") ?: "")
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("ORDER", e.message, null) } }
+                }.start()
+                "account_orders" -> Thread {
+                    try {
+                        val value = NativeApi.accountOrders(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("ORDERS", e.message, null) } }
+                }.start()
+                "check_order" -> Thread {
+                    try {
+                        val value = NativeApi.checkOrder(this, call.argument<String>("order_id") ?: "")
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("ORDER_STATUS", e.message, null) } }
+                }.start()
+                "open_payment" -> {
+                    try {
+                        val raw = call.argument<String>("url") ?: throw IllegalArgumentException("Ссылка оплаты отсутствует")
+                        val uri = android.net.Uri.parse(raw)
+                        if (uri.scheme != "https" || uri.host.isNullOrBlank()) throw IllegalArgumentException("Недопустимая ссылка оплаты")
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        result.success(true)
+                    } catch (e: Exception) { result.error("PAYMENT_URL", e.message, null) }
+                }
                 "guest" -> Thread {
                     try { NativeApi.guest(this); runOnUiThread { result.success(true) } }
                     catch (e: Exception) { runOnUiThread { result.error("GUEST", e.message, null) } }
