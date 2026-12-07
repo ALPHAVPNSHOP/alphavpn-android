@@ -1,0 +1,108 @@
+name: AlphaVPN Flutter Production APK
+
+on:
+  push:
+    branches:
+      - release/v3.5.0-production
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alphavpn-production-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-apk:
+    name: Build and verify signed production APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK and NDK
+        run: |
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;26.1.10909125"
+
+      - name: Decode and validate production keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_STORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          mkdir -p "$RUNNER_TEMP/alphavpn-signing"
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/alphavpn-signing/alphavpn-production-release.jks"
+          chmod 600 "$RUNNER_TEMP/alphavpn-signing/alphavpn-production-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/alphavpn-signing/alphavpn-production-release.jks" \
+            -storepass "$RELEASE_STORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+          echo "Keystore and alias validated."
+
+      - name: Download pinned Xray core
+        env:
+          XRAY_VERSION: v26.12.2
+        run: |
+          set -euo pipefail
+          mkdir -p app/libs
+          curl --fail --location --retry 3 \
+            -o app/libs/libv2ray.aar \
+            "https://github.com/2dust/AndroidLibXrayLite/releases/download/${XRAY_VERSION}/libv2ray.aar"
+          test -s app/libs/libv2ray.aar
+          sha256sum app/libs/libv2ray.aar
+
+      - name: Build signed Flutter release APK
+        env:
+          ALPHAVPN_BUILD_MODE: release
+          ALPHAVPN_RELEASE_SIGNING: "true"
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/alphavpn-signing/alphavpn-production-release.jks
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          chmod +x ci/build_flutter.sh
+          ci/build_flutter.sh
+
+      - name: Verify APK package, version and signature
+        run: |
+          set -euo pipefail
+          APK="flutter_ui/build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK"
+          apksigner verify --verbose --print-certs "$APK" | tee signing-report.txt
+          aapt dump badging "$APK" | tee apk-metadata.txt
+          grep -F "package: name='com.alphavpn.app' versionCode='18' versionName='3.5.0'" apk-metadata.txt
+          sha256sum "$APK" | tee apk-sha256.txt
+          mkdir -p release-artifacts
+          cp "$APK" release-artifacts/AlphaVPN-3.5.0-release.apk
+          cp signing-report.txt apk-metadata.txt apk-sha256.txt release-artifacts/
+
+      - name: Upload signed production APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlphaVPN-3.5.0-production-signed
+          path: release-artifacts/*
+          if-no-files-found: error
+          retention-days: 90
