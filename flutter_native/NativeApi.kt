@@ -21,8 +21,15 @@ object NativeApi {
     }
 
     fun login(context: Context, email: String, password: String) {
-        require(email.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
-        // Email verification is mandatory: do not log in before the user verifies the address.
+        val address = email.trim()
+        require(address.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
+        // The API rejects unverified accounts; persist a session only after a successful login.
+        val token = Api.login(address, password)
+        prefs(context).edit()
+            .putString("token", token)
+            .putString("email", address)
+            .putBoolean("guest_mode", false)
+            .apply()
     }
 
     fun onboardingSeen(context: Context): Boolean = prefs(context).getBoolean("onboarding_seen_v1", false)
