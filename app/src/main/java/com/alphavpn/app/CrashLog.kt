@@ -70,7 +70,7 @@ object AppEventLog {
                 .take(220)
             val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             val old = if (file.exists()) file.readLines().takeLast(MAX_LINES - 1) else emptyList()
-            file.writeText((old + "[$stamp] [$type] $safe").joinToString("\\n", postfix = "\\n"))
+            file.writeText((old + "[$stamp] [$type] $safe").joinToString("\n", postfix = "\n"))
         } catch (_: Exception) { }
     }
 
