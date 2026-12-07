@@ -8,10 +8,12 @@ const _accountText = Color(0xFFADB7C2);
 const _accountAccent = Color(0xFF9AAFC2);
 
 class AccountCenter extends StatefulWidget {
-  const AccountCenter({super.key, required this.email, required this.guest, required this.onAccountChanged});
+  const AccountCenter({super.key, required this.email, required this.guest, required this.onAccountChanged, required this.connected, required this.hasSubscription});
   final String email;
   final bool guest;
   final VoidCallback onAccountChanged;
+  final bool connected;
+  final bool hasSubscription;
 
   @override
   State<AccountCenter> createState() => _AccountCenterState();
@@ -22,6 +24,7 @@ class _AccountCenterState extends State<AccountCenter> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _registerMode = false, _busy = false, _showPassword = false, _loadingOrders = false;
+  String _signedInEmail = '';
   String? _error, _notice;
   List<Map<String, dynamic>> _orders = [];
 
@@ -33,20 +36,22 @@ class _AccountCenterState extends State<AccountCenter> {
     {'id': '1y', 'name': '12 месяцев', 'duration': '365 дней', 'price': 1490, 'devices': '3 устройства', 'tag': 'МАКСИМАЛЬНАЯ ВЫГОДА'},
   ];
 
-  bool get _authorized => widget.email.trim().isNotEmpty;
+  bool get _authorized => _signedInEmail.trim().isNotEmpty;
 
   @override
   void initState() {
     super.initState();
     _email.text = widget.email;
-    if (_authorized) _loadOrders();
+    _signedInEmail = widget.email;
+    _restoreIdentity();
   }
 
   @override
   void didUpdateWidget(covariant AccountCenter oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.email != widget.email) {
+    if (oldWidget.email != widget.email && widget.email.isNotEmpty) {
       _email.text = widget.email;
+      _signedInEmail = widget.email;
       if (_authorized) {
         _loadOrders();
       } else {
@@ -77,6 +82,22 @@ class _AccountCenterState extends State<AccountCenter> {
     }
   }
 
+  Future<void> _restoreIdentity() async {
+    try {
+      final identity = await _accountChannel.invokeMapMethod<String, dynamic>('account_identity') ?? {};
+      final address = identity['email']?.toString() ?? '';
+      if (!mounted || address.isEmpty) return;
+      setState(() { _signedInEmail = address; _email.text = address; });
+      _loadOrders();
+    } catch (_) {}
+  }
+
+  Future<void> _logout() => _perform(() async {
+    await _accountChannel.invokeMethod('logout');
+    if (!mounted) return;
+    setState(() { _signedInEmail = ''; _orders = []; _notice = 'Вы вышли из аккаунта.'; });
+    widget.onAccountChanged();
+  });
   Future<void> _authenticate() => _perform(() async {
     final address = _email.text.trim();
     final password = _password.text;
@@ -93,7 +114,9 @@ class _AccountCenterState extends State<AccountCenter> {
     }
     _password.clear();
     _confirm.clear();
+    setState(() => _signedInEmail = address);
     widget.onAccountChanged();
+    await _loadOrders();
   });
 
   Future<void> _loadOrders() async {
@@ -181,9 +204,9 @@ class _AccountCenterState extends State<AccountCenter> {
           const Text('ПУТЬ К ЗАЩИЩЁННОМУ СОЕДИНЕНИЮ', style: TextStyle(color: _accountText, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .7)),
           const SizedBox(height: 15),
           _step(Icons.download_done_rounded, 'Приложение установлено', 'Вы уже используете AlphaVPN.', true),
-          _step(Icons.person_add_alt_1_rounded, 'Аккаунт', _authorized ? widget.email : 'Войдите или зарегистрируйтесь.', _authorized),
-          _step(Icons.shield_rounded, 'Подключение', 'Получите доступ и подключитесь на главном экране.', false),
-          _step(Icons.credit_card_rounded, 'Подписка', 'Выберите тариф и оплатите его прямо из приложения.', false),
+          _step(Icons.person_add_alt_1_rounded, 'Аккаунт', _authorized ? _signedInEmail : 'Войдите или зарегистрируйтесь.', _authorized),
+          _step(Icons.shield_rounded, 'Подключение', widget.connected ? 'VPN подключён и защищает соединение.' : 'Получите доступ и подключитесь на главном экране.', widget.connected),
+          _step(Icons.credit_card_rounded, 'Подписка', widget.hasSubscription ? 'Подписка активна. Ею можно управлять здесь.' : 'Выберите тариф и оплатите его прямо из приложения.', widget.hasSubscription),
         ])),
         const SizedBox(height: 13),
         if (!_authorized) ...[
@@ -212,10 +235,12 @@ class _AccountCenterState extends State<AccountCenter> {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Вы вошли в AlphaVPN', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
               const SizedBox(height: 4),
-              Text(widget.email, style: const TextStyle(color: _accountText, fontSize: 11)),
+              Text(_signedInEmail, style: const TextStyle(color: _accountText, fontSize: 11)),
             ])),
             const Icon(Icons.check_circle_rounded, color: Color(0xFF7DB69B)),
           ])),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: TextButton.icon(onPressed: _busy ? null : _logout, icon: const Icon(Icons.logout_rounded, size: 17), label: const Text('ВЫЙТИ ИЗ АККАУНТА'))),
         ],
         const SizedBox(height: 14),
         Row(children: [
