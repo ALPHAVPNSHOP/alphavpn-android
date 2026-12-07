@@ -38,6 +38,15 @@ object NativeApi {
         val guest = token == null && p.getBoolean("guest_mode", false)
         if (token == null && !guest) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
         val headers = deviceHeaders(context)
+        val accountEmail = if (guest) "" else try {
+            Api.currentUserEmail(token!!).also { p.edit().putString("email", it).apply() }
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            p.getString("email", "") ?: ""
+        }
         val info = if (guest) {
             val cached = GuestIdentity.getSubscriptionUrl(context)
             if (cached == null) {
@@ -75,7 +84,7 @@ object NativeApi {
             "usage" to if (info.totalBytes > 0) ((info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%") else "∞",
             "expiry" to expiry,
             "guest" to guest,
-            "email" to if (guest) "" else (p.getString("email", "") ?: ""),
+            "email" to accountEmail,
             "connected" to AlphaVpnService.running
         )
     }
