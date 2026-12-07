@@ -105,6 +105,13 @@ object NativeApi {
         )
     }
 
+    fun getFavorites(context: Context): List<String> =
+        prefs(context).getStringSet("favorite_servers", emptySet())?.toList() ?: emptyList()
+
+    fun saveFavorites(context: Context, values: List<String>) {
+        prefs(context).edit().putStringSet("favorite_servers", values.toSet()).apply()
+    }
+
     fun logout(context: Context) {
         disconnect(context)
         prefs(context).edit().remove("token").remove("email").putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
