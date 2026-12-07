@@ -32,6 +32,11 @@ class _HomeState extends State<Home> {
   String? error;
   int tab = 0, selected = 0;
   int? latency;
+  Set<String> favorites = {};
+  bool showFavoritesOnly = false;
+  Stopwatch? sessionClock;
+  Timer? sessionTicker;
+  Duration sessionDuration = Duration.zero;
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
@@ -43,17 +48,20 @@ class _HomeState extends State<Home> {
       if (!mounted || e is! Map) return;
       setState(() {
         connected = e['connected'] == true;
+        if (connected) startSessionClock(); else stopSessionClock();
         if (e['error'] != null) error = e['error'].toString();
       });
     }, onError: (Object e) {
       if (mounted) setState(() { connected = false; error = 'Ошибка связи с VPN-службой: $e'; });
     });
+    loadFavorites();
     bootstrap();
   }
 
   @override
   void dispose() {
     vpnEvents?.cancel();
+    sessionTicker?.cancel();
     email.dispose();
     password.dispose();
     serverSearch.dispose();
@@ -64,8 +72,47 @@ class _HomeState extends State<Home> {
     try {
       final s = await native.invokeMapMethod<String, dynamic>('bootstrap') ?? {};
       connected = s['connected'] == true;
+      if (connected) startSessionClock();
       await refresh();
     } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
+  }
+
+  Future<void> loadFavorites() async {
+    try {
+      final values = await native.invokeListMethod<String>('favorites_get') ?? [];
+      if (mounted) setState(() => favorites = values.toSet());
+    } catch (_) {}
+  }
+
+  Future<void> toggleFavorite(String name) async {
+    final next = Set<String>.from(favorites);
+    if (!next.add(name)) next.remove(name);
+    setState(() => favorites = next);
+    try { await native.invokeMethod('favorites_set', {'values': next.toList()}); }
+    catch (e) { if (mounted) setState(() => error = 'Не удалось сохранить избранное: $e'); }
+  }
+
+  void startSessionClock() {
+    if (sessionClock != null) return;
+    sessionClock = Stopwatch()..start();
+    sessionTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && sessionClock != null) setState(() => sessionDuration = sessionClock!.elapsed);
+    });
+  }
+
+  void stopSessionClock() {
+    sessionClock?.stop();
+    sessionClock = null;
+    sessionTicker?.cancel();
+    sessionTicker = null;
+    if (mounted) setState(() => sessionDuration = Duration.zero);
+  }
+
+  String get sessionLabel {
+    final h = sessionDuration.inHours.toString().padLeft(2, '0');
+    final m = (sessionDuration.inMinutes % 60).toString().padLeft(2, '0');
+    final sec = (sessionDuration.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$sec';
   }
 
   Future<void> refresh() async {
@@ -80,6 +127,7 @@ class _HomeState extends State<Home> {
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
         expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; loggedOut = false;
         connected = d['connected'] == true; loading = false;
+        if (connected) startSessionClock(); else stopSessionClock();
       });
     } catch (e) { if (mounted) setState(() { error = e.toString(); access = 'Доступ не загружен'; loading = false; }); }
   }
@@ -116,7 +164,7 @@ class _HomeState extends State<Home> {
     });
   });
   Future<void> toggle() => run(() async {
-    if (connected) { await native.invokeMethod('disconnect'); setState(() => connected = false); return; }
+    if (connected) { await native.invokeMethod('disconnect'); setState(() => connected = false); stopSessionClock(); return; }
     if (servers.isEmpty) throw Exception('Сначала войдите или получите бесплатный доступ');
     final response = await native.invokeMethod('connect', {'link': servers[selected]['link']});
     if (response == 'permission_required') return;
@@ -182,6 +230,11 @@ class _HomeState extends State<Home> {
       const SizedBox(width: 10),
       Expanded(child: metric('ЗАДЕРЖКА API', latency == null ? 'Проверить' : latency.toString() + ' мс', Icons.speed, ping)),
     ])),
+    Padding(padding: const EdgeInsets.fromLTRB(18, 10, 18, 4), child: card(Row(children: [
+      const Icon(Icons.timer_outlined, color: cyan, size: 23), const SizedBox(width: 12),
+      const Expanded(child: Text('ВРЕМЯ СЕССИИ', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1))),
+      Text(connected ? sessionLabel : 'Не подключено', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: cyan)),
+    ]))),
     Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 4), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('СТАТУС ПОДПИСКИ', style: TextStyle(fontSize: 11, letterSpacing: 1.1, color: muted, fontWeight: FontWeight.w700)),
       const SizedBox(height: 8), Text(access, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
@@ -193,8 +246,11 @@ class _HomeState extends State<Home> {
   ]);
 
   Widget serverPage() {
-    final filtered = servers.asMap().entries.where((e) =>
-      (e.value['name']?.toString() ?? '').toLowerCase().contains(serverSearch.text.trim().toLowerCase())).toList();
+    final filtered = servers.asMap().entries.where((e) {
+      final name = e.value['name']?.toString() ?? '';
+      final matchesSearch = name.toLowerCase().contains(serverSearch.text.trim().toLowerCase());
+      return matchesSearch && (!showFavoritesOnly || favorites.contains(name));
+    }).toList();
     return ListView(children: [
       header(),
       Padding(padding: const EdgeInsets.fromLTRB(20, 15, 20, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -202,6 +258,14 @@ class _HomeState extends State<Home> {
         const SizedBox(height: 5), const Text('Выбор сервера', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900)),
         const SizedBox(height: 5), Text('${servers.length} доступно • выберите точку подключения', style: const TextStyle(color: muted, fontSize: 13)),
         const SizedBox(height: 16),
+        Row(children: [
+          ChoiceChip(label: Text('Все • ${servers.length}'), selected: !showFavoritesOnly,
+            onSelected: (_) => setState(() => showFavoritesOnly = false)),
+          const SizedBox(width: 8),
+          ChoiceChip(label: Text('Избранное • ${favorites.length}'), selected: showFavoritesOnly,
+            avatar: const Icon(Icons.star_rounded, size: 17), onSelected: (_) => setState(() => showFavoritesOnly = true)),
+        ]),
+        const SizedBox(height: 12),
         TextField(controller: serverSearch, onChanged: (_) => setState(() {}),
           decoration: InputDecoration(prefixIcon: const Icon(Icons.search_rounded), hintText: 'Поиск локации',
             filled: true, fillColor: panel, contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -216,7 +280,12 @@ class _HomeState extends State<Home> {
             child: Icon(Icons.public_rounded, color: chosen ? cyan : muted)),
           title: Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           subtitle: Text(chosen ? 'Выбран для подключения' : 'Нажмите, чтобы выбрать', style: const TextStyle(color: muted)),
-          trailing: Icon(chosen ? Icons.check_circle_rounded : Icons.radio_button_unchecked, color: chosen ? cyan : muted),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(onPressed: () => toggleFavorite(name),
+              icon: Icon(favorites.contains(name) ? Icons.star_rounded : Icons.star_border_rounded,
+                color: favorites.contains(name) ? const Color(0xFFFFD166) : muted)),
+            Icon(chosen ? Icons.check_circle_rounded : Icons.radio_button_unchecked, color: chosen ? cyan : muted),
+          ]),
           onTap: () => setState(() => selected = i),
         )));
       }),
@@ -236,7 +305,12 @@ class _HomeState extends State<Home> {
         ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: (1 - ((double.tryParse(usage.replaceAll('%', '')) ?? 0) / 100)).clamp(0.0, 1.0), minHeight: 8, backgroundColor: const Color(0xFF263B50), color: cyan)),
       ],
       const SizedBox(height: 8), Text('Действует до: ' + expiry, style: const TextStyle(color: muted, fontSize: 14)),
-      const SizedBox(height: 16), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync), label: const Text('ОБНОВИТЬ ДАННЫЕ'))),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync), label: const Text('ОБНОВИТЬ'))),
+        const SizedBox(width: 10),
+        Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => tab = 1), icon: const Icon(Icons.public), label: const Text('СЕРВЕРЫ'))),
+      ]),
     ]))),
     if (guest) Padding(padding: const EdgeInsets.all(17), child: card(const Text('Вы используете бесплатный гостевой доступ. Для управления покупками войдите в аккаунт.', style: TextStyle(fontSize: 14, color: muted)))),
     Padding(padding: const EdgeInsets.fromLTRB(17, 0, 17, 12), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
