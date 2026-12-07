@@ -28,7 +28,7 @@ s = manifest.read_text()
 if 'com.alphavpn.app.AlphaVpnService' not in s:
     s = s.replace('</application>', '''<service
             android:name="com.alphavpn.app.AlphaVpnService"
-            android:exported="false"
+            android:exported="true"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
