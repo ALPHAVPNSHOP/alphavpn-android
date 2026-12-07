@@ -22,7 +22,7 @@ object NativeApi {
     fun login(context: Context, email: String, password: String) {
         require(email.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
         val token = Api.login(email.trim(), password)
-        prefs(context).edit().putString("token", token).putBoolean("guest_mode", false).apply()
+        prefs(context).edit().putString("token", token).putString("email", email.trim()).putBoolean("guest_mode", false).apply()
     }
 
     fun guest(context: Context) {
@@ -75,13 +75,14 @@ object NativeApi {
             "usage" to if (info.totalBytes > 0) ((info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%") else "∞",
             "expiry" to expiry,
             "guest" to guest,
+            "email" to if (guest) "" else (p.getString("email", "") ?: ""),
             "connected" to AlphaVpnService.running
         )
     }
 
     fun logout(context: Context) {
         disconnect(context)
-        prefs(context).edit().remove("token").putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
+        prefs(context).edit().remove("token").remove("email").putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
     }
 
     fun connect(context: Context, config: String) {
