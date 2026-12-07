@@ -26,10 +26,26 @@ object NativeApi {
     }
 
     fun guest(context: Context) {
-        val identity = GuestIdentity.getOrCreate(context)
-        val trial = Api.guestTrial(identity.installId, identity.accessKey)
-        GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
+        // Reuse a previously issued guest URL. A temporary subscription-server
+        // outage must not create another guest-trial request on every tap.
+        val cached = GuestIdentity.getSubscriptionUrl(context)
+        if (cached == null) {
+            val identity = GuestIdentity.getOrCreate(context)
+            val trial = Api.guestTrial(identity.installId, identity.accessKey)
+            GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
+        }
         prefs(context).edit().remove("token").putBoolean("guest_mode", true).apply()
+    }
+
+    private fun fetchGuestSubscription(url: String, headers: Map<String, String>): SubInfo {
+        return try {
+            Api.fetchSubscription(url, headers)
+        } catch (e: ApiException) {
+            if (listOf(502, 503, 504).any { e.message?.contains("вернул " + it) == true }) {
+                throw ApiException("Гостевой доступ уже сохранён, но сервер подписок временно недоступен. Подождите немного и нажмите «Повторить». Новая гостевая заявка не создаётся.")
+            }
+            throw e
+        }
     }
 
     fun refresh(context: Context): Map<String, Any?> {
@@ -53,16 +69,16 @@ object NativeApi {
                 val identity = GuestIdentity.getOrCreate(context)
                 val trial = Api.guestTrial(identity.installId, identity.accessKey)
                 GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
-                Api.fetchSubscription(trial.subscriptionUrl, headers)
+                fetchGuestSubscription(trial.subscriptionUrl, headers)
             } else {
-                try { Api.fetchSubscription(cached, headers) }
+                try { fetchGuestSubscription(cached, headers) }
                 catch (e: ApiException) {
                     val rejected = listOf(403, 404, 410).any { e.message?.startsWith("Сервер подписки вернул " + it) == true }
                     if (!rejected) throw e
                     val identity = GuestIdentity.getOrCreate(context)
                     val trial = Api.guestTrial(identity.installId, identity.accessKey)
                     GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
-                    Api.fetchSubscription(trial.subscriptionUrl, headers)
+                    fetchGuestSubscription(trial.subscriptionUrl, headers)
                 }
             }
         } else {
