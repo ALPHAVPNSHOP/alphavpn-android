@@ -110,7 +110,7 @@ internal fun CompactDashboard(
                                     Column(Modifier.weight(1f)) { Text("ТРАФИК И ПОДПИСКА",color=CMuted,fontSize=9.sp,letterSpacing=1.sp,fontWeight=FontWeight.Bold); Text(accessDescription,color=CText,fontSize=11.sp,maxLines=1,overflow=TextOverflow.Ellipsis) }
                                     Text(usageLabel,color=accent,fontWeight=FontWeight.ExtraBold,fontSize=15.sp)
                                 }
-                                Spacer(Modifier.height(7.dp)); LinearProgressIndicator(progress={usageRatio.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),color=accent,trackColor=CPanel2)
+                                Spacer(Modifier.height(7.dp)); LinearProgressIndicator(progress=usageRatio.coerceIn(0f,1f),modifier=Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),color=accent,trackColor=CPanel2)
                             }
                         }
                         1 -> {
