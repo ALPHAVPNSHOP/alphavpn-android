@@ -52,7 +52,7 @@ if 'buildConfigField "String", "BASE_URL"' not in g:
         buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""
         buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"''', 1)
 if 'buildFeatures {' not in g:
-    g = g.replace('\nflutter {', '\n    buildFeatures { buildConfig true }\n}\n\nflutter {', 1)
+    g = g.replace('android {', 'android {\\n    buildFeatures { buildConfig true }', 1)
 if 'fileTree(dir: "libs"' not in g:
     g = g.replace('dependencies {', 'dependencies {\n    implementation fileTree(dir: "libs", include: ["*.aar"])', 1)
 gradle.write_text(g)
