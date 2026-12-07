@@ -20,8 +20,8 @@ mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
 
-python3 - "$FLUTTER_DIR/android/app/src/main/AndroidManifest.xml" "$FLUTTER_DIR/android/app/build.gradle" <<'PY'
-import sys
+python3 - "$FLUTTER_DIR/android/app/src/main/AndroidManifest.xml" "$FLUTTER_DIR/android/app" <<'PY'
+import re, sys
 from pathlib import Path
 manifest = Path(sys.argv[1])
 s = manifest.read_text()
@@ -34,28 +34,52 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
         </service>
     </application>''')
 s = s.replace('android:label="app"', 'android:label="ALPHAVPN TEST"')
+if 'android.permission.INTERNET' not in s:
+    s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\\n    <application', 1)
 manifest.write_text(s)
 
-gradle = Path(sys.argv[2])
+app_dir = Path(sys.argv[2])
+gradle = next((p for p in (app_dir / "build.gradle.kts", app_dir / "build.gradle") if p.exists()), None)
+if gradle is None:
+    raise SystemExit("Android app Gradle file not found")
 g = gradle.read_text()
-g = g.replace('namespace "com.example.app"', 'namespace "com.alphavpn.app"')
-g = g.replace('namespace = "com.example.app"', 'namespace = "com.alphavpn.app"')
-g = g.replace('applicationId "com.example.app"', 'applicationId "com.alphavpn.app"')
-g = g.replace('applicationId = "com.example.app"', 'applicationId = "com.alphavpn.app"')
-g = g.replace('versionCode flutter.versionCode', 'versionCode 10').replace('versionCode = flutter.versionCode', 'versionCode = 10')
-g = g.replace('versionName flutter.versionName', 'versionName "2.0.8"').replace('versionName = flutter.versionName', 'versionName = "2.0.8"')
-g = g.replace('minSdk flutter.minSdkVersion', 'minSdk 29').replace('minSdk = flutter.minSdkVersion', 'minSdk = 29')
-if 'applicationIdSuffix ".test"' not in g:
-    g = g.replace('buildTypes {', 'buildTypes {\n        debug { applicationIdSuffix ".test" }', 1)
-if 'buildConfigField "String", "BASE_URL"' not in g:
-    g = g.replace('defaultConfig {', '''defaultConfig {
-        buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""
-        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"''', 1)
-if 'buildFeatures {' not in g:
-    g = g.replace('android {', 'android {\\n    buildFeatures { buildConfig true }', 1)
-if 'fileTree(dir: "libs"' not in g:
-    g = g.replace('dependencies {', 'dependencies {\n    implementation fileTree(dir: "libs", include: ["*.aar"])', 1)
+kts = gradle.suffix == ".kts"
+
+def add_inside(text, block, addition):
+    m = re.search(rf"(?m)^{block}\\s*\\{{", text)
+    if not m:
+        raise SystemExit(f"Gradle block not found: {block}")
+    pos = m.end()
+    return text[:pos] + "\\n" + addition + text[pos:]
+
+if kts:
+    g = re.sub(r'namespace\\s*=\\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
+    g = re.sub(r'applicationId\\s*=\\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
+    g = re.sub(r'versionCode\\s*=\\s*[^\\n]+', 'versionCode = 10', g)
+    g = re.sub(r'versionName\\s*=\\s*"[^"]+"', 'versionName = "2.0.8"', g)
+    g = re.sub(r'minSdk\\s*=\\s*[^\\n]+', 'minSdk = 29', g)
+    g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\\"https://alphavpnshop.ru\\\"")\\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
+    if "applicationIdSuffix" not in g:
+        g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\\s*debug\\s*\\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
+    if not re.search(r'(?m)^\\s*buildFeatures\\s*\\{', g):
+        g = add_inside(g, "android", 'buildFeatures { buildConfig = true }')
+    if 'fileTree(mapOf("dir" to "libs"' not in g:
+        g = add_inside(g, "dependencies", 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))')
+else:
+    g = re.sub(r'namespace\\s+"[^"]+"|namespace\\s*=\\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
+    g = re.sub(r'applicationId\\s+"[^"]+"|applicationId\\s*=\\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
+    g = re.sub(r'versionCode\\s+[^\\n]+|versionCode\\s*=\\s*[^\\n]+', 'versionCode 10', g)
+    g = re.sub(r'versionName\\s+"[^"]+"|versionName\\s*=\\s*"[^"]+"', 'versionName "2.0.8"', g)
+    g = re.sub(r'minSdk\\s+[^\\n]+|minSdk\\s*=\\s*[^\\n]+', 'minSdk 29', g)
+    g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\\"https://alphavpnshop.ru\\\""\\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
+    if "applicationIdSuffix" not in g:
+        g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
+    if not re.search(r'(?m)^\\s*buildFeatures\\s*\\{', g):
+        g = add_inside(g, "android", 'buildFeatures { buildConfig true }')
+    if 'fileTree(dir: "libs"' not in g:
+        g = add_inside(g, "dependencies", 'implementation fileTree(dir: "libs", include: ["*.aar"])')
 gradle.write_text(g)
+print(f"Configured {gradle}")
 PY
 
 cd "$FLUTTER_DIR"
