@@ -29,7 +29,6 @@ class _AccountCenterState extends State<AccountCenter> {
   List<Map<String, dynamic>> _orders = [];
 
   static const List<Map<String, dynamic>> _plans = [
-    {'id': 'trial3', 'name': 'Пробный доступ', 'duration': '3 дня', 'price': 10, 'devices': '1 устройство', 'tag': 'СТАРТ'},
     {'id': '1m', 'name': '1 месяц', 'duration': '30 дней', 'price': 199, 'devices': '3 устройства', 'tag': ''},
     {'id': '3m', 'name': '3 месяца', 'duration': '90 дней', 'price': 499, 'devices': '3 устройства', 'tag': 'ПОПУЛЯРНЫЙ'},
     {'id': '6m', 'name': '6 месяцев', 'duration': '180 дней', 'price': 899, 'devices': '3 устройства', 'tag': 'ВЫГОДНО'},
@@ -107,7 +106,16 @@ class _AccountCenterState extends State<AccountCenter> {
       if (password.length < 10) throw Exception('Пароль должен содержать не менее 10 символов');
       if (password != _confirm.text) throw Exception('Пароли не совпадают');
       await _accountChannel.invokeMethod('register', {'email': address, 'password': password});
-      if (mounted) setState(() => _notice = 'Аккаунт создан. Вы вошли в AlphaVPN.');
+      if (!mounted) return;
+      setState(() {
+        _notice = 'Аккаунт создан. Письмо для подтверждения отправлено на $address. Откройте письмо и нажмите ссылку. После подтверждения вернитесь сюда и выполните вход.';
+        _registerMode = false;
+        _signedInEmail = '';
+        _orders = [];
+      });
+      _password.clear();
+      _confirm.clear();
+      return;
     } else {
       await _accountChannel.invokeMethod('login', {'email': address, 'password': password});
       if (mounted) setState(() => _notice = 'Вход выполнен.');
