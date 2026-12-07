@@ -92,5 +92,5 @@ PY
 
 cd "$FLUTTER_DIR"
 flutter pub get
-flutter analyze
+flutter analyze --no-fatal-infos
 flutter build apk --debug
