@@ -77,6 +77,8 @@ class _HomeState extends State<Home> {
 
   Future<void> bootstrap() async {
     try {
+      // Android 13+ asks once so the ongoing VPN notification can appear in the drawer.
+      await native.invokeMethod('request_notification_permission');
       final s = await native.invokeMapMethod<String, dynamic>('bootstrap') ?? {};
       connected = s['connected'] == true;
       if (connected) startSessionClock();
