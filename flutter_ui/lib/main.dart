@@ -28,7 +28,7 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   static const events = EventChannel('alphavpn/events');
   bool loading = true, busy = false, connected = false, guest = false;
-  String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—';
+  String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String? error;
   int tab = 0, selected = 0;
   int? latency;
@@ -77,7 +77,7 @@ class _HomeState extends State<Home> {
         if (selected >= servers.length) selected = 0;
         access = d['access']?.toString() ?? 'Доступ не загружен';
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
-        expiry = d['expiry']?.toString() ?? '—'; guest = d['guest'] == true;
+        expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true;
         connected = d['connected'] == true; loading = false;
       });
     } catch (e) { if (mounted) setState(() { error = e.toString(); access = 'Доступ не загружен'; loading = false; }); }
@@ -202,7 +202,7 @@ class _HomeState extends State<Home> {
     header(), const Padding(padding: EdgeInsets.all(21), child: Text('ПРОФИЛЬ', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
     Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Icon(Icons.account_circle_outlined, size: 44, color: cyan), const SizedBox(height: 12),
-      Text(guest ? 'Гостевой режим' : 'Аккаунт AlphaVPN', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text(guest ? 'Гостевой режим' : (accountEmail.isNotEmpty ? accountEmail : 'Аккаунт AlphaVPN'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       const SizedBox(height: 6), const Text('Управление доступом и подключением', style: TextStyle(color: muted, fontSize: 13)),
       const SizedBox(height: 14), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: logout, icon: const Icon(Icons.logout), label: const Text('ВЫЙТИ / СМЕНИТЬ АККАУНТ'))),
     ]))),
