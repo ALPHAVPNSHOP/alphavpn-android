@@ -114,6 +114,23 @@ object Api {
         return SubInfo(real, num("upload") + num("download"), num("total"), num("expire"))
     }
 
+    /** Measures reachability of the AlphaVPN API without changing account or VPN state. */
+    fun checkReachability(): Long {
+        val started = System.nanoTime()
+        val c = URL(BuildConfig.BASE_URL + "/openapi.json").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "HEAD"
+            c.connectTimeout = 7000
+            c.readTimeout = 7000
+            c.setRequestProperty("User-Agent", UA)
+            val code = c.responseCode
+            if (code !in 200..499) throw ApiException("Сервер AlphaVPN ответил: $code")
+            return ((System.nanoTime() - started) / 1_000_000L).coerceAtLeast(1L)
+        } finally {
+            c.disconnect()
+        }
+    }
+
     private fun decodeBase64(s: String): String {
         val t = s.replace('-', '+').replace('_', '/')
         val padded = t + "=".repeat((4 - t.length % 4) % 4)
