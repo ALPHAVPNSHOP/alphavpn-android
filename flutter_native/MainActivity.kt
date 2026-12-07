@@ -21,7 +21,12 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         methods = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "alphavpn/native")
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "alphavpn/events").setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, sink: EventChannel.EventSink?) { events = sink }
+            override fun onListen(arguments: Any?, sink: EventChannel.EventSink?) {
+                events = sink
+                // EventChannel subscribers may attach after the VPN connected event.
+                // Always send the current service state immediately.
+                sink?.success(mapOf("connected" to AlphaVpnService.running))
+            }
             override fun onCancel(arguments: Any?) { events = null }
         })
         AlphaVpnService.listener = { state, message ->
@@ -37,6 +42,7 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "bootstrap" -> result.success(NativeApi.bootstrap(this))
+                "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running))
                 "kill_switch_status" -> {
                     val alwaysOn = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_app") == packageName
                     val lockdown = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_lockdown") == "1" ||
