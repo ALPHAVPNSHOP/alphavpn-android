@@ -1,6 +1,7 @@
 package com.alphavpn.app
 
 import android.util.Base64
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
