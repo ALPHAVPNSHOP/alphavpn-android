@@ -433,7 +433,7 @@ class _HomeState extends State<Home> {
     if (error != null) _errorPanel(),
   ]);
 
-  Widget profilePage() => AccountCenter(email: accountEmail, guest: guest, onAccountChanged: refresh);
+  Widget profilePage() => AccountCenter(email: accountEmail, guest: guest, connected: connected, hasSubscription: !guest && servers.isNotEmpty, onAccountChanged: refresh);
 
   Widget settingsPage() => ListView(
     padding: const EdgeInsets.fromLTRB(18, 8, 18, 20),
