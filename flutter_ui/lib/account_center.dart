@@ -157,7 +157,7 @@ class _AccountCenterState extends State<AccountCenter> {
     final parsed = DateTime.tryParse(value.toString());
     if (parsed == null) return value.toString();
     final local = parsed.toLocal();
-    return '\${local.day.toString().padLeft(2, '0')}.\${local.month.toString().padLeft(2, '0')}.\${local.year}';
+    return '${local.day.toString().padLeft(2, '0')}.${local.month.toString().padLeft(2, '0')}.${local.year}';
   }
 
   @override
@@ -183,7 +183,7 @@ class _AccountCenterState extends State<AccountCenter> {
           _step(Icons.download_done_rounded, 'Приложение установлено', 'Вы уже используете AlphaVPN.', true),
           _step(Icons.person_add_alt_1_rounded, 'Аккаунт', _authorized ? widget.email : 'Войдите или зарегистрируйтесь.', _authorized),
           _step(Icons.shield_rounded, 'Подключение', 'Получите доступ и подключитесь на главном экране.', false),
-          _step(Icons.credit_card_rounded, 'Подписка', 'Выберите тариф и оплатите его прямо из приложения.', false, last: true),
+          _step(Icons.credit_card_rounded, 'Подписка', 'Выберите тариф и оплатите его прямо из приложения.', false),
         ])),
         const SizedBox(height: 13),
         if (!_authorized) ...[
@@ -247,7 +247,7 @@ class _AccountCenterState extends State<AccountCenter> {
     );
   }
 
-  Widget _step(IconData icon, String title, String subtitle, bool done, {bool last = false}) {
+  Widget _step(IconData icon, String title, String subtitle, bool done, {}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -280,11 +280,11 @@ class _AccountCenterState extends State<AccountCenter> {
             ],
           ]),
           const SizedBox(height: 3),
-          Text('\${plan['duration']} • \${plan['devices']}', style: const TextStyle(fontSize: 10, color: _accountText)),
+          Text('${plan['duration']} • ${plan['devices']}', style: const TextStyle(fontSize: 10, color: _accountText)),
         ])),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('\${plan['price']} ₽', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          Text('${plan['price']} ₽', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           const SizedBox(height: 3),
           SizedBox(height: 31, child: FilledButton(
             onPressed: canBuy ? () => _buy(plan) : null,
