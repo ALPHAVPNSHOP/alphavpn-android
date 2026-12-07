@@ -25,10 +25,19 @@ import re, sys
 from pathlib import Path
 manifest = Path(sys.argv[1])
 s = manifest.read_text()
+for permission in (
+    "android.permission.INTERNET",
+    "android.permission.FOREGROUND_SERVICE",
+    "android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED",
+    "android.permission.POST_NOTIFICATIONS",
+):
+    if permission not in s:
+        s = s.replace("<application", f'<uses-permission android:name="{permission}" />\\n    <application', 1)
 if 'com.alphavpn.app.AlphaVpnService' not in s:
     s = s.replace('</application>', '''<service
             android:name="com.alphavpn.app.AlphaVpnService"
             android:exported="true"
+            android:foregroundServiceType="systemExempted"
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
@@ -55,8 +64,8 @@ def add_inside(text, block, addition):
 if kts:
     g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
-    g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 16', g)
-    g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.3.0"', g)
+    g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 17', g)
+    g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.4.0"', g)
     g = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 29', g)
     g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\"https://alphavpnshop.ru\\"")\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
     if "applicationIdSuffix" not in g:
@@ -72,8 +81,8 @@ if kts:
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
-    g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode 16', g)
-    g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "3.3.0"', g)
+    g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode 17', g)
+    g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "3.4.0"', g)
     g = re.sub(r'minSdk\s+[^\n]+|minSdk\s*=\s*[^\n]+', 'minSdk 29', g)
     g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
     if "applicationIdSuffix" not in g:
