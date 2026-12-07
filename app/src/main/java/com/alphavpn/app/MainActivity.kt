@@ -1,90 +1,137 @@
 package com.alphavpn.app
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.provider.Settings
-import android.text.InputType
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.Executors
 
-/** AlphaVPN Ultra — premium native UI. Existing API and VPN engine contracts are preserved. */
-class MainActivity : Activity() {
-    private val ui = Handler(Looper.getMainLooper())
-    private val io = Executors.newSingleThreadExecutor()
-    private lateinit var prefs: SharedPreferences
-    private lateinit var root: LinearLayout
-    private var servers: List<Server> = emptyList()
-    private var selectedServer = 0
+private val Night = Color(0xFF070C14)
+private val Panel = Color(0xFF101A29)
+private val Panel2 = Color(0xFF152438)
+private val Edge = Color(0xFF263B52)
+private val Cyan = Color(0xFF63E8E4)
+private val Blue = Color(0xFF6D9EFF)
+private val Mint = Color(0xFF57E2B3)
+private val Ink = Color(0xFFF2F7FF)
+private val Muted = Color(0xFF91A4BA)
+private val Danger = Color(0xFFFF7188)
+
+private val AlphaColors = darkColorScheme(
+    primary = Cyan, secondary = Blue, background = Night, surface = Panel,
+    onPrimary = Color(0xFF04131B), onBackground = Ink, onSurface = Ink,
+    error = Danger
+)
+
+class MainActivity : ComponentActivity() {
+    private val prefs by lazy { getSharedPreferences("alphavpn", Context.MODE_PRIVATE) }
+    private var token by mutableStateOf<String?>(null)
+    private var servers by mutableStateOf<List<Server>>(emptyList())
+    private var selectedServer by mutableIntStateOf(0)
+    private var connected by mutableStateOf(false)
+    private var busy by mutableStateOf(false)
+    private var loadingAccess by mutableStateOf(false)
+    private var error by mutableStateOf<String?>(null)
+    private var accessDescription by mutableStateOf("Проверяем доступ аккаунта…")
+    private var usageRatio by mutableFloatStateOf(0f)
+    private var usageLabel by mutableStateOf("—")
     private var pendingConfig: String? = null
-    private var scroll: ScrollView? = null
-
-    private var statusView: TextView? = null
-    private var statusPill: TextView? = null
-    private var connectAction: TextView? = null
-    private var selectedServerName: TextView? = null
-    private var subscriptionInfo: TextView? = null
-    private var usageFill: View? = null
-    private var usageTrack: FrameLayout? = null
-    private var usagePercent: TextView? = null
-    private var errorView: TextView? = null
-    private var refreshAction: TextView? = null
-    private val navItems = mutableListOf<Pair<TextView, TextView>>()
-    private val sectionViews = mutableListOf<View>()
-
-    private val bg = Color.rgb(5, 9, 16)
-    private val surface = Color.rgb(12, 19, 30)
-    private val surface2 = Color.rgb(17, 28, 43)
-    private val surface3 = Color.rgb(22, 37, 54)
-    private val line = Color.rgb(31, 49, 68)
-    private val cyan = Color.rgb(83, 225, 238)
-    private val blue = Color.rgb(92, 151, 255)
-    private val mint = Color.rgb(62, 224, 173)
-    private val white = Color.rgb(241, 247, 255)
-    private val muted = Color.rgb(133, 153, 177)
-    private val red = Color.rgb(255, 104, 124)
+    private lateinit var vpnPermission: androidx.activity.result.ActivityResultLauncher<Intent>
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
+        token = prefs.getString("token", null)
         selectedServer = prefs.getInt("server", 0)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
+        connected = AlphaVpnService.running
+        window.statusBarColor = android.graphics.Color.rgb(7, 12, 20)
+        window.navigationBarColor = android.graphics.Color.rgb(7, 12, 20)
         if (Build.VERSION.SDK_INT >= 29) {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
         }
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(bg) }
-        setContentView(root)
-        if (prefs.getString("token", null) == null) showLogin() else showMain()
+        vpnPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == RESULT_OK) startVpn()
+            else error = "Разрешение на VPN не предоставлено"
+        }
+        setContent {
+            MaterialTheme(colorScheme = AlphaColors) {
+                Surface(Modifier.fillMaxSize(), color = Night) {
+                    AlphaApp(
+                        loggedIn = token != null,
+                        servers = servers,
+                        selectedServer = selectedServer,
+                        connected = connected,
+                        busy = busy,
+                        loadingAccess = loadingAccess,
+                        error = error,
+                        accessDescription = accessDescription,
+                        usageRatio = usageRatio,
+                        usageLabel = usageLabel,
+                        onLogin = ::login,
+                        onRefresh = ::loadAccess,
+                        onSelectServer = {
+                            selectedServer = it
+                            prefs.edit().putInt("server", it).apply()
+                        },
+                        onToggle = ::toggleVpn,
+                        onLogout = ::logout
+                    )
+                }
+            }
+        }
+        if (token != null) loadAccess()
     }
 
     override fun onResume() {
         super.onResume()
-        AlphaVpnService.listener = { running, err -> render(running, err) }
-        render(AlphaVpnService.running, null)
+        AlphaVpnService.listener = { state, message ->
+            connected = state
+            if (message != null) error = message
+            if (state) error = null
+            busy = false
+        }
+        connected = AlphaVpnService.running
     }
 
     override fun onPause() {
@@ -92,441 +139,94 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
-    override fun onDestroy() {
-        io.shutdown()
-        super.onDestroy()
-    }
-
-    private fun beginScreen(): LinearLayout {
-        root.removeAllViews()
-        val sc = ScrollView(this).apply {
-            isFillViewport = true
-            clipToPadding = false
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
-        }
-        scroll = sc
-        val body = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(30))
-        }
-        sc.addView(body, FrameLayout.LayoutParams(-1, -2))
-        root.addView(sc, LinearLayout.LayoutParams(-1, 0, 1f))
-        return body
-    }
-
-    private fun showLogin() {
-        clearUiRefs()
-        val body = beginScreen()
-        body.addView(space(30))
-        val brandRow = row()
-        brandRow.addView(logoMark(58))
-        val brandText = column().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(13), 0, 0, 0)
-            addView(txt("ALPHA VPN", 20, white, true, 0.08f))
-            addView(txt("PRIVATE NETWORK", 9, cyan, true, 0.2f))
-        }
-        brandRow.addView(brandText)
-        body.addView(brandRow)
-        body.addView(space(42))
-        body.addView(txt("ВАШ ИНТЕРНЕТ.\nВАШИ ПРАВИЛА.", 31, white, true, -0.02f))
-        body.addView(space(12))
-        body.addView(txt("Защищённое соединение и приватность\nв одном касании.", 15, muted))
-        body.addView(space(30))
-
-        val panel = card(26)
-        panel.addView(txt("С возвращением", 23, white, true))
-        panel.addView(space(5))
-        panel.addView(txt("Войдите в свой аккаунт AlphaVPN", 13, muted))
-        val email = input("Email", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        val password = input("Пароль", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        panel.addView(email, matchHeight(56, 14))
-        panel.addView(password, matchHeight(56, 12))
-        val err = txt("", 12, red)
-        errorView = err
-        panel.addView(err)
-        val login = action("Войти в AlphaVPN", true)
-        panel.addView(login, matchHeight(56, 17))
-        login.setOnClickListener {
-            val e = email.text.toString().trim()
-            val p = password.text.toString()
-            if (e.isEmpty() || p.isEmpty()) {
-                err.text = "Введите email и пароль"
-                return@setOnClickListener
-            }
-            login.isEnabled = false
-            login.text = "Проверяем данные…"
-            err.text = ""
-            io.execute {
-                try {
-                    val token = Api.login(e, p)
-                    prefs.edit().putString("token", token).apply()
-                    ui.post { showMain() }
-                } catch (ex: Exception) {
-                    ui.post {
-                        err.text = ex.message ?: "Не удалось войти"
-                        login.isEnabled = true
-                        login.text = "Войти в AlphaVPN"
-                    }
-                }
-            }
-        }
-        body.addView(panel)
-        body.addView(space(22))
-        body.addView(centerTxt("ЗАЩИТА • СВОБОДА • КОНФИДЕНЦИАЛЬНОСТЬ", 9, muted, true))
-    }
-
-    private fun showMain() {
-        clearUiRefs()
-        val body = beginScreen()
-        val header = row()
-        header.addView(logoMark(44))
-        val brand = column().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(11), 0, 0, 0)
-            addView(txt("ALPHA VPN", 18, white, true, 0.07f))
-            addView(txt("ULTRA PRIVATE NETWORK", 8, muted, true, 0.16f))
-        }
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        val accountButton = iconTile("⌘")
-        header.addView(accountButton, size(44, 44))
-        body.addView(header)
-        body.addView(space(25))
-
-        val hero = column().apply {
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(17, 43, 64), Color.rgb(10, 21, 37), Color.rgb(18, 27, 52))
-            ).apply { cornerRadius = dp(28).toFloat(); setStroke(dp(1), Color.rgb(37, 75, 101)) }
-            elevation = dp(3).toFloat()
-        }
-        val heroTop = row()
-        heroTop.addView(txt("SECURE CONNECTION", 9, cyan, true, 0.18f), LinearLayout.LayoutParams(0, -2, 1f))
-        statusPill = pill("●  DISCONNECTED", muted, Color.rgb(34, 45, 61))
-        heroTop.addView(statusPill)
-        hero.addView(heroTop)
-        hero.addView(space(23))
-        statusView = centerTxt("Ваш интернет\nне защищён", 25, white, true)
-        hero.addView(statusView)
-        hero.addView(space(5))
-        hero.addView(centerTxt("Подключитесь к защищённой сети AlphaVPN", 11, muted))
-        hero.addView(space(24))
-
-        val orbOuter = FrameLayout(this)
-        orbOuter.addView(View(this).apply {
-            background = oval(Color.rgb(21, 72, 94), Color.rgb(44, 126, 151), 1)
-        }, FrameLayout.LayoutParams(dp(154), dp(154), Gravity.CENTER))
-        orbOuter.addView(View(this).apply {
-            background = oval(Color.rgb(18, 52, 75), Color.rgb(43, 102, 137), 1)
-        }, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.CENTER))
-        val orb = TextView(this).apply {
-            text = "⏻"
-            textSize = 48f
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-            setTextColor(Color.rgb(4, 20, 32))
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(Color.rgb(110, 244, 241), Color.rgb(50, 180, 230), Color.rgb(108, 139, 255))
-            ).apply { shape = GradientDrawable.OVAL }
-            elevation = dp(12).toFloat()
-            isClickable = true
-            isFocusable = true
-        }
-        orbOuter.addView(orb, FrameLayout.LayoutParams(dp(104), dp(104), Gravity.CENTER))
-        hero.addView(orbOuter, LinearLayout.LayoutParams(-1, dp(164)))
-        orbOuter.setOnClickListener { toggle() }
-        orb.setOnClickListener { toggle() }
-        hero.addView(space(20))
-        connectAction = action("ПОДКЛЮЧИТЬ VPN", true).apply {
-            textSize = 14f
-            letterSpacing = 0.07f
-        }
-        hero.addView(connectAction, matchHeight(56))
-        connectAction?.setOnClickListener { toggle() }
-        hero.addView(space(12))
-        hero.addView(centerTxt("ЗАЩИТА НА БАЗЕ XRAY", 8, muted, true))
-        body.addView(hero)
-        sectionViews.add(hero)
-        body.addView(space(20))
-
-        val serverCard = card(23)
-        val serverTop = row()
-        serverTop.addView(iconTile("◎"), size(44, 44))
-        val serverHeading = column().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            addView(txt("ЛОКАЦИЯ", 9, muted, true, 0.16f))
-            addView(txt("Ваш сервер", 17, white, true))
-        }
-        serverTop.addView(serverHeading, LinearLayout.LayoutParams(0, -2, 1f))
-        serverTop.addView(pill("CHANGE", cyan, Color.rgb(17, 54, 74)))
-        serverCard.addView(serverTop)
-        serverCard.addView(space(15))
-        val selector = row().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(15), dp(13), dp(13), dp(13))
-            background = rounded(surface2, 16, line)
-            isClickable = true
-            isFocusable = true
-        }
-        selectedServerName = txt("Загрузка серверов…", 14, white, true)
-        selector.addView(selectedServerName, LinearLayout.LayoutParams(0, -2, 1f))
-        selector.addView(txt("⌄", 22, cyan, true))
-        selector.setOnClickListener { showServerPicker() }
-        serverCard.addView(selector)
-        serverCard.addView(space(10))
-        serverCard.addView(txt("Выберите доступную локацию для подключения", 10, muted))
-        body.addView(serverCard)
-        sectionViews.add(serverCard)
-        body.addView(space(15))
-
-        val sub = card(23)
-        val subTop = row()
-        val subHead = column().apply {
-            addView(txt("ВАШ ALPHA PLAN", 9, muted, true, 0.17f))
-            addView(txt("Подписка", 18, white, true))
-        }
-        subTop.addView(subHead, LinearLayout.LayoutParams(0, -2, 1f))
-        subTop.addView(pill("ACTIVE PLAN", cyan, Color.rgb(17, 54, 74)))
-        sub.addView(subTop)
-        subscriptionInfo = txt("Загружаем данные подписки…", 13, white)
-        subscriptionInfo?.setPadding(0, dp(15), 0, dp(14))
-        sub.addView(subscriptionInfo)
-        val usageHeader = row()
-        usageHeader.addView(txt("ИСПОЛЬЗОВАНО ТРАФИКА", 8, muted, true, 0.13f), LinearLayout.LayoutParams(0, -2, 1f))
-        usagePercent = txt("—", 10, cyan, true)
-        usageHeader.addView(usagePercent)
-        sub.addView(usageHeader)
-        usageTrack = FrameLayout(this).apply {
-            background = rounded(Color.rgb(29, 44, 61), 20)
-            clipToOutline = true
-        }
-        usageFill = View(this).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.rgb(54, 226, 218), Color.rgb(77, 151, 255))
-            ).apply { cornerRadius = dp(8).toFloat() }
-        }
-        usageTrack?.addView(usageFill, FrameLayout.LayoutParams(0, dp(7), Gravity.START))
-        sub.addView(usageTrack, matchHeight(7, 9))
-        sub.addView(space(14))
-        val subFooter = row()
-        subFooter.addView(txt("Данные обновляются из вашей подписки", 9, muted), LinearLayout.LayoutParams(0, -2, 1f))
-        refreshAction = txt("ОБНОВИТЬ ↻", 9, cyan, true, 0.07f).apply {
-            isClickable = true
-            setPadding(dp(8), dp(5), 0, dp(5))
-        }
-        subFooter.addView(refreshAction)
-        refreshAction?.setOnClickListener { loadSubscription() }
-        sub.addView(subFooter)
-        errorView = txt("", 11, red).apply { setPadding(0, dp(6), 0, 0) }
-        sub.addView(errorView)
-        body.addView(sub)
-        sectionViews.add(sub)
-        body.addView(space(15))
-
-        val account = card(23)
-        val accountTop = row()
-        accountTop.addView(iconTile("◉"), size(44, 44))
-        val accountHeading = column().apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, 0, 0)
-            addView(txt("ПРОФИЛЬ", 9, muted, true, 0.16f))
-            addView(txt("Ваш аккаунт", 17, white, true))
-        }
-        accountTop.addView(accountHeading)
-        account.addView(accountTop)
-        account.addView(space(10))
-        account.addView(txt("Управление аккаунтом и подпиской доступно в личном кабинете AlphaVPN.", 11, muted))
-        val logout = action("Выйти из аккаунта", false)
-        account.addView(logout, matchHeight(50, 14))
-        logout.setOnClickListener { logout() }
-        body.addView(account)
-        sectionViews.add(account)
-        accountButton.setOnClickListener { scrollToSection(3) }
-        body.addView(space(22))
-        body.addView(centerTxt("ALPHAVPN  •  PRIVACY IS YOUR POWER", 8, muted, true))
-
-        createBottomNav()
-        render(AlphaVpnService.running, null)
-        loadSubscription()
-    }
-
-    private fun createBottomNav() {
-        navItems.clear()
-        val nav = row().apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = rounded(Color.rgb(10, 17, 27), 22, line)
-            elevation = dp(12).toFloat()
-        }
-        val entries = listOf(Triple("⌂", "Главная", 0), Triple("◎", "Серверы", 1),
-            Triple("◇", "Подписка", 2), Triple("◉", "Профиль", 3))
-        entries.forEachIndexed { index, entry ->
-            val item = column().apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(5), dp(4), dp(5))
-                background = if (index == 0) rounded(Color.rgb(18, 52, 72), 15) else null
-                isClickable = true
-                isFocusable = true
-            }
-            val glyph = centerTxt(entry.first, 19, if (index == 0) cyan else muted, true)
-            val label = centerTxt(entry.second, 9, if (index == 0) white else muted, true)
-            item.addView(glyph)
-            item.addView(label)
-            item.setOnClickListener {
-                updateNav(index)
-                scrollToSection(index)
-            }
-            navItems.add(glyph to label)
-            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply {
-                setMargins(dp(3), 0, dp(3), 0)
-            })
-        }
-        root.addView(nav, LinearLayout.LayoutParams(-1, dp(66)).apply {
-            setMargins(dp(12), dp(5), dp(12), dp(9))
-        })
-    }
-
-    private fun updateNav(active: Int) {
-        navItems.forEachIndexed { i, pair ->
-            pair.first.setTextColor(if (i == active) cyan else muted)
-            pair.second.setTextColor(if (i == active) white else muted)
-            (pair.first.parent as? View)?.background =
-                if (i == active) rounded(Color.rgb(18, 52, 72), 15) else null
-        }
-    }
-
-    private fun scrollToSection(index: Int) {
-        val target = sectionViews.getOrNull(index) ?: return
-        scroll?.post { scroll?.smoothScrollTo(0, target.top - dp(14)) }
-    }
-
-    private fun showServerPicker() {
-        if (servers.isEmpty()) {
-            errorView?.text = "Список серверов ещё не загружен"
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Выберите локацию")
-            .setItems(servers.map { it.name }.toTypedArray()) { _, which ->
-                selectedServer = which
-                prefs.edit().putInt("server", which).apply()
-                updateSelectedServer()
-            }
-            .setNegativeButton("Отмена", null)
-            .show()
-    }
-
-    private fun updateSelectedServer() {
-        selectedServerName?.text = servers.getOrNull(selectedServer)?.name ?: "Выберите сервер"
-    }
-
-    private fun loadSubscription() {
-        val token = prefs.getString("token", null) ?: return showLogin()
-        subscriptionInfo?.text = "Синхронизируем подписку…"
-        errorView?.text = ""
-        refreshAction?.alpha = 0.45f
-        io.execute {
+    private fun login(email: String, password: String) {
+        if (busy) return
+        busy = true
+        error = null
+        lifecycleScope.launch {
             try {
-                val url = Api.subscriptionUrl(token)
-                val sub = Api.fetchSubscription(url, deviceHeaders())
-                ui.post {
-                    servers = sub.servers
-                    if (selectedServer !in servers.indices) selectedServer = 0
-                    prefs.edit().putInt("server", selectedServer).apply()
-                    updateSelectedServer()
-                    subscriptionInfo?.text = describe(sub)
-                    val ratio = if (sub.totalBytes > 0) (sub.usedBytes.toDouble() / sub.totalBytes).coerceIn(0.0, 1.0) else 0.0
-                    usagePercent?.text = if (sub.totalBytes > 0) "${(ratio * 100).toInt()}%" else "∞"
-                    usageTrack?.post {
-                        val width = usageTrack?.width ?: 0
-                        usageFill?.layoutParams = FrameLayout.LayoutParams(
-                            (width * ratio).toInt().coerceAtLeast(if (ratio > 0) dp(4) else 0),
-                            dp(7), Gravity.START
-                        )
-                    }
-                    refreshAction?.alpha = 1f
-                }
-            } catch (ex: Exception) {
-                ui.post {
-                    if (ex.message == "SESSION") {
-                        logout()
-                        return@post
-                    }
-                    subscriptionInfo?.text = "Не удалось загрузить подписку"
-                    errorView?.text = ex.message ?: "Проверьте интернет и повторите попытку"
-                    refreshAction?.alpha = 1f
-                }
+                val result = withContext(Dispatchers.IO) { Api.login(email.trim(), password) }
+                prefs.edit().putString("token", result).apply()
+                token = result
+                loadAccess()
+            } catch (e: Exception) {
+                error = e.message ?: "Не удалось войти"
+            } finally {
+                busy = false
             }
         }
     }
 
-    private fun toggle() {
-        if (AlphaVpnService.running) {
+    private fun loadAccess() {
+        val auth = token ?: return
+        if (loadingAccess) return
+        loadingAccess = true
+        error = null
+        accessDescription = "Загружаем доступ аккаунта…"
+        lifecycleScope.launch {
+            try {
+                val info = withContext(Dispatchers.IO) {
+                    val url = Api.subscriptionUrl(auth)
+                    Api.fetchSubscription(url, deviceHeaders())
+                }
+                servers = info.servers
+                if (selectedServer !in servers.indices) selectedServer = 0
+                prefs.edit().putInt("server", selectedServer).apply()
+                val gb = 1024.0 * 1024 * 1024
+                val used = String.format(Locale.US, "%.1f", info.usedBytes / gb)
+                val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
+                val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
+                accessDescription = "$used ГБ из $total использовано  •  до $expiry"
+                usageRatio = if (info.totalBytes > 0) (info.usedBytes.toDouble() / info.totalBytes).toFloat().coerceIn(0f, 1f) else 0f
+                usageLabel = if (info.totalBytes > 0) "${(usageRatio * 100).toInt()}%" else "∞"
+            } catch (e: Exception) {
+                if (e.message == "SESSION") logout()
+                else {
+                    accessDescription = "Доступ не загружен"
+                    error = e.message ?: "Проверьте интернет и повторите попытку"
+                }
+            } finally {
+                loadingAccess = false
+            }
+        }
+    }
+
+    private fun toggleVpn() {
+        if (connected) {
             startService(Intent(this, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
+            connected = false
             return
         }
         val server = servers.getOrNull(selectedServer) ?: run {
-            errorView?.text = "Сначала дождитесь загрузки серверов"
+            error = "Для подключения нужен активный доступ аккаунта"
             return
         }
-        pendingConfig = try {
-            XrayConfig.build(server.link)
-        } catch (ex: Exception) {
-            errorView?.text = ex.message ?: "Ошибка конфигурации сервера"
-            return
-        }
-        errorView?.text = ""
-        val prep = VpnService.prepare(this)
-        if (prep != null) {
-            @Suppress("DEPRECATION")
-            startActivityForResult(prep, REQ_VPN)
-        } else startVpn()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_VPN) {
-            if (resultCode == RESULT_OK) startVpn()
-            else render(false, "Разрешение на VPN не предоставлено")
-        }
+        pendingConfig = try { XrayConfig.build(server.link) }
+        catch (e: Exception) { error = e.message ?: "Ошибка конфигурации"; return }
+        error = null
+        val prepare = VpnService.prepare(this)
+        if (prepare != null) vpnPermission.launch(prepare) else startVpn()
     }
 
     private fun startVpn() {
-        val cfg = pendingConfig ?: return
-        statusView?.text = "Подключаемся…"
-        connectAction?.isEnabled = false
+        val config = pendingConfig ?: return
+        busy = true
         startService(Intent(this, AlphaVpnService::class.java)
             .setAction(AlphaVpnService.ACTION_START)
-            .putExtra(AlphaVpnService.EXTRA_CONFIG, cfg))
+            .putExtra(AlphaVpnService.EXTRA_CONFIG, config))
     }
 
     private fun logout() {
         startService(Intent(this, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
         prefs.edit().clear().apply()
+        token = null
         servers = emptyList()
-        showLogin()
-    }
-
-    private fun render(running: Boolean, error: String?) {
-        statusView?.text = when {
-            error != null -> "Не удалось\nподключиться"
-            running -> "Вы под защитой"
-            else -> "Ваш интернет\nне защищён"
-        }
-        statusView?.setTextColor(if (running) mint else white)
-        statusPill?.text = if (running) "●  PROTECTED" else "●  DISCONNECTED"
-        statusPill?.setTextColor(if (running) mint else muted)
-        statusPill?.background = rounded(
-            if (running) Color.rgb(13, 61, 54) else Color.rgb(34, 45, 61), 30)
-        connectAction?.text = if (running) "ОТКЛЮЧИТЬ VPN" else "ПОДКЛЮЧИТЬ VPN"
-        connectAction?.isEnabled = running || servers.isNotEmpty()
-        if (error != null) errorView?.text = error
+        selectedServer = 0
+        connected = false
+        accessDescription = "Войдите, чтобы проверить доступ"
+        usageRatio = 0f
+        usageLabel = "—"
+        error = null
     }
 
     private fun deviceHeaders(): Map<String, String> {
@@ -534,146 +234,322 @@ class MainActivity : Activity() {
         val hwid = MessageDigest.getInstance("SHA-256")
             .digest("alphavpn:$id".toByteArray())
             .joinToString("") { "%02x".format(it) }.take(32)
-        return mapOf("x-hwid" to hwid, "x-device-os" to "Android",
+        return mapOf(
+            "x-hwid" to hwid, "x-device-os" to "Android",
             "x-ver-os" to Build.VERSION.RELEASE,
-            "x-device-model" to Build.MODEL.filter { it.code in 32..126 }.ifEmpty { "Android" })
+            "x-device-model" to Build.MODEL.filter { it.code in 32..126 }.ifEmpty { "Android" }
+        )
     }
-
-    private fun describe(s: SubInfo): String {
-        val gb = 1024.0 * 1024 * 1024
-        val used = String.format(Locale.US, "%.1f", s.usedBytes / gb)
-        val total = if (s.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", s.totalBytes / gb) else "Безлимит"
-        val until = if (s.expireEpoch > 0)
-            SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(s.expireEpoch * 1000))
-        else "—"
-        return "Израсходовано  $used ГБ из $total\nДействует до  $until\nДоступно серверов  ${s.servers.size}"
-    }
-
-    private fun clearUiRefs() {
-        statusView = null
-        statusPill = null
-        connectAction = null
-        selectedServerName = null
-        subscriptionInfo = null
-        usageFill = null
-        usageTrack = null
-        usagePercent = null
-        errorView = null
-        refreshAction = null
-        navItems.clear()
-        sectionViews.clear()
-    }
-
-    private fun logoMark(d: Int): View = TextView(this).apply {
-        text = "A"
-        textSize = d * 0.43f
-        gravity = Gravity.CENTER
-        typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-        setTextColor(Color.rgb(5, 18, 29))
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(cyan, blue)).apply { cornerRadius = dp((d * 0.29f).toInt()).toFloat() }
-        elevation = dp(5).toFloat()
-    }.also { it.layoutParams = size(d, d) }
-
-    private fun iconTile(symbol: String) = TextView(this).apply {
-        text = symbol
-        textSize = 23f
-        gravity = Gravity.CENTER
-        typeface = Typeface.DEFAULT_BOLD
-        setTextColor(cyan)
-        background = rounded(surface3, 15, line)
-    }
-
-    private fun pill(value: String, color: Int, fill: Int) = TextView(this).apply {
-        text = value
-        textSize = 8f
-        letterSpacing = 0.08f
-        typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
-        setTextColor(color)
-        gravity = Gravity.CENTER
-        setPadding(dp(10), dp(8), dp(10), dp(8))
-        background = rounded(fill, 30)
-    }
-
-    private fun card(radius: Int = 22) = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(17), dp(17), dp(17), dp(17))
-        background = rounded(surface, radius, line)
-        elevation = dp(2).toFloat()
-        layoutParams = LinearLayout.LayoutParams(-1, -2)
-    }
-
-    private fun txt(value: String, size: Int, color: Int, bold: Boolean = false, spacing: Float = 0f) =
-        TextView(this).apply {
-            text = value
-            textSize = size.toFloat()
-            setTextColor(color)
-            typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
-            letterSpacing = spacing
-            includeFontPadding = true
-            setPadding(0, dp(2), 0, dp(2))
-        }
-
-    private fun centerTxt(value: String, size: Int, color: Int, bold: Boolean = false) =
-        txt(value, size, color, bold).apply { gravity = Gravity.CENTER }
-
-    private fun input(hintText: String, type: Int) = EditText(this).apply {
-        hint = hintText
-        inputType = type
-        setSingleLine(true)
-        setTextColor(white)
-        setHintTextColor(muted)
-        textSize = 14f
-        setPadding(dp(15), 0, dp(15), 0)
-        background = rounded(surface2, 15, line)
-    }
-
-    private fun action(label: String, primary: Boolean) = TextView(this).apply {
-        text = label
-        textSize = 13f
-        typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
-        gravity = Gravity.CENTER
-        letterSpacing = if (primary) 0.02f else 0f
-        setTextColor(if (primary) Color.rgb(4, 19, 30) else white)
-        background = if (primary) GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.rgb(101, 240, 233), Color.rgb(78, 159, 255))
-        ).apply { cornerRadius = dp(17).toFloat() } else rounded(surface3, 15, line)
-        isClickable = true
-        isFocusable = true
-        stateListAnimator = null
-    }
-
-    private fun rounded(color: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-        if (stroke != null) setStroke(dp(1), stroke)
-    }
-
-    private fun oval(color: Int, stroke: Int, strokeDp: Int) = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(color)
-        setStroke(dp(strokeDp), stroke)
-    }
-
-    private fun row() = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-    }
-
-    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-
-    private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, dp(height))
-    }
-
-    private fun size(w: Int, h: Int) = LinearLayout.LayoutParams(dp(w), dp(h))
-
-    private fun matchHeight(h: Int, top: Int = 0) = LinearLayout.LayoutParams(-1, dp(h)).apply {
-        if (top > 0) topMargin = dp(top)
-    }
-
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-
-    companion object { private const val REQ_VPN = 1 }
 }
+
+@Composable
+private fun AlphaApp(
+    loggedIn: Boolean,
+    servers: List<Server>,
+    selectedServer: Int,
+    connected: Boolean,
+    busy: Boolean,
+    loadingAccess: Boolean,
+    error: String?,
+    accessDescription: String,
+    usageRatio: Float,
+    usageLabel: String,
+    onLogin: (String, String) -> Unit,
+    onRefresh: () -> Unit,
+    onSelectServer: (Int) -> Unit,
+    onToggle: () -> Unit,
+    onLogout: () -> Unit
+) {
+    if (!loggedIn) LoginScreen(busy, error, onLogin) else Dashboard(
+        servers, selectedServer, connected, busy, loadingAccess, error,
+        accessDescription, usageRatio, usageLabel, onRefresh, onSelectServer, onToggle, onLogout
+    )
+}
+
+@Composable
+private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String) -> Unit) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1C2C), Night)))) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 58.dp, bottom = 36.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            item {
+                BrandHeader()
+                Spacer(Modifier.height(54.dp))
+                Text("ИНТЕРНЕТ\nБЕЗ ГРАНИЦ.", color = Ink, fontSize = 34.sp, lineHeight = 39.sp, fontWeight = FontWeight.ExtraBold)
+                Spacer(Modifier.height(12.dp))
+                Text("Ваше приватное пространство в сети.", color = Muted, fontSize = 15.sp)
+                Spacer(Modifier.height(34.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF172B40), Panel)))
+                        .border(1.dp, Edge, RoundedCornerShape(28.dp)).padding(22.dp)
+                ) {
+                    Text("С возвращением", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Войдите в аккаунт AlphaVPN", color = Muted, fontSize = 13.sp)
+                    Spacer(Modifier.height(22.dp))
+                    OutlinedTextField(
+                        value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("Email") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        shape = RoundedCornerShape(16.dp), colors = fieldColors()
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(),
+                        singleLine = true, label = { Text("Пароль") }, visualTransformation = PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(16.dp), colors = fieldColors()
+                    )
+                    if (!error.isNullOrBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Text(error, color = Danger, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    GradientButton("ВОЙТИ В ALPHAVPN", busy, Modifier.fillMaxWidth()) {
+                        onLogin(email, password)
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                Text("ЗАЩИТА  •  СВОБОДА  •  КОНФИДЕНЦИАЛЬНОСТЬ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Dashboard(
+    servers: List<Server>, selectedServer: Int, connected: Boolean, busy: Boolean,
+    loadingAccess: Boolean, error: String?, accessDescription: String,
+    usageRatio: Float, usageLabel: String, onRefresh: () -> Unit,
+    onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit
+) {
+    var tab by remember { mutableIntStateOf(0) }
+    var picker by remember { mutableStateOf(false) }
+    val fill by animateFloatAsState(usageRatio, label = "traffic")
+    Scaffold(
+        containerColor = Night,
+        bottomBar = {
+            NavigationBar(containerColor = Color(0xFF0D1724), contentColor = Cyan) {
+                NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Home, null) }, label = { Text("Главная") })
+                NavigationBarItem(selected = tab == 1, onClick = { tab = 1; picker = true }, icon = { Icon(Icons.Rounded.Public, null) }, label = { Text("Серверы") })
+                NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Rounded.Shield, null) }, label = { Text("Доступ") })
+                NavigationBarItem(selected = tab == 3, onClick = { tab = 3 }, icon = { Icon(Icons.Rounded.Person, null) }, label = { Text("Профиль") })
+            }
+        }
+    ) { inset ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(inset),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item { BrandHeader(compact = true) }
+            item {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF173B55), Color(0xFF111C31), Color(0xFF171D3C))))
+                        .border(1.dp, Color(0xFF31546D), RoundedCornerShape(30.dp)).padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("SECURE CONNECTION", color = Cyan, fontSize = 9.sp, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+                        StatusChip(connected)
+                    }
+                    Spacer(Modifier.height(25.dp))
+                    Text(if (connected) "Вы под защитой" else "Ваш интернет\nне защищён",
+                        color = if (connected) Mint else Ink, fontSize = 26.sp, lineHeight = 31.sp,
+                        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(5.dp))
+                    Text(if (connected) "Соединение AlphaVPN активно" else "Подключитесь к защищённой сети",
+                        color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(25.dp))
+                    Box(
+                        Modifier.size(164.dp).clip(CircleShape)
+                            .background(Brush.radialGradient(listOf(Color(0xFF286D88), Color(0xFF152D48), Color(0xFF17263C))))
+                            .border(1.dp, Color(0xFF438AA4), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier.size(128.dp).shadow(20.dp, CircleShape)
+                                .background(Brush.linearGradient(listOf(Cyan, Blue)), CircleShape)
+                                .border(2.dp, Color.White.copy(alpha = .24f), CircleShape)
+                                .clickable(enabled = !busy) { onToggle() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.PowerSettingsNew, null, tint = Color(0xFF061722), modifier = Modifier.size(58.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(22.dp))
+                    GradientButton(if (connected) "ОТКЛЮЧИТЬ VPN" else "ПОДКЛЮЧИТЬ VPN", busy,
+                        Modifier.fillMaxWidth(), onClick = onToggle)
+                    Spacer(Modifier.height(13.dp))
+                    Text("ЗАЩИТА НА БАЗЕ XRAY", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
+                }
+            }
+            item {
+                PremiumCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Public, null, tint = Cyan, modifier = Modifier.size(25.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("ЛОКАЦИЯ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                            Text(servers.getOrNull(selectedServer)?.name ?: "Сервер не выбран",
+                                color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        TextButton(onClick = { picker = true }) { Text("ИЗМЕНИТЬ", color = Cyan, fontSize = 10.sp) }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Surface(
+                        onClick = { picker = true }, color = Panel2, shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Edge), modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(servers.getOrNull(selectedServer)?.name ?: if (loadingAccess) "Загрузка серверов…" else "Нет доступных серверов",
+                                color = Ink, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                            Icon(Icons.Rounded.ExpandMore, null, tint = Cyan)
+                        }
+                    }
+                }
+            }
+            item {
+                PremiumCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ДОСТУП АККАУНТА", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                            Text("Состояние доступа", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        }
+                        IconButton(onClick = onRefresh, enabled = !loadingAccess) {
+                            if (loadingAccess) CircularProgressIndicator(Modifier.size(20.dp), color = Cyan, strokeWidth = 2.dp)
+                            else Icon(Icons.Rounded.Refresh, null, tint = Cyan)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(accessDescription, color = Ink, fontSize = 13.sp)
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("ИСПОЛЬЗОВАНИЕ ТРАФИКА", color = Muted, fontSize = 9.sp, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                        Text(usageLabel, color = Cyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(9.dp))
+                    LinearProgressIndicator(progress = { fill }, modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                        color = Cyan, trackColor = Panel2)
+                }
+            }
+            if (!error.isNullOrBlank()) item {
+                Surface(color = Color(0xFF351D2A), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Color(0xFF6A3546))) {
+                    Text(error, color = Color(0xFFFFB6C2), fontSize = 12.sp, modifier = Modifier.padding(14.dp))
+                }
+            }
+            item {
+                PremiumCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AccountCircle, null, tint = Cyan, modifier = Modifier.size(28.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("ПРОФИЛЬ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                            Text("Ваш аккаунт AlphaVPN", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text("Доступ к VPN предоставляется после входа в аккаунт.", color = Muted, fontSize = 12.sp)
+                    Spacer(Modifier.height(14.dp))
+                    OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth(),
+                        border = BorderStroke(1.dp, Edge), shape = RoundedCornerShape(15.dp)) {
+                        Icon(Icons.Rounded.Logout, null, tint = Ink)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Выйти из аккаунта", color = Ink)
+                    }
+                }
+            }
+            item { Text("ALPHAVPN  •  PRIVACY IS YOUR POWER", color = Muted, fontSize = 9.sp, letterSpacing = 1.2.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }
+        }
+    }
+    if (picker) {
+        AlertDialog(
+            onDismissRequest = { picker = false },
+            title = { Text("Выберите сервер") },
+            text = {
+                if (servers.isEmpty()) Text("Нет доступных серверов. Обновите доступ аккаунта.")
+                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    servers.forEachIndexed { index, server ->
+                        Surface(
+                            onClick = { onSelectServer(index); picker = false },
+                            color = if (index == selectedServer) Color(0xFF17394A) else Panel2,
+                            shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Public, null, tint = Cyan)
+                                Spacer(Modifier.width(10.dp))
+                                Text(server.name, color = Ink, modifier = Modifier.weight(1f))
+                                if (index == selectedServer) Icon(Icons.Rounded.Check, null, tint = Mint)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { picker = false }) { Text("ГОТОВО") } },
+            containerColor = Panel, titleContentColor = Ink, textContentColor = Muted
+        )
+    }
+}
+
+@Composable
+private fun BrandHeader(compact: Boolean = false) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(if (compact) 44.dp else 56.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(Cyan, Blue))),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("A", color = Color(0xFF061622), fontSize = if (compact) 25.sp else 31.sp, fontWeight = FontWeight.Black)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text("ALPHA VPN", color = Ink, fontSize = if (compact) 18.sp else 21.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+            Text("PRIVATE NETWORK", color = Cyan, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(connected: Boolean) {
+    Surface(color = if (connected) Color(0xFF123D36) else Color(0xFF273344), shape = CircleShape) {
+        Text(if (connected) "● ЗАЩИЩЕНО" else "● НЕ ПОДКЛЮЧЕНО",
+            color = if (connected) Mint else Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp))
+    }
+}
+
+@Composable
+private fun PremiumCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(23.dp))
+            .clip(RoundedCornerShape(23.dp)).background(Panel)
+            .border(1.dp, Edge, RoundedCornerShape(23.dp)).padding(18.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun GradientButton(text: String, busy: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = !busy, modifier = modifier.height(54.dp),
+        shape = RoundedCornerShape(17.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Color(0xFF061722), disabledContainerColor = Cyan.copy(alpha = .45f))
+    ) {
+        if (busy) {
+            CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFF061722), strokeWidth = 2.dp)
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(text, fontWeight = FontWeight.ExtraBold, letterSpacing = .7.sp, fontSize = 13.sp)
+    }
+}
+
+@Composable
+private fun fieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedBorderColor = Cyan, unfocusedBorderColor = Edge,
+    focusedLabelColor = Cyan, unfocusedLabelColor = Muted,
+    focusedTextColor = Ink, unfocusedTextColor = Ink, cursorColor = Cyan
+)
