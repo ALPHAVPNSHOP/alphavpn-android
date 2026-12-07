@@ -235,7 +235,7 @@ class _HomeState extends State<Home> {
         NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Главная'),
         NavigationDestination(icon: Icon(Icons.public_rounded), label: 'Серверы'),
         NavigationDestination(icon: Icon(Icons.shield_rounded), label: 'Доступ'),
-        NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Профиль'),
+        NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Кабинет'),
         NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Настройки'),
       ]),
   );
