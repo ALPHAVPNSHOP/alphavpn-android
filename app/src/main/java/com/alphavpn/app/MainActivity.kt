@@ -55,9 +55,9 @@ class MainActivity : Activity() {
     private var usageFill: View? = null
 
     private val bg = Color.rgb(7, 11, 18)
-    private val panel = Color.rgb(15, 23, 35)
-    private val panel2 = Color.rgb(20, 31, 46)
-    private val accent = Color.rgb(0, 205, 255)
+    private val panel = Color.rgb(13, 20, 31)
+    private val panel2 = Color.rgb(18, 29, 43)
+    private val accent = Color.rgb(70, 224, 239)
     private val green = Color.rgb(43, 226, 164)
     private val white = Color.rgb(241, 247, 255)
     private val dim = Color.rgb(139, 158, 181)
@@ -394,22 +394,39 @@ class MainActivity : Activity() {
                 setStroke(dp(1), Color.rgb(30, 47, 66))
             }
         }
-        fun addNav(label: String, target: View, selected: Boolean = false) {
-            val item = TextView(this).apply {
-                text = label
-                textSize = 11f
+        fun addNav(icon: String, label: String, target: View, selected: Boolean = false) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = if (selected) shape(Color.rgb(17, 48, 67), 15) else null
+                setPadding(dp(3), dp(5), dp(3), dp(5))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { contentScroll.smoothScrollTo(0, target.top) }
+            }
+            item.addView(TextView(this).apply {
+                text = icon
+                textSize = 19f
                 gravity = Gravity.CENTER
                 typeface = Typeface.DEFAULT_BOLD
                 setTextColor(if (selected) accent else dim)
-                setPadding(dp(4), dp(8), dp(4), dp(8))
-                setOnClickListener { contentScroll.smoothScrollTo(0, target.top) }
-            }
-            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+            })
+            item.addView(TextView(this).apply {
+                text = label
+                textSize = 10f
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(if (selected) white else dim)
+                setPadding(0, dp(2), 0, 0)
+            })
+            nav.addView(item, LinearLayout.LayoutParams(0, -1, 1f).apply {
+                setMargins(dp(3), 0, dp(3), 0)
+            })
         }
-        addNav("⌂\nГлавная", top, true)
-        addNav("◎\nСерверы", serverCard)
-        addNav("◇\nПодписка", subCard)
-        addNav("◉\nПрофиль", account)
+        addNav("⌂", "Главная", top, true)
+        addNav("◎", "Серверы", serverCard)
+        addNav("◇", "Подписка", subCard)
+        addNav("◉", "Профиль", account)
         root.addView(nav, LinearLayout.LayoutParams(-1, dp(66)))
 
         render(AlphaVpnService.running, null)
