@@ -47,6 +47,63 @@ object Api {
         return JSONObject(text).getString("access_token")
     }
 
+    /** POST /api/auth/register -> create a user account. */
+    fun register(email: String, password: String) {
+        val c = open(BuildConfig.BASE_URL + "/api/auth/register", "POST", null, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use {
+            it.write(JSONObject().put("email", email).put("password", password).toString().toByteArray(Charsets.UTF_8))
+        }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось создать аккаунт (" + c.responseCode + ")")
+        }
+    }
+
+    /** POST /api/orders -> create a Platega payment for the signed-in user. */
+    fun createOrder(token: String, planId: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/orders", "POST", token, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use {
+            it.write(JSONObject()
+                .put("plan_id", planId)
+                .put("payment_provider", "platega")
+                .put("payment_method", 2)
+                .toString().toByteArray(Charsets.UTF_8))
+        }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось создать заказ (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
+    /** GET /api/orders/{id} -> current payment/provisioning status. */
+    fun getOrder(token: String, orderId: String): JSONObject {
+        require(orderId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Некорректный номер заказа" }
+        val c = open(BuildConfig.BASE_URL + "/api/orders/" + orderId, "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось проверить заказ (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
+    /** GET /api/account/orders -> authenticated order history. */
+    fun accountOrders(token: String): JSONArray {
+        val c = open(BuildConfig.BASE_URL + "/api/account/orders", "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить историю заказов (" + c.responseCode + ")")
+        return JSONObject(text).optJSONArray("orders") ?: JSONArray()
+    }
+
     /** GET /api/auth/me -> authenticated user profile. */
     fun currentUserEmail(token: String): String {
         val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)
