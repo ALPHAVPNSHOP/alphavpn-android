@@ -6,6 +6,7 @@ on:
       - "migration/flutter-alpha-v1"
       - "feature/3.4.0-session-notification"
       - "feature/3.5.0-in-app-account"
+      - "fix/vpn-state-notification-traffic"
   workflow_dispatch:
 
 permissions:
