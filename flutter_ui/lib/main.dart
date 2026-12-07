@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+void main() => runApp(const AlphaVpnApp());
+
+const native = MethodChannel('alphavpn/native');
+const bg = Color(0xFF070D16), panel = Color(0xFF111D2B), cyan = Color(0xFF62E7E2), muted = Color(0xFF91A4BA);
+
+class AlphaVpnApp extends StatelessWidget {
+  const AlphaVpnApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    title: 'AlphaVPN',
+    theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: bg,
+      colorScheme: const ColorScheme.dark(primary: cyan, surface: panel), useMaterial3: true),
+    home: const Home(),
+  );
+}
+
+class Home extends StatefulWidget {
+  const Home({super.key});
+  @override
+  State<Home> createState() => _HomeState();
+}
+
+class _HomeState extends State<Home> {
+  static const events = EventChannel('alphavpn/events');
+  bool loading = true, busy = false, connected = false, guest = false;
+  String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—';
+  String? error;
+  int tab = 0, selected = 0;
+  int? latency;
+  List<Map<String, dynamic>> servers = [];
+  final email = TextEditingController(), password = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    events.receiveBroadcastStream().listen((e) {
+      if (!mounted || e is! Map) return;
+      setState(() { connected = e['connected'] == true; if (e['error'] != null) error = e['error'].toString(); });
+    }, onError: (_) {});
+    bootstrap();
+  }
+
+  @override
+  void dispose() { email.dispose(); password.dispose(); super.dispose(); }
+
+  Future<void> bootstrap() async {
+    try {
+      final s = await native.invokeMapMethod<String, dynamic>('bootstrap') ?? {};
+      connected = s['connected'] == true;
+      await refresh();
+    } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
+  }
+
+  Future<void> refresh() async {
+    if (mounted) setState(() { loading = true; error = null; });
+    try {
+      final d = await native.invokeMapMethod<String, dynamic>('refresh') ?? {};
+      if (!mounted) return;
+      setState(() {
+        servers = (d['servers'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        if (selected >= servers.length) selected = 0;
+        access = d['access']?.toString() ?? 'Доступ не загружен';
+        traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
+        expiry = d['expiry']?.toString() ?? '—'; guest = d['guest'] == true;
+        connected = d['connected'] == true; loading = false;
+      });
+    } catch (e) { if (mounted) setState(() { error = e.toString(); access = 'Доступ не загружен'; loading = false; }); }
+  }
+
+  Future<void> run(Future<void> Function() task) async {
+    if (busy) return;
+    setState(() { busy = true; error = null; });
+    try { await task(); } catch (e) { if (mounted) setState(() => error = e.toString()); }
+    if (mounted) setState(() => busy = false);
+  }
+
+  Future<void> login() => run(() async {
+    await native.invokeMethod('login', {'email': email.text.trim(), 'password': password.text});
+    await refresh();
+  });
+  Future<void> activateGuest() => run(() async { await native.invokeMethod('guest'); await refresh(); });
+  Future<void> logout() => run(() async {
+    await native.invokeMethod('logout'); await refresh(); setState(() { tab = 0; connected = false; });
+  });
+  Future<void> toggle() => run(() async {
+    if (connected) { await native.invokeMethod('disconnect'); setState(() => connected = false); return; }
+    if (servers.isEmpty) throw Exception('Сначала войдите или получите бесплатный доступ');
+    final response = await native.invokeMethod('connect', {'link': servers[selected]['link']});
+    if (response == 'permission_required') return;
+    setState(() => connected = true);
+  });
+  Future<void> ping() => run(() async {
+    final ms = await native.invokeMethod<int>('ping');
+    if (mounted) setState(() => latency = ms);
+  });
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(child: loading && servers.isEmpty
+      ? const Center(child: CircularProgressIndicator(color: cyan))
+      : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage()])),
+    bottomNavigationBar: NavigationBar(
+      height: 72, backgroundColor: const Color(0xFF0B1521), indicatorColor: const Color(0xFF1A3A48),
+      selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
+      destinations: const [
+        NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Главная'),
+        NavigationDestination(icon: Icon(Icons.public_rounded), label: 'Серверы'),
+        NavigationDestination(icon: Icon(Icons.shield_rounded), label: 'Доступ'),
+        NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Профиль'),
+      ]),
+  );
+
+  Widget header() => Padding(
+    padding: const EdgeInsets.fromLTRB(21, 17, 15, 12),
+    child: Row(children: [
+      Container(width: 44, height: 44, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(14), border: Border.all(color: cyan.withOpacity(.45))), child: const Icon(Icons.bolt_rounded, color: cyan, size: 28)),
+      const SizedBox(width: 12),
+      const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('ALPHA VPN', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: 2)),
+        Text('PRIVATE NETWORK', style: TextStyle(fontSize: 10, color: muted, letterSpacing: 2)),
+      ]),
+      const Spacer(), IconButton(onPressed: refresh, icon: const Icon(Icons.refresh_rounded, color: muted)),
+    ]),
+  );
+
+  Widget dashboard() => ListView(padding: EdgeInsets.zero, children: [
+    header(),
+    Padding(padding: const EdgeInsets.fromLTRB(22, 18, 22, 10), child: Text(connected ? 'ЗАЩИЩЁННОЕ СОЕДИНЕНИЕ' : 'ВАШ ИНТЕРНЕТ. ВАШИ ПРАВИЛА.', style: const TextStyle(color: muted, fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w700))),
+    Center(child: GestureDetector(onTap: busy ? null : toggle, child: AnimatedContainer(
+      duration: const Duration(milliseconds: 350), width: 218, height: 218,
+      decoration: BoxDecoration(shape: BoxShape.circle,
+        gradient: RadialGradient(colors: connected ? [const Color(0xFF1D806E), const Color(0xFF102C30), bg] : [const Color(0xFF245A6C), const Color(0xFF142A3D), bg]),
+        border: Border.all(color: connected ? const Color(0xFF63E7B2) : cyan.withOpacity(.7), width: 2),
+        boxShadow: [BoxShadow(color: cyan.withOpacity(.16), blurRadius: 38, spreadRadius: 4)]),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(connected ? Icons.lock_rounded : Icons.power_settings_new_rounded, size: 55, color: cyan),
+        const SizedBox(height: 12), Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const SizedBox(height: 5), Text(connected ? 'VPN АКТИВЕН' : 'VPN НЕ АКТИВЕН', style: const TextStyle(fontSize: 11, color: muted)),
+      ]),
+    ))),
+    const SizedBox(height: 24),
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [
+      Expanded(child: metric('ЛОКАЦИЯ', servers.isEmpty ? 'Не выбрана' : (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public)),
+      const SizedBox(width: 10),
+      Expanded(child: metric('ЗАДЕРЖКА API', latency == null ? 'Проверить' : latency.toString() + ' мс', Icons.speed, ping)),
+    ])),
+    Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 4), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('СТАТУС ПОДПИСКИ', style: TextStyle(fontSize: 11, letterSpacing: 1.1, color: muted, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8), Text(access, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8), Row(children: [Expanded(child: Text('Трафик: ' + traffic, style: const TextStyle(fontSize: 13, color: muted))), Text(usage, style: const TextStyle(fontSize: 14, color: cyan, fontWeight: FontWeight.bold))]),
+    ]))),
+    if (error != null) errorBox(),
+    if (servers.isEmpty) Padding(padding: const EdgeInsets.all(18), child: OutlinedButton(onPressed: activateGuest, child: const Text('ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП'))),
+    const SizedBox(height: 18),
+  ]);
+
+  Widget serverPage() => ListView(children: [
+    header(), const Padding(padding: EdgeInsets.all(21), child: Text('ВЫБОР СЕРВЕРА', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
+    if (servers.isEmpty) empty('Список серверов пока пуст'),
+    ...List.generate(servers.length, (i) => Padding(padding: const EdgeInsets.symmetric(horizontal: 17, vertical: 5), child: card(ListTile(
+      contentPadding: EdgeInsets.zero, leading: const CircleAvatar(backgroundColor: Color(0xFF1B3445), child: Icon(Icons.public, color: cyan)),
+      title: Text(servers[i]['name']?.toString() ?? 'Сервер', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+      subtitle: Text(i == selected ? 'Выбран для подключения' : 'Нажмите, чтобы выбрать', style: const TextStyle(color: muted)),
+      trailing: Icon(i == selected ? Icons.check_circle : Icons.radio_button_unchecked, color: cyan),
+      onTap: () => setState(() => selected = i),
+    )))),
+    if (error != null) errorBox(),
+  ]);
+
+  Widget accessPage() => ListView(children: [
+    header(), const Padding(padding: EdgeInsets.all(21), child: Text('ВАШ ДОСТУП', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.shield_outlined, color: cyan, size: 38), const SizedBox(height: 14),
+      Text(access, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 12), Text('Использовано: ' + traffic, style: const TextStyle(color: muted, fontSize: 14)),
+      const SizedBox(height: 8), Text('Остаток: ' + usage, style: const TextStyle(color: cyan, fontSize: 15, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 8), Text('Действует до: ' + expiry, style: const TextStyle(color: muted, fontSize: 14)),
+      const SizedBox(height: 16), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync), label: const Text('ОБНОВИТЬ ДАННЫЕ'))),
+    ]))),
+    if (guest) Padding(padding: const EdgeInsets.all(17), child: card(const Text('Вы используете бесплатный гостевой доступ. Для управления покупками войдите в аккаунт.', style: TextStyle(fontSize: 14, color: muted)))),
+    if (error != null) errorBox(),
+  ]);
+
+  Widget profilePage() => ListView(children: [
+    header(), const Padding(padding: EdgeInsets.all(21), child: Text('ПРОФИЛЬ', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900))),
+    Padding(padding: const EdgeInsets.symmetric(horizontal: 17), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Icon(Icons.account_circle_outlined, size: 44, color: cyan), const SizedBox(height: 12),
+      Text(guest ? 'Гостевой режим' : 'Аккаунт AlphaVPN', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 6), const Text('Управление доступом и подключением', style: TextStyle(color: muted, fontSize: 13)),
+      const SizedBox(height: 14), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: logout, icon: const Icon(Icons.logout), label: const Text('ВЫЙТИ / СМЕНИТЬ АККАУНТ'))),
+    ]))),
+    if (guest) Padding(padding: const EdgeInsets.fromLTRB(17, 12, 17, 0), child: card(Column(children: [
+      const Align(alignment: Alignment.centerLeft, child: Text('ВХОД В АККАУНТ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+      const SizedBox(height: 12), TextField(controller: email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email', filled: true)),
+      const SizedBox(height: 10), TextField(controller: password, obscureText: true, decoration: const InputDecoration(labelText: 'Пароль', filled: true)),
+      const SizedBox(height: 14), SizedBox(width: double.infinity, child: FilledButton(onPressed: busy ? null : login, child: const Text('ВОЙТИ'))),
+    ]))),
+    if (error != null) errorBox(),
+  ]);
+
+  Widget metric(String title, String value, IconData icon, [VoidCallback? onTap]) => card(InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(18), child: Padding(padding: const EdgeInsets.all(4), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: cyan, size: 24), const SizedBox(height: 12),
+      Text(title, style: const TextStyle(fontSize: 10, color: muted, letterSpacing: 1, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 5), Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+    ]))));
+  Widget card(Widget child) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF263B50))), child: child);
+  Widget empty(String text) => Padding(padding: const EdgeInsets.all(18), child: card(Text(text, style: const TextStyle(color: muted, fontSize: 15))));
+  Widget errorBox() => Padding(padding: const EdgeInsets.all(16), child: Container(width: double.infinity, padding: const EdgeInsets.all(14), decoration: BoxDecoration(color: const Color(0xFF3A1D29), borderRadius: BorderRadius.circular(14)), child: Text(error!, style: const TextStyle(color: Color(0xFFFFA0B1), fontSize: 13))));
+}
