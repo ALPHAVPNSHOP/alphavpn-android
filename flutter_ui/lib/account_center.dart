@@ -272,7 +272,7 @@ class _AccountCenterState extends State<AccountCenter> {
     );
   }
 
-  Widget _step(IconData icon, String title, String subtitle, bool done, {}) {
+  Widget _step(IconData icon, String title, String subtitle, bool done) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
