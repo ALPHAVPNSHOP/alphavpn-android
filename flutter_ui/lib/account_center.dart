@@ -43,6 +43,7 @@ class _AccountCenterState extends State<AccountCenter> {
     _email.text = widget.email;
     _signedInEmail = widget.email;
     _restoreIdentity();
+    _checkVerificationReturn();
   }
 
   @override
@@ -79,6 +80,19 @@ class _AccountCenterState extends State<AccountCenter> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _checkVerificationReturn() async {
+    try {
+      final verified = await _accountChannel.invokeMethod<bool>('verification_link') ?? false;
+      if (verified && mounted) {
+        setState(() {
+          _registerMode = false;
+          _signedInEmail = '';
+          _notice = 'Похоже, вы вернулись после подтверждения email. Теперь войдите в аккаунт.';
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _restoreIdentity() async {
