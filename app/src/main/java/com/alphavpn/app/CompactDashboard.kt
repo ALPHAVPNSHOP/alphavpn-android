@@ -146,7 +146,7 @@ internal fun CompactDashboard(
                                     if(loginOpen) {
                                         OutlinedTextField(value=email,onValueChange={email=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Email")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email))
                                         OutlinedTextField(value=password,onValueChange={password=it},modifier=Modifier.fillMaxWidth(),singleLine=true,label={Text("Пароль")},visualTransformation=PasswordVisualTransformation())
-                                        Button(onClick={onLogin(email,password)},enabled=false,modifier=Modifier.fillMaxWidth()){Text("ВХОД")}
+                                        Button(onClick={ { onLogin(email,password) } },enabled=true,modifier=Modifier.fillMaxWidth()){Text("ВОЙТИ") }
                                     }
                                 } else OutlinedButton(onClick=onLogout,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.Logout,null);Spacer(Modifier.width(7.dp));Text("ВЫЙТИ ИЗ АККАУНТА")}
                                 Spacer(Modifier.weight(1f)); Text("AlphaVPN • Android • Xray Core",color=CMuted,fontSize=10.sp)
@@ -178,7 +178,7 @@ private fun MetricCard(modifier:Modifier,title:String,value:String,icon:androidx
 }
 @Composable
 private fun ActionCard(icon:androidx.compose.ui.graphics.vector.ImageVector,title:String,subtitle:String,tint:Color,onClick:()->Unit) {
-    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().weight(1f),color=CPanel,shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,CEdge)) {
+    Surface(onClick=onClick,modifier=Modifier.fillMaxWidth().height(62.dp),color=CPanel,shape=RoundedCornerShape(15.dp),border=BorderStroke(1.dp,CEdge)) {
         Row(Modifier.padding(horizontal=13.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(icon,null,tint=tint,modifier=Modifier.size(22.dp));Spacer(Modifier.width(11.dp));Column(Modifier.weight(1f)){Text(title,color=CText,fontSize=12.sp,fontWeight=FontWeight.Bold);Text(subtitle,color=CMuted,fontSize=10.sp,maxLines=1,overflow=TextOverflow.Ellipsis)};Icon(Icons.Rounded.ChevronRight,null,tint=CMuted)}
     }
 }
