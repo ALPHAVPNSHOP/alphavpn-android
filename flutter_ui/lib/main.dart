@@ -285,7 +285,7 @@ class _HomeState extends State<Home> {
               (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public_rounded,
               () => setState(() => tab = 1))),
             const SizedBox(width: 10),
-            Expanded(child: metric('ЗАДЕРЖКА', latency == null ? 'Проверить' : latency.toString() + ' мс',
+            Expanded(child: metric('ОТКЛИК API', latency == null ? 'Проверить' : latency.toString() + ' мс',
               Icons.speed_rounded, ping)),
           ]),
           const SizedBox(height: 9),
@@ -371,7 +371,7 @@ class _HomeState extends State<Home> {
                 color: favorites.contains(name) ? const Color(0xFFFFD166) : muted)),
             Icon(chosen ? Icons.check_circle_rounded : Icons.radio_button_unchecked, color: chosen ? cyan : muted),
           ]),
-          onTap: () => setState(() => selected = i),
+          onTap: connected ? null : () => setState(() => selected = i),
         )));
       }),
       if (error != null) errorBox(),
@@ -407,7 +407,7 @@ class _HomeState extends State<Home> {
     if (guest) Padding(padding: const EdgeInsets.all(17), child: card(const Text('Вы используете бесплатный гостевой доступ. Для управления покупками войдите в аккаунт.', style: TextStyle(fontSize: 14, color: muted)))),
     Padding(padding: const EdgeInsets.fromLTRB(17, 0, 17, 12), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('ДИАГНОСТИКА', style: TextStyle(color: cyan, fontWeight: FontWeight.w900, letterSpacing: 1.3, fontSize: 11)),
-      const SizedBox(height: 7), const Text('Проверка доступности API AlphaVPN', style: TextStyle(color: muted, fontSize: 13)),
+      const SizedBox(height: 7), const Text('Время ответа API AlphaVPN. Это не пинг выбранной VPN-локации.', style: TextStyle(color: muted, fontSize: 13)),
       const SizedBox(height: 10), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: busy ? null : ping, icon: const Icon(Icons.speed_rounded), label: Text(latency == null ? 'ПРОВЕРИТЬ СОЕДИНЕНИЕ' : 'ПОВТОРИТЬ • ' + latency.toString() + ' мс'))),
     ]))),
     if (error != null) errorBox(),
