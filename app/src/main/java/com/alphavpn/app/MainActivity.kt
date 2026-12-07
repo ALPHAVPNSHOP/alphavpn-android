@@ -97,6 +97,8 @@ class MainActivity : ComponentActivity() {
     private var accessDescription by mutableStateOf("Проверяем доступ аккаунта…")
     private var usageRatio by mutableFloatStateOf(0f)
     private var usageLabel by mutableStateOf("—")
+    private var networkLatency by mutableStateOf<Long?>(null)
+    private var checkingNetwork by mutableStateOf(false)
     private var pendingConfig: String? = null
     private lateinit var vpnPermission: androidx.activity.result.ActivityResultLauncher<Intent>
 
@@ -133,6 +135,9 @@ class MainActivity : ComponentActivity() {
                         accessDescription = accessDescription,
                         usageRatio = usageRatio,
                         usageLabel = usageLabel,
+                        networkLatency = networkLatency,
+                        checkingNetwork = checkingNetwork,
+                        onCheckNetwork = ::checkNetwork,
                         onLogin = ::login,
                         onGuest = ::startGuestTrial,
                         onRefresh = ::loadAccess,
@@ -253,6 +258,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun checkNetwork() {
+        if (checkingNetwork) return
+        checkingNetwork = true
+        lifecycleScope.launch {
+            try {
+                networkLatency = withContext(Dispatchers.IO) { Api.checkReachability() }
+            } catch (e: Exception) {
+                networkLatency = null
+                error = e.message ?: "Не удалось проверить связь с сервером"
+            } finally {
+                checkingNetwork = false
+            }
+        }
+    }
+
     private fun startGuestTrial() {
         if (!BuildConfig.GUEST_TRIAL_ENABLED || busy || loadingAccess) return
         busy = true
@@ -355,6 +375,9 @@ private fun AlphaApp(
     accessDescription: String,
     usageRatio: Float,
     usageLabel: String,
+    networkLatency: Long?,
+    checkingNetwork: Boolean,
+    onCheckNetwork: () -> Unit,
     onLogin: (String, String) -> Unit,
     onGuest: () -> Unit,
     onRefresh: () -> Unit,
@@ -364,8 +387,8 @@ private fun AlphaApp(
 ) {
     Dashboard(
         servers, selectedServer, connected, busy, loadingAccess, error,
-        accessDescription, usageRatio, usageLabel, onRefresh, onSelectServer, onToggle,
-        onLogout, isGuest, onLogin
+        accessDescription, usageRatio, usageLabel, networkLatency, checkingNetwork, onCheckNetwork,
+        onRefresh, onSelectServer, onToggle, onLogout, isGuest, onLogin
     )
 }
 
@@ -439,7 +462,8 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
 private fun Dashboard(
     servers: List<Server>, selectedServer: Int, connected: Boolean, busy: Boolean,
     loadingAccess: Boolean, error: String?, accessDescription: String,
-    usageRatio: Float, usageLabel: String, onRefresh: () -> Unit,
+    usageRatio: Float, usageLabel: String, networkLatency: Long?, checkingNetwork: Boolean,
+    onCheckNetwork: () -> Unit, onRefresh: () -> Unit,
     onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit,
     isGuest: Boolean, onLogin: (String, String) -> Unit
 ) {
@@ -457,6 +481,22 @@ private fun Dashboard(
         uiPrefs.edit().putString("theme", activePalette.id).apply()
     }
     val fill by animateFloatAsState(usageRatio, label = "traffic")
+    var sessionSeconds by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(connected) {
+        if (!connected) {
+            sessionSeconds = 0L
+        } else {
+            val startedAt = System.currentTimeMillis()
+            while (true) {
+                sessionSeconds = ((System.currentTimeMillis() - startedAt) / 1000L).coerceAtLeast(0L)
+                kotlinx.coroutines.delay(1000L)
+            }
+        }
+    }
+    val sessionClock = String.format(
+        Locale.US, "%02d:%02d:%02d",
+        sessionSeconds / 3600L, (sessionSeconds % 3600L) / 60L, sessionSeconds % 60L
+    )
     val tabs = listOf("Главная", "Серверы", "Доступ", "Профиль")
     Scaffold(
         containerColor = Night,
@@ -589,6 +629,19 @@ private fun Dashboard(
                             if (connected) "AlphaVPN активно защищает соединение" else "Нажми кнопку, чтобы включить VPN",
                             color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center
                         )
+                        if (connected) {
+                            Spacer(Modifier.height(9.dp))
+                            Surface(color = Color(0xFF123D36), shape = CircleShape) {
+                                Row(
+                                    Modifier.padding(horizontal = 13.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(Modifier.size(7.dp).background(Mint, CircleShape))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("СЕАНС  $sessionClock", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(20.dp))
                         GradientButton(if (connected) "ОТКЛЮЧИТЬ VPN" else "ПОДКЛЮЧИТЬ VPN", busy, Modifier.fillMaxWidth(), onClick = onToggle)
                     }
@@ -818,6 +871,38 @@ private fun Dashboard(
                             Icon(Icons.Rounded.Sync, null)
                             Spacer(Modifier.width(8.dp))
                             Text(if (loadingAccess) "Обновление…" else "Обновить подписку и серверы")
+                        }
+                    }
+                    PremiumCard {
+                        Text("СЕТЕВАЯ ДИАГНОСТИКА", color = Cyan, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(9.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.NetworkCheck, null, tint = if (networkLatency != null) Mint else Muted, modifier = Modifier.size(25.dp))
+                            Spacer(Modifier.width(11.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Связь с AlphaVPN API", color = Ink, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    when {
+                                        checkingNetwork -> "Проверяем доступность сервера…"
+                                        networkLatency != null -> "Сервер отвечает за ${networkLatency} мс"
+                                        else -> "Проверь доступность сервера"
+                                    },
+                                    color = Muted, fontSize = 11.sp
+                                )
+                            }
+                            if (checkingNetwork) CircularProgressIndicator(Modifier.size(20.dp), color = Cyan, strokeWidth = 2.dp)
+                            else Icon(Icons.Rounded.Verified, null, tint = if (networkLatency != null) Mint else Muted)
+                        }
+                        Spacer(Modifier.height(13.dp))
+                        OutlinedButton(
+                            onClick = onCheckNetwork,
+                            enabled = !checkingNetwork,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+                            Icon(Icons.Rounded.Speed, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (checkingNetwork) "Проверка…" else "Проверить соединение")
                         }
                     }
                     PremiumCard {
