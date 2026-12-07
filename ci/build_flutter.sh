@@ -42,7 +42,8 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
     </application>''')
-s = s.replace('android:label="app"', 'android:label="ALPHAVPN TEST"')
+app_label = "ALPHAVPN" if os.environ.get("ALPHAVPN_BUILD_MODE") == "release" else "ALPHAVPN TEST"
+s = s.replace('android:label="app"', f'android:label="{app_label}"')
 if 'android.permission.INTERNET' not in s:
     s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
 if 'android:scheme="alphavpn"' not in s:
