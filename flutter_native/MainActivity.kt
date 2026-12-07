@@ -43,6 +43,12 @@ class MainActivity : FlutterActivity() {
                 }
                 "bootstrap" -> result.success(NativeApi.bootstrap(this))
                 "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running))
+                "theme_get" -> result.success(getSharedPreferences("alphavpn_ui", MODE_PRIVATE).getInt("theme_id", 0))
+                "theme_set" -> {
+                    val themeId = (call.argument<Number>("theme")?.toInt() ?: 0).coerceIn(0, 3)
+                    getSharedPreferences("alphavpn_ui", MODE_PRIVATE).edit().putInt("theme_id", themeId).apply()
+                    result.success(true)
+                }
                 "kill_switch_status" -> {
                     val alwaysOn = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_app") == packageName
                     val lockdown = android.provider.Settings.Secure.getString(contentResolver, "always_on_vpn_lockdown") == "1" ||
