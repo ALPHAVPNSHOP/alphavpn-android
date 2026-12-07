@@ -64,7 +64,11 @@ if kts:
     if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig = true }')
     if 'fileTree(mapOf("dir" to "libs"' not in g:
-        g = add_inside(g, "dependencies", 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))')
+        dep = 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))'
+        if re.search(r'(?m)^\\s*dependencies\\s*\\{', g):
+            g = add_inside(g, "dependencies", dep)
+        else:
+            g += "\\ndependencies {\\n    " + dep + "\\n}\\n"
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
@@ -77,7 +81,11 @@ else:
     if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig true }')
     if 'fileTree(dir: "libs"' not in g:
-        g = add_inside(g, "dependencies", 'implementation fileTree(dir: "libs", include: ["*.aar"])')
+        dep = 'implementation fileTree(dir: "libs", include: ["*.aar"])'
+        if re.search(r'(?m)^\\s*dependencies\\s*\\{', g):
+            g = add_inside(g, "dependencies", dep)
+        else:
+            g += "\\ndependencies {\\n    " + dep + "\\n}\\n"
 gradle.write_text(g)
 print(f"Configured {gradle}")
 PY
