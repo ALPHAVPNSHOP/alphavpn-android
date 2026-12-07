@@ -14,6 +14,7 @@ class AlphaVpnApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     title: 'AlphaVPN',
     theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: bg,
+      navigationBarTheme: const NavigationBarThemeData(labelTextStyle: MaterialStatePropertyAll(TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
       colorScheme: const ColorScheme.dark(primary: cyan, surface: panel), useMaterial3: true),
     home: const Home(),
   );
@@ -188,7 +189,7 @@ class _HomeState extends State<Home> {
         : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage()])),
     ),
     bottomNavigationBar: NavigationBar(
-      height: 72, backgroundColor: const Color(0xFF0B1521), indicatorColor: const Color(0xFF1A3A48),
+      height: 66, backgroundColor: const Color(0xFF09131F), indicatorColor: const Color(0xFF164353), elevation: 0,
       selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
       destinations: const [
         NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Главная'),
@@ -199,66 +200,135 @@ class _HomeState extends State<Home> {
   );
 
   Widget header() => Padding(
-    padding: const EdgeInsets.fromLTRB(21, 17, 15, 12),
+    padding: const EdgeInsets.fromLTRB(2, 7, 0, 7),
     child: Row(children: [
-      Container(width: 48, height: 48, decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2AB8B0), Color(0xFF164C69)]),
-        borderRadius: BorderRadius.circular(16), boxShadow: [BoxShadow(color: cyan.withOpacity(.22), blurRadius: 18, offset: const Offset(0, 5))]),
-        child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 30)),
-      const SizedBox(width: 12),
-      const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('ALPHA', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: 3)),
-        Text('VPN  •  PRIVATE NETWORK', style: TextStyle(fontSize: 9, color: muted, letterSpacing: 1.7)),
+      Container(width: 42, height: 42, decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xFF55E2D6), Color(0xFF17658A)]),
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [BoxShadow(color: cyan.withOpacity(.2), blurRadius: 16, offset: const Offset(0, 4))]),
+        child: const Icon(Icons.bolt_rounded, color: Colors.white, size: 27)),
+      const SizedBox(width: 10),
+      const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text('ALPHA VPN', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+        Text('PRIVATE NETWORK', style: TextStyle(fontSize: 8, color: muted, letterSpacing: 2.0)),
       ]),
-      const Spacer(), IconButton(onPressed: refresh, icon: const Icon(Icons.refresh_rounded, color: muted)),
+      const Spacer(),
+      IconButton(onPressed: refresh, tooltip: 'Обновить',
+        icon: const Icon(Icons.sync_rounded, color: muted, size: 22)),
     ]),
   );
 
-  Widget dashboard() => ListView(padding: EdgeInsets.zero, children: [
-    header(),
-    Padding(padding: const EdgeInsets.fromLTRB(20, 15, 20, 13), child: Row(children: [
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(connected ? 'Вы под защитой' : 'Добро пожаловать', style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, letterSpacing: -.4)),
-        const SizedBox(height: 4), Text(connected ? 'Ваш трафик проходит через VPN' : 'Подключитесь к защищённой сети', style: const TextStyle(color: muted, fontSize: 12)),
-      ])),
-      Container(padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8), decoration: BoxDecoration(
-        color: connected ? const Color(0xFF123C35) : const Color(0xFF263342), borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: connected ? const Color(0xFF287C68) : const Color(0xFF3B4D60))),
-        child: Row(children: [Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF65E6B0) : muted), const SizedBox(width: 7),
-          Text(connected ? 'ЗАЩИЩЕНО' : 'ОТКЛЮЧЕНО', style: TextStyle(color: connected ? const Color(0xFF65E6B0) : muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6))])),
-    ])),
-    Center(child: GestureDetector(onTap: busy ? null : toggle, child: AnimatedContainer(
-      duration: const Duration(milliseconds: 450), width: 232, height: 232,
-      decoration: BoxDecoration(shape: BoxShape.circle,
-        gradient: RadialGradient(colors: connected ? [const Color(0xFF1D806E), const Color(0xFF102C30), bg] : [const Color(0xFF245A6C), const Color(0xFF142A3D), bg]),
-        border: Border.all(color: connected ? const Color(0xFF63E7B2) : cyan.withOpacity(.7), width: 2),
-        boxShadow: [BoxShadow(color: (connected ? const Color(0xFF63E7B2) : cyan).withOpacity(.22), blurRadius: 48, spreadRadius: 7)]),
-      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-        Icon(connected ? Icons.lock_rounded : Icons.power_settings_new_rounded, size: 55, color: cyan),
-        const SizedBox(height: 12), Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1)),
-        const SizedBox(height: 5), Text(connected ? 'VPN АКТИВЕН' : 'VPN НЕ АКТИВЕН', style: const TextStyle(fontSize: 11, color: muted)),
-      ]),
-    ))),
-    const SizedBox(height: 24),
-    Padding(padding: const EdgeInsets.symmetric(horizontal: 18), child: Row(children: [
-      Expanded(child: metric('ЛОКАЦИЯ', servers.isEmpty ? 'Не выбрана' : (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public)),
-      const SizedBox(width: 10),
-      Expanded(child: metric('ЗАДЕРЖКА API', latency == null ? 'Проверить' : latency.toString() + ' мс', Icons.speed, ping)),
-    ])),
-    Padding(padding: const EdgeInsets.fromLTRB(18, 10, 18, 4), child: card(Row(children: [
-      const Icon(Icons.timer_outlined, color: cyan, size: 23), const SizedBox(width: 12),
-      const Expanded(child: Text('ВРЕМЯ СЕССИИ', style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1))),
-      Text(connected ? sessionLabel : 'Не подключено', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: cyan)),
-    ]))),
-    Padding(padding: const EdgeInsets.fromLTRB(18, 12, 18, 4), child: card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('СТАТУС ПОДПИСКИ', style: TextStyle(fontSize: 11, letterSpacing: 1.1, color: muted, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8), Text(access, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 8), Row(children: [Expanded(child: Text('Трафик: ' + traffic, style: const TextStyle(fontSize: 13, color: muted))), Text(usage, style: const TextStyle(fontSize: 14, color: cyan, fontWeight: FontWeight.bold))]),
-    ]))),
-    if (error != null) errorBox(),
-    if (servers.isEmpty) Padding(padding: const EdgeInsets.all(18), child: SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : (guest ? retryGuest : activateGuest), icon: Icon(guest ? Icons.refresh_rounded : Icons.card_giftcard_rounded), label: Text(guest ? 'ПОВТОРИТЬ ЗАГРУЗКУ ДОСТУПА' : 'ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП')))),
-    const SizedBox(height: 18),
-  ]);
+  Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
+    final h = constraints.maxHeight;
+    final dial = h < 600 ? 148.0 : h < 700 ? 166.0 : 184.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(17, 0, 17, 10),
+      child: Column(
+        children: [
+          header(),
+          const SizedBox(height: 7),
+          Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(connected ? 'Защита активна' : 'Интернет. По-новому.',
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+              const SizedBox(height: 4),
+              Text(connected ? 'Ваше соединение зашифровано' : 'Приватность начинается здесь',
+                style: const TextStyle(color: muted, fontSize: 12)),
+            ])),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: connected ? const Color(0xFF103A35) : const Color(0xFF182B3D),
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: connected ? const Color(0xFF3FC99A) : const Color(0xFF31536B))),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF65E6B0) : const Color(0xFF8297AC)),
+                const SizedBox(width: 6),
+                Text(connected ? 'ЗАЩИЩЕНО' : 'НЕ ПОДКЛЮЧЕНО',
+                  style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5,
+                    color: connected ? const Color(0xFF65E6B0) : muted)),
+              ]),
+            ),
+          ]),
+          Expanded(child: Center(child: GestureDetector(
+            onTap: busy ? null : toggle,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 400),
+              width: dial, height: dial,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  radius: .82,
+                  colors: connected
+                    ? [const Color(0xFF36C99B), const Color(0xFF12483F), const Color(0xFF0B1722)]
+                    : [const Color(0xFF42C9D0), const Color(0xFF17445A), const Color(0xFF0B1722)]),
+                border: Border.all(color: connected ? const Color(0xFF6AF0B9) : cyan.withOpacity(.8), width: 2),
+                boxShadow: [BoxShadow(
+                  color: (connected ? const Color(0xFF48D9A6) : cyan).withOpacity(.22),
+                  blurRadius: 34, spreadRadius: 4)],
+              ),
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Icon(connected ? Icons.lock_rounded : Icons.power_settings_new_rounded,
+                  size: dial * .27, color: Colors.white),
+                const SizedBox(height: 8),
+                Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ',
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                const SizedBox(height: 4),
+                Text(connected ? sessionLabel : 'ALPHA • SECURE',
+                  style: const TextStyle(fontSize: 10, color: Color(0xFFC2D6E4), letterSpacing: .7)),
+              ]),
+            ),
+          ))),
+          Row(children: [
+            Expanded(child: metric('ЛОКАЦИЯ', servers.isEmpty ? 'Не выбрана' :
+              (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public_rounded,
+              () => setState(() => tab = 1))),
+            const SizedBox(width: 10),
+            Expanded(child: metric('ЗАДЕРЖКА', latency == null ? 'Проверить' : latency.toString() + ' мс',
+              Icons.speed_rounded, ping)),
+          ]),
+          const SizedBox(height: 9),
+          card(Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('СТАТУС ДОСТУПА', style: TextStyle(fontSize: 9, color: muted,
+                fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+              const SizedBox(height: 5),
+              Text(access, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('Трафик: ' + traffic + '  •  Остаток: ' + usage,
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 10, color: muted)),
+            ])),
+            Container(width: 1, height: 43, color: const Color(0xFF30485D)),
+            const SizedBox(width: 13),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              const Text('СЕССИЯ', style: TextStyle(fontSize: 9, color: muted,
+                fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 7),
+              Text(connected ? sessionLabel : '00:00:00',
+                style: const TextStyle(fontSize: 16, color: cyan, fontWeight: FontWeight.w900)),
+            ]),
+          ])),
+          if (servers.isEmpty) ...[
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, height: 42, child: FilledButton.icon(
+              onPressed: busy ? null : (guest ? retryGuest : activateGuest),
+              icon: Icon(guest ? Icons.refresh_rounded : Icons.card_giftcard_rounded, size: 18),
+              label: Text(guest ? 'ПОВТОРИТЬ ЗАГРУЗКУ' : 'ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП',
+                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .4)),
+            )),
+          ],
+          if (error != null) Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Text(error!, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFFFA0B1), fontSize: 10)),
+          ),
+        ],
+      ),
+    );
+  });
 
   Widget serverPage() {
     final filtered = servers.asMap().entries.where((e) {
@@ -380,7 +450,7 @@ class _HomeState extends State<Home> {
       Text(title, style: const TextStyle(fontSize: 10, color: muted, letterSpacing: 1, fontWeight: FontWeight.bold)),
       const SizedBox(height: 5), Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
     ]))));
-  Widget card(Widget child) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF17283A), Color(0xFF101B29)]), borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFF2A4359)), boxShadow: [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 16, offset: const Offset(0, 7))]), child: child);
+  Widget card(Widget child) => Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF192F43), Color(0xFF101C2B)]), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF29485F)), boxShadow: [BoxShadow(color: const Color(0xFF02070D).withOpacity(.24), blurRadius: 18, offset: const Offset(0, 7))]), child: child);
   Widget empty(String text) => Padding(padding: const EdgeInsets.all(18), child: card(Text(text, style: const TextStyle(color: muted, fontSize: 15))));
   Widget errorBox() => Padding(padding: const EdgeInsets.all(16), child: Container(width: double.infinity, padding: const EdgeInsets.all(15),
     decoration: BoxDecoration(color: const Color(0xFF3A1D29), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF794052))),
