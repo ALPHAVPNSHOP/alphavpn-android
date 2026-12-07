@@ -22,9 +22,12 @@ object NativeApi {
 
     fun login(context: Context, email: String, password: String) {
         require(email.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
-        val token = Api.login(email.trim(), password)
-        prefs(context).edit().putString("token", token).putString("email", email.trim()).putBoolean("guest_mode", false).apply()
+        // Email verification is mandatory: do not log in before the user verifies the address.
     }
+
+    fun onboardingSeen(context: Context): Boolean = prefs(context).getBoolean("onboarding_seen_v1", false)
+
+    fun setOnboardingSeen(context: Context) { prefs(context).edit().putBoolean("onboarding_seen_v1", true).apply() }
 
     fun accountIdentity(context: Context): Map<String, Any?> {
         val p = prefs(context)
