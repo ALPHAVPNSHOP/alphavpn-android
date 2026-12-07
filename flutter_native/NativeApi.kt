@@ -1,0 +1,117 @@
+package com.alphavpn.app
+
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+object NativeApi {
+    private fun prefs(context: Context) = context.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
+
+    fun bootstrap(context: Context): Map<String, Any?> {
+        val p = prefs(context)
+        if (p.getString("token", null) == null && BuildConfig.GUEST_TRIAL_ENABLED) {
+            p.edit().putBoolean("guest_mode", true).apply()
+        }
+        return mapOf("connected" to AlphaVpnService.running)
+    }
+
+    fun login(context: Context, email: String, password: String) {
+        require(email.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
+        val token = Api.login(email.trim(), password)
+        prefs(context).edit().putString("token", token).putBoolean("guest_mode", false).apply()
+    }
+
+    fun guest(context: Context) {
+        val identity = GuestIdentity.getOrCreate(context)
+        val trial = Api.guestTrial(identity.installId, identity.accessKey)
+        GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
+        prefs(context).edit().remove("token").putBoolean("guest_mode", true).apply()
+    }
+
+    fun refresh(context: Context): Map<String, Any?> {
+        val p = prefs(context)
+        val token = p.getString("token", null)
+        val guest = token == null && p.getBoolean("guest_mode", false)
+        if (token == null && !guest) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
+        val headers = deviceHeaders(context)
+        val info = if (guest) {
+            val cached = GuestIdentity.getSubscriptionUrl(context)
+            if (cached == null) {
+                val identity = GuestIdentity.getOrCreate(context)
+                val trial = Api.guestTrial(identity.installId, identity.accessKey)
+                GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
+                Api.fetchSubscription(trial.subscriptionUrl, headers)
+            } else {
+                try { Api.fetchSubscription(cached, headers) }
+                catch (e: ApiException) {
+                    val rejected = listOf(403, 404, 410).any { e.message?.startsWith("Сервер подписки вернул " + it) == true }
+                    if (!rejected) throw e
+                    val identity = GuestIdentity.getOrCreate(context)
+                    val trial = Api.guestTrial(identity.installId, identity.accessKey)
+                    GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
+                    Api.fetchSubscription(trial.subscriptionUrl, headers)
+                }
+            }
+        } else {
+            try { Api.fetchSubscription(Api.subscriptionUrl(token!!), headers) }
+            catch (e: ApiException) {
+                if (e.message == "SESSION") { logout(context); throw ApiException("Сессия завершена. Войдите снова.") }
+                throw e
+            }
+        }
+        val gb = 1024.0 * 1024 * 1024
+        val used = String.format(Locale.US, "%.1f ГБ", info.usedBytes / gb)
+        val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
+        val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
+        val remaining = remaining(info.expireEpoch)
+        return mapOf(
+            "servers" to info.servers.map { mapOf("name" to it.name, "link" to it.link) },
+            "access" to if (guest) "Бесплатный доступ • 1 устройство • " + remaining else "Подписка активна • до " + expiry,
+            "traffic" to used + " из " + total,
+            "usage" to if (info.totalBytes > 0) ((info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%") else "∞",
+            "expiry" to expiry,
+            "guest" to guest,
+            "connected" to AlphaVpnService.running
+        )
+    }
+
+    fun logout(context: Context) {
+        disconnect(context)
+        prefs(context).edit().remove("token").putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
+    }
+
+    fun connect(context: Context, config: String) {
+        val intent = android.content.Intent(context, AlphaVpnService::class.java)
+            .setAction(AlphaVpnService.ACTION_START)
+            .putExtra(AlphaVpnService.EXTRA_CONFIG, config)
+        context.startService(intent)
+    }
+
+    fun disconnect(context: Context) {
+        context.startService(android.content.Intent(context, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
+    }
+
+    private fun deviceHeaders(context: Context): Map<String, String> {
+        val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
+        val hwid = MessageDigest.getInstance("SHA-256").digest("alphavpn:" + id.toByteArray())
+            .joinToString("") { "%02x".format(it) }.take(32)
+        return mapOf(
+            "x-hwid" to hwid, "x-device-os" to "Android",
+            "x-ver-os" to Build.VERSION.RELEASE,
+            "x-device-model" to Build.MODEL.filter { it.code in 32..126 }.ifEmpty { "Android" }
+        )
+    }
+
+    private fun remaining(expireEpoch: Long): String {
+        if (expireEpoch <= 0L) return "срок не указан"
+        val seconds = expireEpoch - System.currentTimeMillis() / 1000L
+        if (seconds <= 0L) return "период завершён"
+        val days = seconds / 86400L
+        val hours = seconds % 86400L / 3600L
+        return when { days > 0 -> "осталось " + days + " дн. " + hours + " ч."; hours > 0 -> "осталось " + hours + " ч."; else -> "осталось менее часа" }
+    }
+}
