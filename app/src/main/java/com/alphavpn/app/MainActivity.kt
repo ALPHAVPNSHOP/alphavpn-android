@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         token = prefs.getString("token", null)
-        guestMode = prefs.getBoolean("guest_mode", false) && token == null
+        guestMode = BuildConfig.GUEST_TRIAL_ENABLED && prefs.getBoolean("guest_mode", false) && token == null
         activePalette = palettes.firstOrNull { it.id == prefs.getString("theme", "midnight") } ?: palettes.first()
         selectedServer = prefs.getInt("server", 0)
         connected = AlphaVpnService.running
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun startGuestTrial() {
-        if (busy || loadingAccess) return
+        if (!BuildConfig.GUEST_TRIAL_ENABLED || busy || loadingAccess) return
         busy = true
         error = null
         lifecycleScope.launch {
@@ -379,7 +379,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
                 }
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(
-                    onClick = onGuest, enabled = !busy,
+                    onClick = onGuest, enabled = !busy && BuildConfig.GUEST_TRIAL_ENABLED,
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     border = BorderStroke(1.dp, Cyan.copy(alpha = .8f)),
                     shape = RoundedCornerShape(17.dp)
@@ -388,7 +388,7 @@ private fun LoginScreen(busy: Boolean, error: String?, onLogin: (String, String)
                         CircularProgressIndicator(Modifier.size(17.dp), color = Cyan, strokeWidth = 2.dp)
                         Spacer(Modifier.width(9.dp))
                     }
-                    Text("ПОПРОБОВАТЬ БЕСПЛАТНО • 3 ДНЯ", color = Cyan, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    Text(if (BuildConfig.GUEST_TRIAL_ENABLED) "ПОПРОБОВАТЬ БЕСПЛАТНО • 3 ДНЯ" else "БЕСПЛАТНЫЙ ДОСТУП • СКОРО", color = if (BuildConfig.GUEST_TRIAL_ENABLED) Cyan else Muted, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(24.dp))
                 Text("ЗАЩИТА  •  СВОБОДА  •  КОНФИДЕНЦИАЛЬНОСТЬ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
