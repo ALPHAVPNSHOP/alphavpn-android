@@ -329,6 +329,10 @@ private fun Dashboard(
     onSelectServer: (Int) -> Unit, onToggle: () -> Unit, onLogout: () -> Unit
 ) {
     var tab by remember { mutableIntStateOf(0) }
+    var serverQuery by remember { mutableStateOf("") }
+    var favoritesOnly by remember { mutableStateOf(false) }
+    var favoriteNames by remember { mutableStateOf(setOf<String>()) }
+    var recentNames by remember { mutableStateOf(listOf<String>()) }
     val fill by animateFloatAsState(usageRatio, label = "traffic")
     val tabs = listOf("Главная", "Серверы", "Доступ", "Профиль")
     Scaffold(
@@ -375,6 +379,15 @@ private fun Dashboard(
                         unselectedTextColor = Muted
                     )
                 )
+                NavigationBarItem(
+                    selected = tab == 4, onClick = { tab = 4 },
+                    icon = { Icon(Icons.Rounded.Settings, null) }, label = { Text("Ещё") },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Cyan, selectedTextColor = Cyan,
+                        indicatorColor = Color(0xFF183548), unselectedIconColor = Muted,
+                        unselectedTextColor = Muted
+                    )
+                )
             }
         }
     ) { inset ->
@@ -395,7 +408,8 @@ private fun Dashboard(
                     0 -> "ТВОЯ СЕТЬ.\nТВОИ ПРАВИЛА."
                     1 -> "ВЫБЕРИ\nСВОЮ ЛОКАЦИЮ."
                     2 -> "ТВОЙ ДОСТУП."
-                    else -> "ТВОЙ\nАККАУНТ."
+                    3 -> "ТВОЙ\nАККАУНТ."
+                    else -> "НАСТРОЙ\nПОД СЕБЯ."
                 },
                 color = Ink, fontSize = 27.sp, lineHeight = 31.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = (-.5).sp
@@ -405,7 +419,8 @@ private fun Dashboard(
                     0 -> "Управляй защищённым соединением в одно касание."
                     1 -> "Выбери точку подключения для своего соединения."
                     2 -> "Информация о состоянии VPN-доступа."
-                    else -> "Настройки и управление аккаунтом AlphaVPN."
+                    3 -> "Управление аккаунтом AlphaVPN."
+                    else -> "Инструменты и информация о приложении."
                 },
                 color = Muted, fontSize = 13.sp
             )
@@ -494,10 +509,28 @@ private fun Dashboard(
                         if (servers.isEmpty()) {
                             Text("Серверы появятся здесь после загрузки доступа аккаунта.", color = Muted, fontSize = 13.sp)
                         } else {
-                            servers.forEachIndexed { index, server ->
+                            OutlinedTextField(
+                                value = serverQuery, onValueChange = { serverQuery = it },
+                                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                                placeholder = { Text("Поиск страны или сервера", color = Muted) },
+                                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
+                                shape = RoundedCornerShape(15.dp), colors = fieldColors()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = !favoritesOnly, onClick = { favoritesOnly = false }, label = { Text("Все") })
+                                FilterChip(selected = favoritesOnly, onClick = { favoritesOnly = true }, label = { Text("Избранное") })
+                            }
+                            val visibleServers = servers.withIndex().filter { (_, server) ->
+                                server.name.contains(serverQuery, ignoreCase = true) && (!favoritesOnly || server.name in favoriteNames)
+                            }
+                            if (visibleServers.isEmpty()) Text(if (favoritesOnly) "Избранное пока пусто." else "Ничего не найдено.", color = Muted, fontSize = 13.sp)
+                            visibleServers.forEach { indexed ->
+                                val index = indexed.index
+                                val server = indexed.value
                                 val selected = index == selectedServer
                                 Surface(
-                                    onClick = { onSelectServer(index) },
+                                    onClick = { recentNames = (listOf(server.name) + recentNames.filterNot { it == server.name }).take(5); onSelectServer(index) },
                                     color = if (selected) Color(0xFF17394A) else Panel2,
                                     shape = RoundedCornerShape(17.dp),
                                     border = BorderStroke(1.dp, if (selected) Cyan.copy(alpha = .55f) else Edge),
@@ -511,6 +544,12 @@ private fun Dashboard(
                                         Column(Modifier.weight(1f)) {
                                             Text(server.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                                             Text(if (selected) "Выбран для подключения" else "Нажмите, чтобы выбрать", color = Muted, fontSize = 11.sp)
+                                        }
+                                        IconButton(onClick = {
+                                            favoriteNames = if (server.name in favoriteNames) favoriteNames - server.name else favoriteNames + server.name
+                                        }) {
+                                            Icon(if (server.name in favoriteNames) Icons.Rounded.Star else Icons.Rounded.StarBorder, null,
+                                                tint = if (server.name in favoriteNames) Color(0xFFFFD166) else Muted)
                                         }
                                         if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Mint)
                                         else Icon(Icons.Rounded.ChevronRight, null, tint = Muted)
@@ -544,7 +583,7 @@ private fun Dashboard(
                     }
                     Text("Доступ привязан к вашему аккаунту AlphaVPN. При повторном входе приложение загрузит его снова.", color = Muted, fontSize = 12.sp)
                 }
-                else -> {
+                3 -> {
                     PremiumCard {
                         Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF203D52)), contentAlignment = Alignment.Center) {
                             Icon(Icons.Rounded.AccountCircle, null, tint = Cyan, modifier = Modifier.size(34.dp))
@@ -567,6 +606,54 @@ private fun Dashboard(
                         Spacer(Modifier.height(7.dp))
                         Text("Privacy is your power.", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         Text("Версия приложения 2.0", color = Muted, fontSize = 12.sp)
+                    }
+                }
+                else -> {
+                    PremiumCard {
+                        Text("БЫСТРЫЕ ИНСТРУМЕНТЫ", color = Cyan, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.History, null, tint = Cyan)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Недавние серверы", color = Ink, fontWeight = FontWeight.SemiBold)
+                                Text(if (recentNames.isEmpty()) "История появится после выбора сервера" else recentNames.joinToString(" • "), color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Favorite, null, tint = Color(0xFFFFD166))
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("Избранные серверы", color = Ink, fontWeight = FontWeight.SemiBold)
+                                Text("${favoriteNames.size} в избранном", color = Muted, fontSize = 11.sp)
+                            }
+                            TextButton(onClick = { tab = 1; favoritesOnly = true }) { Text("ОТКРЫТЬ", color = Cyan) }
+                        }
+                    }
+                    PremiumCard {
+                        Text("ДИАГНОСТИКА", color = Cyan, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(10.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Security, null, tint = if (connected) Mint else Muted)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text("VPN-туннель", color = Ink, fontWeight = FontWeight.SemiBold)
+                                Text(if (connected) "Сервис сообщает: подключено" else "Сервис сообщает: отключено", color = Muted, fontSize = 11.sp)
+                            }
+                        }
+                        Spacer(Modifier.height(14.dp))
+                        OutlinedButton(onClick = onRefresh, enabled = !loadingAccess, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                            Icon(Icons.Rounded.Sync, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (loadingAccess) "Обновление…" else "Обновить подписку и серверы")
+                        }
+                    }
+                    PremiumCard {
+                        Text("О ПРИЛОЖЕНИИ", color = Cyan, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(8.dp))
+                        Text("AlphaVPN Android", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("Версия 2.0 • Xray core", color = Muted, fontSize = 12.sp)
                     }
                 }
             }
