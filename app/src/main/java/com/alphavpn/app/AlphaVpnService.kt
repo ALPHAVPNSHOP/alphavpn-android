@@ -23,6 +23,7 @@ class AlphaVpnService : VpnService() {
 
     private fun startVpn(config: String) {
         if (running) return
+        AppEventLog.record(this, "VPN", "Начато подключение")
         try {
             CrashLog.step("xray-start")
             XrayCore.start(this, config)
@@ -52,14 +53,18 @@ class AlphaVpnService : VpnService() {
             CrashLog.step("hev-start")
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
             publish(true, null)
+            AppEventLog.record(this, "VPN", "Туннель успешно подключён")
             CrashLog.step("ok")
         } catch (e: Throwable) {
-            CrashLog.step("err:" + (e.message ?: e.javaClass.simpleName))
-            stopVpn(e.message ?: e.javaClass.simpleName)
+            val safeError = e.message?.take(180) ?: e.javaClass.simpleName
+            AppEventLog.record(this, "ОШИБКА", "Ошибка запуска VPN: $safeError")
+            CrashLog.step("err:" + e.javaClass.simpleName)
+            stopVpn(e.javaClass.simpleName)
         }
     }
 
     private fun stopVpn(error: String?) {
+        if (running) AppEventLog.record(this, "VPN", if (error == null) "VPN отключён" else "VPN остановлен с ошибкой: $error")
         try { TProxyService.TProxyStopService() } catch (_: Throwable) { }
         XrayCore.stop()
         try { tun?.close() } catch (_: Exception) { }
