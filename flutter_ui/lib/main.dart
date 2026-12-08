@@ -1,10 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'account_center.dart'; // 3.5.0 in-app account
 import 'brand.dart';
 
-void main() => runApp(AlphaVpnApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try { await MobileAds.instance.initialize(); } catch (_) {}
+  runApp(AlphaVpnApp());
+}
 
 const native = MethodChannel('alphavpn/native');
 class _AlphaPalette {
@@ -133,10 +138,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
+  static const String _rewardedTestUnitId = 'ca-app-pub-3940256099942544/5224354917';
+  RewardedAd? _rewardedAd;
+  bool _rewardAdLoading = false;
+  bool _rewardAdReady = false;
 
   @override
   void initState() {
     super.initState();
+    _loadRewardedAd();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
@@ -183,6 +193,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     vpnEvents?.cancel();
     sessionTicker?.cancel();
+    _rewardedAd?.dispose();
     email.dispose();
     password.dispose();
     serverSearch.dispose();
@@ -791,6 +802,68 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     ),
   );
 
+  void _loadRewardedAd() {
+    if (_rewardAdLoading || _rewardedAd != null) return;
+    _rewardAdLoading = true;
+    RewardedAd.load(
+      adUnitId: _rewardedTestUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          if (!mounted) { ad.dispose(); return; }
+          _rewardAdLoading = false;
+          _rewardedAd = ad;
+          ad.fullScreenContentCallback = FullScreenContentCallback(
+            onAdDismissedFullScreenContent: (closedAd) {
+              closedAd.dispose();
+              _rewardedAd = null;
+              if (mounted) setState(() => _rewardAdReady = false);
+              _loadRewardedAd();
+            },
+            onAdFailedToShowFullScreenContent: (failedAd, error) {
+              failedAd.dispose();
+              _rewardedAd = null;
+              if (mounted) {
+                setState(() => _rewardAdReady = false);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Не удалось показать рекламу. Попробуйте позже.')),
+                );
+              }
+              _loadRewardedAd();
+            },
+          );
+          setState(() => _rewardAdReady = true);
+        },
+        onAdFailedToLoad: (error) {
+          _rewardAdLoading = false;
+          if (mounted) setState(() => _rewardAdReady = false);
+        },
+      ),
+    );
+  }
+
+  void _showRewardedTestAd() {
+    final ad = _rewardedAd;
+    if (ad == null) {
+      _loadRewardedAd();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Реклама ещё загружается. Попробуйте через несколько секунд.')),
+      );
+      return;
+    }
+    _rewardedAd = null;
+    setState(() => _rewardAdReady = false);
+    ad.show(onUserEarnedReward: (adWithoutView, reward) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Тестовый просмотр завершён. Начисление VPN-времени включим после серверной проверки рекламы.'),
+          duration: Duration(seconds: 5),
+        ),
+      );
+    });
+  }
+
   Widget accessPage() => ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 22), children: [
     header(),
     const SizedBox(height: 18),
@@ -855,6 +928,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     const SizedBox(height: 12),
     SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh_rounded), label: const Text('ОБНОВИТЬ ДАННЫЕ'))),
     SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : ping, icon: const Icon(Icons.network_check_rounded), label: const Text('ПРОВЕРИТЬ ПИНГ СЕРВЕРА'))),
+    const SizedBox(height: 14),
+    _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.13), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.play_circle_outline_rounded, color: cyan, size: 24)),
+        const SizedBox(width: 11),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('БЕСПЛАТНЫЙ ДОСТУП ЗА РЕКЛАМУ', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const SizedBox(height: 4),
+          Text('План: 2 часа за просмотр, до 3 роликов в сутки.', style: TextStyle(color: muted, fontSize: 10)),
+        ])),
+        Icon(_rewardAdReady ? Icons.check_circle_rounded : Icons.hourglass_top_rounded, color: _rewardAdReady ? const Color(0xFF8EB9A5) : muted, size: 19),
+      ]),
+      const SizedBox(height: 12),
+      Text('Сейчас подключён тестовый рекламный ролик. Он проверяет показ и получение события награды, но пока не начисляет VPN-время: для этого нужна серверная проверка AdMob.', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+      const SizedBox(height: 10),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: _rewardAdReady ? _showRewardedTestAd : null,
+        icon: Icon(Icons.ondemand_video_rounded, size: 18),
+        label: Text(_rewardAdReady ? 'ПОСМОТРЕТЬ ТЕСТОВУЮ РЕКЛАМУ' : _rewardAdLoading ? 'ЗАГРУЖАЕМ РЕКЛАМУ…' : 'РЕКЛАМА ПОКА НЕДОСТУПНА'),
+      )),
+      if (!_rewardAdReady && !_rewardAdLoading)
+        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loadRewardedAd, child: const Text('Повторить загрузку'))),
+    ])),
+
     if (guest) ...[
       const SizedBox(height: 10),
       _surface(Row(children: [Icon(Icons.card_giftcard_rounded, color: cyan), const SizedBox(width: 10), Expanded(child: Text('Сейчас используется гостевой доступ. Войдите в аккаунт, чтобы управлять подпиской и покупками.', style: TextStyle(color: muted, fontSize: 11)))])),
