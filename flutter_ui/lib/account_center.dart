@@ -5,9 +5,9 @@ import 'brand.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
 const _accountEvents = EventChannel('alphavpn/events');
-const _accountLine = Color(0xFF354454);
-const _accountText = Color(0xFFADB7C2);
-const _accountAccent = Color(0xFFAFC4D8);
+const _accountLine = Color(0xFF403B36);
+const _accountText = Color(0xFFB7B0A8);
+const _accountAccent = Color(0xFFD58A68);
 
 class AccountCenter extends StatefulWidget {
   const AccountCenter({super.key, required this.email, required this.guest, required this.onAccountChanged, required this.connected, required this.hasSubscription});
@@ -392,7 +392,7 @@ class _AccountCenterState extends State<AccountCenter> {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF263545), Color(0xFF19232F), Color(0xFF151E28)],
+        colors: [Color(0xFF34302B), Color(0xFF242321), Color(0xFF1B1A18)],
       ),
       borderRadius: BorderRadius.circular(23),
       border: Border.all(color: _accountLine.withOpacity(.72)),
