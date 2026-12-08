@@ -899,9 +899,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         Row(children: [
           Container(width: 40, height: 40, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.shield_outlined, color: cyan, size: 22)),
           const SizedBox(width: 11),
-          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('Kill Switch', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-            SizedBox(height: 3),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Kill Switch', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
             Text('Системная защита Android', style: TextStyle(color: muted, fontSize: 10)),
           ])),
           Icon(killAlwaysOn && killLockdown ? Icons.verified_rounded : Icons.info_outline_rounded,
