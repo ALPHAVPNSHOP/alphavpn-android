@@ -44,6 +44,17 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
     </application>''')
 app_label = "ALPHAVPN" if os.environ.get("ALPHAVPN_BUILD_MODE") == "release" else "ALPHAVPN TEST"
 s = s.replace('android:label="app"', f'android:label="{app_label}"')
+# Carry the project's custom AlphaVPN shield into the generated Flutter host.
+icon_source = Path(os.environ["GITHUB_WORKSPACE"]) / "app/src/main/res/drawable/ic_launcher.xml"
+icon_target = Path(sys.argv[2]) / "src/main/res/drawable/ic_launcher.xml"
+if not icon_source.is_file():
+    raise SystemExit("Custom AlphaVPN launcher icon is missing")
+icon_target.parent.mkdir(parents=True, exist_ok=True)
+icon_target.write_text(icon_source.read_text())
+s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/ic_launcher"')
+if 'android:icon="@drawable/ic_launcher"' not in s:
+    s = s.replace("<application", '<application android:icon="@drawable/ic_launcher"', 1)
+
 if 'android.permission.INTERNET' not in s:
     s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
 if 'android:scheme="alphavpn"' not in s:
