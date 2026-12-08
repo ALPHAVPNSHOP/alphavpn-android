@@ -683,71 +683,152 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final name = e.value['name']?.toString() ?? '';
       return name.toLowerCase().contains(serverSearch.text.trim().toLowerCase()) && (!showFavoritesOnly || favorites.contains(name));
     }).toList();
-    return ListView(padding: EdgeInsets.fromLTRB(18, 0, 18, 18), children: [
-      header(), SizedBox(height: 8), _eyebrow('PRIVATE NETWORK'), SizedBox(height: 5),
-      Text('Выберите локацию', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
-      SizedBox(height: 6), Text('${servers.length} серверов доступно для подключения', style: TextStyle(color: muted, fontSize: 12)),
-      SizedBox(height: 18),
-      TextField(controller: serverSearch, onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: cyan), hintText: 'Страна или название сервера', contentPadding: EdgeInsets.symmetric(vertical: 15))),
-      SizedBox(height: 12),
+    return ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 22), children: [
+      header(),
+      const SizedBox(height: 18),
+      _eyebrow('GLOBAL LOCATIONS'),
+      const SizedBox(height: 7),
+      const Text('Выберите свой\nмаршрут.', style: TextStyle(fontSize: 29, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
+      const SizedBox(height: 8),
+      Text('Подключайтесь через доступные локации AlphaVPN.', style: TextStyle(color: muted, fontSize: 12)),
+      const SizedBox(height: 18),
+      Container(
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: line)),
+        child: TextField(controller: serverSearch, onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(prefixIcon: Icon(Icons.search_rounded, color: cyan), hintText: 'Найти локацию', border: InputBorder.none, contentPadding: const EdgeInsets.symmetric(vertical: 16))),
+      ),
+      const SizedBox(height: 12),
       Row(children: [
-        ChoiceChip(label: Text('Все ${servers.length}'), selected: !showFavoritesOnly, onSelected: (_) => setState(() => showFavoritesOnly = false)),
-        SizedBox(width: 8), ChoiceChip(label: Text('Избранное ${favorites.length}'), selected: showFavoritesOnly, avatar: Icon(Icons.star_rounded, size: 16), onSelected: (_) => setState(() => showFavoritesOnly = true)),
+        Expanded(child: _filterPill('Все локации', servers.length, !showFavoritesOnly, () => setState(() => showFavoritesOnly = false))),
+        const SizedBox(width: 9),
+        Expanded(child: _filterPill('Избранное', favorites.length, showFavoritesOnly, () => setState(() => showFavoritesOnly = true))),
       ]),
-      SizedBox(height: 10),
-      if (connected) _surface(Row(children: [Icon(Icons.info_outline_rounded, color: cyan, size: 18), SizedBox(width: 9), Expanded(child: Text('Чтобы сменить локацию, сначала отключите VPN.', style: TextStyle(color: muted, fontSize: 11)))])),
+      const SizedBox(height: 16),
+      if (connected) _surface(Row(children: [Icon(Icons.lock_rounded, color: cyan, size: 18), const SizedBox(width: 9), Expanded(child: Text('Отключите VPN перед сменой локации.', style: TextStyle(color: muted, fontSize: 11)))])),
       if (servers.isEmpty) _surface(Column(children: [
-        Icon(Icons.public_off_rounded, color: muted, size: 32), SizedBox(height: 10),
-        Text(guest ? 'Загружаем гостевые локации…' : 'Сначала войдите или получите бесплатный доступ', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 13)),
-        SizedBox(height: 10), OutlinedButton(onPressed: refresh, child: Text('ОБНОВИТЬ')),
+        Icon(Icons.public_off_rounded, color: muted, size: 34), const SizedBox(height: 10),
+        Text(guest ? 'Загружаем доступные локации…' : 'Войдите или получите бесплатный доступ, чтобы увидеть серверы.', textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 12)),
+        const SizedBox(height: 10), OutlinedButton(onPressed: refresh, child: const Text('ОБНОВИТЬ')),
       ])),
-      if (filtered.isEmpty && servers.isNotEmpty) _surface(Text('Ничего не найдено. Измените запрос или фильтр.', style: TextStyle(color: muted, fontSize: 13))),
+      if (filtered.isEmpty && servers.isNotEmpty) _surface(Text('Локации не найдены. Попробуйте изменить поиск.', style: TextStyle(color: muted, fontSize: 12))),
       ...filtered.map((entry) {
         final i = entry.key, name = entry.value['name']?.toString() ?? 'Сервер', chosen = i == selected;
-        return Padding(padding: EdgeInsets.only(bottom: 9), child: _surface(InkWell(
-          onTap: connected ? null : () => setState(() => selected = i), borderRadius: BorderRadius.circular(17),
-          child: Row(children: [
-            Container(width: 48, height: 48, decoration: BoxDecoration(color: chosen ? cyan.withOpacity(.13) : Color(0xFF1B2639), borderRadius: BorderRadius.circular(15), border: Border.all(color: chosen ? cyan.withOpacity(.5) : line)), child: Icon(Icons.language_rounded, color: chosen ? cyan : muted, size: 24)),
-            SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-              SizedBox(height: 4), Text(chosen ? 'ТЕКУЩИЙ ВЫБОР' : (connected ? 'ОТКЛЮЧИТЕ VPN ДЛЯ СМЕНЫ' : 'ДОСТУПЕН'), style: TextStyle(fontSize: 8, letterSpacing: .7, color: chosen ? cyan : muted, fontWeight: FontWeight.w800)),
-            ])),
-            IconButton(onPressed: () => toggleFavorite(name), icon: Icon(favorites.contains(name) ? Icons.star_rounded : Icons.star_border_rounded, color: favorites.contains(name) ? Color(0xFFFFD166) : muted)),
-            Icon(chosen ? Icons.check_circle_rounded : Icons.chevron_right_rounded, color: chosen ? cyan : muted),
-          ]),
-        )));
+        final favorite = favorites.contains(name);
+        return Padding(padding: const EdgeInsets.only(bottom: 10), child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: connected ? null : () => setState(() => selected = i),
+            borderRadius: BorderRadius.circular(21),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: chosen ? Color.lerp(panel, cyan, .09) : panel,
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(color: chosen ? cyan.withOpacity(.58) : line, width: chosen ? 1.3 : 1),
+              ),
+              child: Row(children: [
+                Container(width: 48, height: 48, decoration: BoxDecoration(
+                  color: chosen ? cyan.withOpacity(.15) : bg, borderRadius: BorderRadius.circular(16)),
+                  child: Icon(Icons.language_rounded, color: chosen ? cyan : muted, size: 24)),
+                const SizedBox(width: 13),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 5),
+                  Text(chosen ? 'ВЫБРАННЫЙ МАРШРУТ' : connected ? 'НЕДОСТУПНО ПРИ ПОДКЛЮЧЕНИИ' : 'ГОТОВ К ПОДКЛЮЧЕНИЮ',
+                    style: TextStyle(fontSize: 8, letterSpacing: .65, fontWeight: FontWeight.w800, color: chosen ? cyan : muted)),
+                ])),
+                IconButton(onPressed: () => toggleFavorite(name), icon: Icon(favorite ? Icons.star_rounded : Icons.star_border_rounded, color: favorite ? const Color(0xFFFFD166) : muted)),
+                if (chosen) Icon(Icons.check_circle_rounded, color: cyan, size: 21) else Icon(Icons.chevron_right_rounded, color: muted),
+              ]),
+            ),
+          ),
+        ));
       }),
       if (error != null) _errorPanel(),
     ]);
   }
 
-  Widget accessPage() => ListView(padding: EdgeInsets.fromLTRB(18, 0, 18, 20), children: [
-    header(), SizedBox(height: 8), _eyebrow('SUBSCRIPTION'), SizedBox(height: 5),
-    Text('Ваш доступ', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.7)), SizedBox(height: 16),
-    _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.13), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.verified_user_rounded, color: cyan)), SizedBox(width: 11), Expanded(child: Text(access, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)))]),
-      SizedBox(height: 18), Row(children: [Expanded(child: _miniStat('ИСПОЛЬЗОВАНО', traffic)), Expanded(child: _miniStat('ОСТАТОК', usage))]),
-      SizedBox(height: 16),
-      if (usage.endsWith('%')) ...[
-        ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(value: (1 - ((double.tryParse(usage.replaceAll('%', '')) ?? 0) / 100)).clamp(0.0, 1.0), minHeight: 8, backgroundColor: line, color: cyan)),
-        SizedBox(height: 15),
-      ],
-      Container(height: 1, color: line), SizedBox(height: 14),
-      Row(children: [Icon(Icons.event_available_rounded, color: cyan, size: 19), SizedBox(width: 9), Expanded(child: Text('Действует до', style: TextStyle(color: muted, fontSize: 12))), Flexible(child: Text(expiry, textAlign: TextAlign.end, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)))]),
-      SizedBox(height: 13), Row(children: [Icon(Icons.timer_outlined, color: cyan, size: 19), SizedBox(width: 9), Expanded(child: Text('Время текущей сессии', style: TextStyle(color: muted, fontSize: 12))), Text(connected ? sessionLabel : '—', style: TextStyle(color: cyan, fontWeight: FontWeight.w900))]),
-      SizedBox(height: 16), Row(children: [
-        Expanded(child: OutlinedButton.icon(onPressed: refresh, icon: Icon(Icons.refresh_rounded, size: 17), label: Text('ОБНОВИТЬ'))),
-        SizedBox(width: 9), Expanded(child: OutlinedButton.icon(onPressed: () => setState(() => tab = 1), icon: Icon(Icons.public_rounded, size: 17), label: Text('СЕРВЕРЫ'))),
+  Widget _filterPill(String label, int count, bool active, VoidCallback onTap) => InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(15),
+    child: AnimatedContainer(duration: const Duration(milliseconds: 160), padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(color: active ? cyan.withOpacity(.13) : panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: active ? cyan.withOpacity(.45) : line)),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: active ? cyan : muted)),
+        const SizedBox(width: 6),
+        Text('$count', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: active ? cyan : muted)),
       ]),
-    ])),
-    if (guest) ...[SizedBox(height: 12), _surface(Row(children: [Icon(Icons.card_giftcard_rounded, color: cyan), SizedBox(width: 10), Expanded(child: Text('Вы используете бесплатный гостевой доступ. Войдите в аккаунт для управления покупками.', style: TextStyle(color: muted, fontSize: 12)))]))],
-    SizedBox(height: 12), _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _eyebrow('CONNECTION CHECK'), SizedBox(height: 8), Text('Диагностика API', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      SizedBox(height: 5), Text('Время ответа API AlphaVPN. Это не пинг выбранной VPN-локации.', style: TextStyle(color: muted, fontSize: 11)),
-      SizedBox(height: 10), SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: busy ? null : ping, icon: Icon(Icons.speed_rounded), label: Text(latency == null ? 'ПРОВЕРИТЬ API' : 'ПОВТОРИТЬ • $latency мс'))),
-    ])),
+    ),
+  );
+
+  Widget accessPage() => ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 22), children: [
+    header(),
+    const SizedBox(height: 18),
+    _eyebrow('YOUR ALPHAVPN'),
+    const SizedBox(height: 7),
+    const Text('Всё о вашем\nдоступе.', style: TextStyle(fontSize: 29, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
+    const SizedBox(height: 17),
+    Container(
+      padding: const EdgeInsets.all(19),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(25),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color.lerp(panel, cyan, .16)!, panel, bg]),
+        border: Border.all(color: cyan.withOpacity(.25)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.15), borderRadius: BorderRadius.circular(14)), child: Icon(Icons.shield_moon_rounded, color: cyan, size: 22)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('ТЕКУЩИЙ ПЛАН', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+            const SizedBox(height: 4),
+            Text(access, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          ])),
+          Icon(Icons.verified_rounded, color: connected ? const Color(0xFF8EB9A5) : muted, size: 22),
+        ]),
+        const SizedBox(height: 22),
+        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Expanded(child: _miniStat('ИСПОЛЬЗОВАНО', traffic)),
+          Expanded(child: _miniStat('ОСТАТОК', usage)),
+        ]),
+        if (usage.endsWith('%')) ...[
+          const SizedBox(height: 15),
+          ClipRRect(borderRadius: BorderRadius.circular(20), child: LinearProgressIndicator(
+            value: (1 - ((double.tryParse(usage.replaceAll('%', '')) ?? 0) / 100)).clamp(0.0, 1.0),
+            minHeight: 7, backgroundColor: line, color: cyan)),
+        ],
+        const SizedBox(height: 18),
+        Container(height: 1, color: line),
+        const SizedBox(height: 14),
+        Row(children: [
+          Icon(Icons.calendar_month_rounded, color: cyan, size: 18), const SizedBox(width: 9),
+          Expanded(child: Text('Действует до', style: TextStyle(color: muted, fontSize: 11))),
+          Text(expiry, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+        ]),
+      ]),
+    ),
+    const SizedBox(height: 12),
+    Row(children: [
+      Expanded(child: _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.timer_outlined, color: cyan, size: 21), const SizedBox(height: 11),
+        Text('СЕССИЯ', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .9)),
+        const SizedBox(height: 5), Text(connected ? sessionLabel : '—', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+      ]))),
+      const SizedBox(width: 10),
+      Expanded(child: _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.bolt_rounded, color: cyan, size: 21), const SizedBox(height: 11),
+        Text('ОТКЛИК API', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .9)),
+        const SizedBox(height: 5), Text(latency == null ? '—' : '$latency мс', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+      ]))),
+    ]),
+    const SizedBox(height: 12),
+    SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh_rounded), label: const Text('ОБНОВИТЬ ДАННЫЕ'))),
+    SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: busy ? null : ping, icon: const Icon(Icons.network_check_rounded), label: const Text('ПРОВЕРИТЬ СОЕДИНЕНИЕ'))),
+    if (guest) ...[
+      const SizedBox(height: 10),
+      _surface(Row(children: [Icon(Icons.card_giftcard_rounded, color: cyan), const SizedBox(width: 10), Expanded(child: Text('Сейчас используется гостевой доступ. Войдите в аккаунт, чтобы управлять подпиской и покупками.', style: TextStyle(color: muted, fontSize: 11)))])),
+    ],
     if (error != null) _errorPanel(),
   ]);
 
