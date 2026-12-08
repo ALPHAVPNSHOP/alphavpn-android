@@ -92,10 +92,6 @@ if gradle is None:
 g = gradle.read_text()
 kts = gradle.suffix == ".kts"
 
-# Start.io 5.5.2 requires compileSdk 36+. This is a compile-time
-# requirement only; targetSdk and minSdk remain unchanged.
-if re.search(r'(?m)^\\s*compileSdk\\s*=', g):
-    g = re.sub(r'(?m)^(\\s*)compileSdk\\s*=.*
 def add_inside(text, block, addition):
     m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
     if not m:
@@ -103,8 +99,10 @@ def add_inside(text, block, addition):
     pos = m.end()
     return text[:pos] + "\n" + addition + text[pos:]
 
+# Start.io 5.5.2 requires compileSdk 36+. Do not change targetSdk/minSdk.
 if kts:
-    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
+    if re.search(r'(?m)^\\s*compileSdk\\s*=', g):
+        g = re.sub(r'(?m)^(\\s*)compileSdk\\s*=.*    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 19', g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.5.0"', g)
@@ -190,17 +188,11 @@ else
   flutter build apk --debug
 fi
 , r'\\1compileSdk = 36', g, count=1)
-elif re.search(r'(?m)^\\s*compileSdkVersion\\s+', g):
-    g = re.sub(r'(?m)^(\\s*)compileSdkVersion\\s+.*
-def add_inside(text, block, addition):
-    m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
-    if not m:
-        raise SystemExit(f"Gradle block not found: {block}")
-    pos = m.end()
-    return text[:pos] + "\n" + addition + text[pos:]
-
-if kts:
-    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
+    else:
+        g = add_inside(g, "android", "compileSdk = 36")
+else:
+    if re.search(r'(?m)^\\s*compileSdkVersion\\s+', g):
+        g = re.sub(r'(?m)^(\\s*)compileSdkVersion\\s+.*    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 19', g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.5.0"', g)
@@ -286,15 +278,8 @@ else
   flutter build apk --debug
 fi
 , r'\\1compileSdkVersion 36', g, count=1)
-else:
-    g = add_inside(g, "android", "compileSdk = 36" if kts else "compileSdkVersion 36")
-
-def add_inside(text, block, addition):
-    m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
-    if not m:
-        raise SystemExit(f"Gradle block not found: {block}")
-    pos = m.end()
-    return text[:pos] + "\n" + addition + text[pos:]
+    else:
+        g = add_inside(g, "android", "compileSdkVersion 36")
 
 if kts:
     g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
