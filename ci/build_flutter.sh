@@ -70,7 +70,7 @@ sample_ads = """<meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
             android:value="ca-app-pub-3940256099942544~3347511713" />"""
 if "com.google.android.gms.ads.APPLICATION_ID" not in s:
-    s = s.replace("</application>", sample_ads + "\\n    </application>", 1)
+    s = s.replace("</application>", sample_ads + "\n    </application>", 1)
 manifest.write_text(s)
 
 app_dir = Path(sys.argv[2])
