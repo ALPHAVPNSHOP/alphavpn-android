@@ -1,18 +1,23 @@
 # Rewarded ads integration
 
-Branch: `feature/rewarded-access`
+Branch: `feature/startio-rewarded-flutter`
 
-## Current client test stage
-- Flutter Google Mobile Ads SDK is initialized at startup.
-- The Access screen loads Google's official Android rewarded test ad unit.
-- The app only acknowledges the test callback; it does not grant VPN access locally.
-- The generated Android manifest currently uses Google's sample AdMob App ID for test ads only.
+## Start.io client integration
+- Flutter uses `startapp_sdk: ^1.0.1`.
+- Publisher App ID: `211383286`.
+- The Access screen preloads a Rewarded Video and only shows it after the user presses the reward button.
+- Start.io automatic splash and return ads are disabled; no unsolicited ad placement is configured.
+- The app handles load failure, show failure, dismissal, and video-completed callbacks.
 
-## Production activation still required
-1. Create the AlphaVPN Android app in AdMob and replace the sample App ID and rewarded ad unit ID.
-2. Configure AdMob rewarded Server-Side Verification (SSV) to call a backend endpoint.
-3. Verify Google's SSV signature and transaction ID on the backend, enforce the daily reward cap, and credit time to the user's Remnawave subscription.
-4. Expose reward balance/remaining daily views to the app through authenticated API methods.
-5. Test the complete flow with test ads before enabling production ad units.
+## Reward crediting status
+The client currently displays a completion acknowledgement but does **not** grant VPN time. A client-side SDK callback is not trusted proof of a completed view and can be forged on a modified client.
 
-Proposed reward policy: 2 hours per completed rewarded ad, maximum 3 per rolling UTC day. The backend must enforce the limit; the client is not trusted to grant time.
+Before granting the advertised 2 hours, implement a server-verified reward flow:
+1. Confirm Start.io supports server-side callbacks / signed reward verification for this publisher account and format.
+2. Add an authenticated backend endpoint with replay protection and a unique transaction ID.
+3. Enforce the maximum of 3 completed rewards per UTC day on the backend.
+4. Credit 2 hours to the user's existing Remnawave subscription only after verification.
+5. Return the updated access expiry to the app.
+
+## Build
+The GitHub Actions Flutter migration workflow now runs for this feature branch. The build script injects the Start.io App ID into the generated Flutter Android host manifest and disables automatic splash/return ads.
