@@ -25,12 +25,12 @@ class MainActivity : FlutterActivity() {
                 events = sink
                 // EventChannel subscribers may attach after the VPN connected event.
                 // Always send the current service state immediately.
-                sink?.success(mapOf("connected" to AlphaVpnService.running))
+                sink?.success(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
             }
             override fun onCancel(arguments: Any?) { events = null }
         })
         AlphaVpnService.listener = { state, message ->
-            runOnUiThread { events?.success(mapOf("connected" to state, "error" to message)) }
+            runOnUiThread { events?.success(mapOf("connected" to state, "connecting" to false, "error" to message)) }
         }
         methods?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -42,7 +42,7 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "bootstrap" -> result.success(NativeApi.bootstrap(this))
-                "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running))
+                "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
                 "theme_get" -> result.success(getSharedPreferences("alphavpn_ui", MODE_PRIVATE).getInt("theme_id", 0))
                 "theme_set" -> {
                     val themeId = (call.argument<Number>("theme")?.toInt() ?: 0).coerceIn(0, 3)
