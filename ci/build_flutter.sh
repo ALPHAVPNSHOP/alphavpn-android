@@ -190,6 +190,32 @@ PY
 
 cd "$FLUTTER_DIR"
 flutter pub get
+# Start.io's Android library has its own compileSdk setting; align that module to 36.
+python3 - <<'PY'
+import json, re
+from pathlib import Path
+config = Path(".dart_tool/package_config.json")
+data = json.loads(config.read_text())
+pkg = next((p for p in data["packages"] if p["name"] == "startapp_sdk"), None)
+if pkg is None:
+    raise SystemExit("startapp_sdk package was not resolved")
+root_uri = pkg["rootUri"]
+root = (config.parent / root_uri).resolve()
+gradle = next((p for p in (root / "android/build.gradle", root / "android/build.gradle.kts") if p.is_file()), None)
+if gradle is None:
+    raise SystemExit(f"Start.io Android Gradle file not found under {root}")
+content = gradle.read_text()
+if re.search(r'(?m)^\s*compileSdkVersion\s+36\b|^\s*compileSdk\s*=\s*36\b', content):
+    pass
+elif re.search(r'(?m)^(\s*)compileSdkVersion\s+\d+\b', content):
+    content = re.sub(r'(?m)^(\s*)compileSdkVersion\s+\d+\b', r'\g<1>compileSdkVersion 36', content, count=1)
+elif re.search(r'(?m)^(\s*)compileSdk\s*=\s*\d+\b', content):
+    content = re.sub(r'(?m)^(\s*)compileSdk\s*=\s*\d+\b', r'\g<1>compileSdk = 36', content, count=1)
+else:
+    raise SystemExit(f"Could not safely identify compileSdk in {gradle}")
+gradle.write_text(content)
+print(f"Configured Start.io compileSdk 36: {gradle}")
+PY
 flutter analyze --no-fatal-infos
 if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
   [[ "${ALPHAVPN_RELEASE_SIGNING:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
