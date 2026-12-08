@@ -347,6 +347,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     // is the source of truth, especially after returning from Android notifications.
     final status = await native.invokeMapMethod<String, dynamic>('vpn_status') ?? {};
     final serviceActive = status['connected'] == true;
+    // The native service starts asynchronously. Do not send another START while
+    // Xray/TUN are initializing; the service also enforces this guard natively.
+    if (status['connecting'] == true) return;
     if (mounted && connected != serviceActive) setState(() => connected = serviceActive);
     if (serviceActive) {
       await native.invokeMethod('disconnect');
