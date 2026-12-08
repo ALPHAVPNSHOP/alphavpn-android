@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'brand.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
 const _accountEvents = EventChannel('alphavpn/events');
@@ -219,7 +220,7 @@ class _AccountCenterState extends State<AccountCenter> {
       children: [
         const SizedBox(height: 4),
         Row(children: [
-          Container(width: 44, height: 44, decoration: BoxDecoration(color: const Color(0xFF2A3541), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.person_outline_rounded, color: _accountAccent, size: 25)),
+          const AlphaBrandMark(size: 46),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('ЛИЧНЫЙ КАБИНЕТ', style: TextStyle(fontSize: 10, color: _accountText, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
@@ -386,8 +387,20 @@ class _AccountCenterState extends State<AccountCenter> {
   }
 
   Widget _card(Widget child) => Container(
-    width: double.infinity, padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: _accountPanel, borderRadius: BorderRadius.circular(17), border: Border.all(color: _accountLine)),
+    width: double.infinity,
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF202A35), Color(0xFF171F29)],
+      ),
+      borderRadius: BorderRadius.circular(19),
+      border: Border.all(color: _accountLine.withOpacity(.95)),
+      boxShadow: [
+        BoxShadow(color: const Color(0xFF050A10).withOpacity(.18), blurRadius: 18, offset: const Offset(0, 7)),
+      ],
+    ),
     child: child,
   );
 
