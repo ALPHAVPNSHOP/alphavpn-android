@@ -118,7 +118,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   static const events = EventChannel('alphavpn/events');
-  bool loading = true, busy = false, connected = false, guest = false, loggedOut = false, showPassword = false;
+  bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String? error;
   int tab = 0, selected = 0;
@@ -141,14 +141,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
       final active = e['connected'] == true;
-      if (active) startSessionClock(); else stopSessionClock();
+      final pending = e['connecting'] == true;
+      if (active) startSessionClock(); else if (!pending) stopSessionClock();
       setState(() {
         connected = active;
+        connecting = pending;
         if (e['emailVerified'] == true) tab = 3;
         if (e['error'] != null) error = e['error'].toString();
       });
     }, onError: (Object e) {
-      if (mounted) setState(() { connected = false; error = 'Ошибка связи с VPN-службой: $e'; });
+      if (mounted) setState(() { connected = false; connecting = false; error = 'Ошибка связи с VPN-службой: $e'; });
     });
     loadTheme();
     loadFavorites();
@@ -168,12 +170,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       final status = await native.invokeMapMethod<String, dynamic>('vpn_status') ?? {};
       final active = status['connected'] == true;
-      if (active) {
-        startSessionClock();
-      } else {
-        stopSessionClock();
-      }
-      if (mounted && connected != active) setState(() => connected = active);
+      final pending = status['connecting'] == true;
+      if (active) { startSessionClock(); } else if (!pending) { stopSessionClock(); }
+      if (mounted) setState(() { connected = active; connecting = pending; });
     } catch (e) {
       if (mounted) setState(() => error = 'Не удалось проверить состояние VPN: $e');
     }
@@ -196,6 +195,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       await native.invokeMethod('request_notification_permission');
       final s = await native.invokeMapMethod<String, dynamic>('bootstrap') ?? {};
       connected = s['connected'] == true;
+      connecting = s['connecting'] == true;
       if (connected) startSessionClock();
       await refresh();
       await showFirstRunGuide();
@@ -388,25 +388,59 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       error = null;
     });
   });
+  Future<void> waitForVpnStartup() async {
+    // Show an immediate connecting state, then poll the native service.
+    // Green is reserved for a tunnel the Android service confirms as active.
+    for (var attempt = 0; attempt < 120; attempt++) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      final status = await native.invokeMapMethod<String, dynamic>('vpn_status') ?? {};
+      final active = status['connected'] == true;
+      final pending = status['connecting'] == true;
+      if (active) {
+        startSessionClock();
+        if (mounted) setState(() { connected = true; connecting = false; });
+        return;
+      }
+      if (!pending) {
+        if (mounted) setState(() {
+          connected = false;
+          connecting = false;
+          error ??= 'VPN не удалось запустить. Откройте журнал событий для подробностей.';
+        });
+        return;
+      }
+    }
+    if (mounted) setState(() {
+      connected = false;
+      connecting = false;
+      error = 'Подключение занимает слишком много времени. Проверьте журнал событий.';
+    });
+  }
+
   Future<void> toggle() => run(() async {
-    // Do not trust a possibly stale Flutter flag: the foreground VPN service
-    // is the source of truth, especially after returning from Android notifications.
     final status = await native.invokeMapMethod<String, dynamic>('vpn_status') ?? {};
     final serviceActive = status['connected'] == true;
-    // The native service starts asynchronously. Do not send another START while
-    // Xray/TUN are initializing; the service also enforces this guard natively.
-    if (status['connecting'] == true) return;
-    if (mounted && connected != serviceActive) setState(() => connected = serviceActive);
+    if (status['connecting'] == true) {
+      if (mounted) setState(() => connecting = true);
+      await waitForVpnStartup();
+      return;
+    }
+    if (mounted) setState(() { connected = serviceActive; connecting = false; });
     if (serviceActive) {
       await native.invokeMethod('disconnect');
-      if (mounted) setState(() => connected = false);
+      if (mounted) setState(() { connected = false; connecting = false; });
       stopSessionClock();
       return;
     }
     if (servers.isEmpty) throw Exception('Сначала войдите или получите бесплатный доступ');
+    if (mounted) setState(() { connecting = true; error = null; });
     final response = await native.invokeMethod('connect', {'link': servers[selected]['link']});
-    if (response == 'permission_required') return;
-    // The service event changes the UI only after the TUN tunnel is established.
+    if (response == 'permission_required') {
+      // Android will resume the service after the user approves the VPN dialog.
+      return;
+    }
+    await waitForVpnStartup();
   });
   Future<void> ping() => run(() async {
     final ms = await native.invokeMethod<int>('ping');
@@ -457,7 +491,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
     final compact = constraints.maxWidth < 370 || constraints.maxHeight < 640;
     final buttonSize = (constraints.maxHeight * (compact ? .235 : .265)).clamp(128.0, 164.0).toDouble();
-    final activeColor = connected ? const Color(0xFF8EB9A5) : cyan;
+    final activeColor = connected ? const Color(0xFF8EB9A5) : connecting ? const Color(0xFFE0B36A) : cyan;
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -475,13 +509,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Row(children: [
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(
-                  connected ? 'Вы под защитой' : 'Ваша сеть. Ваши правила.',
+                  connected ? 'Вы под защитой' : connecting ? 'Устанавливаем соединение' : 'Ваша сеть. Ваши правила.',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: compact ? 18 : 21, fontWeight: FontWeight.w800, letterSpacing: -.55),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  connected ? 'Зашифрованный туннель активен' : 'Подключитесь к защищённой сети',
+                  connected ? 'Зашифрованный туннель активен' : connecting ? 'Запускаем VPN-туннель…' : 'Подключитесь к защищённой сети',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 11, color: muted),
                 ),
@@ -492,7 +526,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               button: true,
               label: connected ? 'Отключить VPN' : 'Подключить VPN',
               child: GestureDetector(
-                onTap: busy ? null : toggle,
+                onTap: busy || connecting ? null : toggle,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutCubic,
@@ -529,12 +563,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                         border: Border.all(color: Colors.white.withOpacity(.09)),
                       ),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(connected ? Icons.shield_rounded : Icons.power_settings_new_rounded,
-                          size: compact ? 34 : 40, color: const Color(0xFFE7EDF3)),
+                        if (connecting)
+                          SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3, color: activeColor))
+                        else
+                          Icon(connected ? Icons.shield_rounded : Icons.power_settings_new_rounded,
+                            size: compact ? 34 : 40, color: const Color(0xFFE7EDF3)),
                         const SizedBox(height: 8),
-                        Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ',
+                        Text(connected ? 'ОТКЛЮЧИТЬ' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'ПОДКЛЮЧИТЬ',
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .9)),
-                        if (connected) ...[
+                        if (connected || connecting) ...[
                           const SizedBox(height: 4),
                           Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted)),
                         ],
@@ -598,9 +635,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF8EB9A5) : muted),
       const SizedBox(width: 6),
-      Text(connected ? 'ЗАЩИЩЕНО' : 'OFFLINE',
+      Text(connected ? 'ЗАЩИЩЕНО' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'OFFLINE',
         style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .65,
-          color: connected ? const Color(0xFF9FC7B3) : muted)),
+          color: connected ? const Color(0xFF9FC7B3) : connecting ? activeColor : muted)),
     ]),
   );
 
