@@ -835,111 +835,162 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget profilePage() => AccountCenter(email: accountEmail, guest: guest, connected: connected, hasSubscription: !guest && servers.isNotEmpty, onAccountChanged: refresh);
 
   Widget settingsPage() => ListView(
-    padding: EdgeInsets.fromLTRB(18, 8, 18, 20),
+    physics: const BouncingScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
     children: [
       header(),
-      SizedBox(height: 8),
-      Text('Настройки', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
-      SizedBox(height: 14),
+      const SizedBox(height: 17),
+      _eyebrow('PERSONAL SPACE'),
+      const SizedBox(height: 7),
+      const Text('Настройте\nсвой AlphaVPN.', style: TextStyle(fontSize: 29, height: 1.04, fontWeight: FontWeight.w900, letterSpacing: -1)),
+      const SizedBox(height: 8),
+      Text('Внешний вид, системная защита и диагностика — в одном месте.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+      const SizedBox(height: 19),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.palette_outlined, color: cyan, size: 23),
-          SizedBox(width: 10),
-          Expanded(child: Text('Оформление', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Container(width: 40, height: 40, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.palette_outlined, color: cyan, size: 21)),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Внешний вид', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            Text('Выберите тему интерфейса', style: TextStyle(color: muted, fontSize: 10)),
+          ])),
+          Text('4 ТЕМЫ', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
         ]),
-        SizedBox(height: 5),
-        Text('Выберите цветовую тему приложения. Выбор сохраняется на устройстве.', style: TextStyle(color: muted, fontSize: 11)),
-        SizedBox(height: 12),
-        Wrap(spacing: 8, runSpacing: 8, children: List.generate(_alphaPalettes.length, (index) {
-          final palette = _alphaPalettes[index];
-          return ChoiceChip(
-            avatar: CircleAvatar(backgroundColor: palette.accent, radius: 7),
-            label: Text(palette.name),
-            selected: appThemeNotifier.value == index,
-            onSelected: (_) => setTheme(index),
+        const SizedBox(height: 15),
+        ...List.generate(_alphaPalettes.length, (index) {
+          final p = _alphaPalettes[index];
+          final selectedTheme = appThemeNotifier.value == index;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: InkWell(
+              onTap: () => setTheme(index),
+              borderRadius: BorderRadius.circular(14),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 170),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: selectedTheme ? cyan.withOpacity(.10) : bg.withOpacity(.55),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: selectedTheme ? cyan.withOpacity(.65) : line),
+                ),
+                child: Row(children: [
+                  Container(width: 38, height: 30, decoration: BoxDecoration(
+                    color: p.background, borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: p.line),
+                  ), child: Center(child: Container(width: 18, height: 18, decoration: BoxDecoration(
+                    color: p.accent, shape: BoxShape.circle,
+                    border: Border.all(color: p.panel, width: 3),
+                  )))),
+                  const SizedBox(width: 11),
+                  Expanded(child: Text(p.name, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: selectedTheme ? cyan : null))),
+                  if (selectedTheme) Icon(Icons.check_circle_rounded, color: cyan, size: 19)
+                    else Icon(Icons.circle_outlined, color: muted, size: 19),
+                ]),
+              ),
+            ),
           );
-        })),
+        }),
+        const SizedBox(height: 2),
+        Text('Тема сохраняется на устройстве и применяется ко всем разделам.', style: TextStyle(color: muted, fontSize: 10)),
       ])),
-      SizedBox(height: 12),
+      const SizedBox(height: 12),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.shield_outlined, color: cyan, size: 25),
-          SizedBox(width: 10),
-          Expanded(child: Text('Kill Switch Android', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Container(width: 40, height: 40, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.shield_outlined, color: cyan, size: 22)),
+          const SizedBox(width: 11),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Kill Switch', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            SizedBox(height: 3),
+            Text('Системная защита Android', style: TextStyle(color: muted, fontSize: 10)),
+          ])),
           Icon(killAlwaysOn && killLockdown ? Icons.verified_rounded : Icons.info_outline_rounded,
-            color: killAlwaysOn && killLockdown ? Color(0xFF7DB69B) : muted),
+            color: killAlwaysOn && killLockdown ? const Color(0xFF8EB9A5) : muted),
         ]),
-        SizedBox(height: 9),
-        Text(killAlwaysOn && killLockdown
-          ? 'Постоянный VPN и блокировка трафика без VPN включены.'
-          : 'Системная защита пока не подтверждена. Включите обе опции в настройках Android.',
-          style: TextStyle(color: muted, fontSize: 12)),
-        SizedBox(height: 12),
+        const SizedBox(height: 13),
+        Container(
+          width: double.infinity, padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: killAlwaysOn && killLockdown ? const Color(0xFF20352F) : bg,
+            borderRadius: BorderRadius.circular(13), border: Border.all(color: line),
+          ),
+          child: Text(killAlwaysOn && killLockdown
+            ? 'Защита активна: Android блокирует трафик при отключении VPN.'
+            : 'Для полной защиты включите постоянный VPN и блокировку соединений без VPN в системных настройках.',
+            style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+        ),
+        const SizedBox(height: 13),
         _securityLine('Постоянно включённый VPN', killAlwaysOn),
-        SizedBox(height: 7),
+        const SizedBox(height: 9),
         _securityLine('Блокировать соединения без VPN', killLockdown),
-        SizedBox(height: 12),
+        const SizedBox(height: 14),
         SizedBox(width: double.infinity, child: FilledButton.icon(
           onPressed: openKillSwitchSettings,
-          icon: Icon(Icons.open_in_new_rounded),
-          label: Text('ОТКРЫТЬ НАСТРОЙКИ ANDROID'),
-          style: FilledButton.styleFrom(backgroundColor: Color(0xFF526B80), foregroundColor: Colors.white),
+          icon: const Icon(Icons.open_in_new_rounded, size: 18),
+          label: const Text('ОТКРЫТЬ НАСТРОЙКИ ANDROID'),
+          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF526B80), foregroundColor: Colors.white),
         )),
-        SizedBox(width: double.infinity, child: TextButton.icon(
+        Center(child: TextButton.icon(
           onPressed: refreshSecurityStatus,
-          icon: Icon(Icons.refresh_rounded),
-          label: Text('Проверить статус'),
+          icon: const Icon(Icons.refresh_rounded, size: 16),
+          label: const Text('Обновить статус'),
         )),
-        Text('В системных настройках выберите AlphaVPN как постоянный VPN и включите блокировку соединений без VPN. Названия пунктов могут отличаться в зависимости от версии Android.',
-          style: TextStyle(color: muted, fontSize: 11)),
+        Text('AlphaVPN не меняет системные разрешения автоматически. Настройка выполняется вами в Android.',
+          style: TextStyle(color: muted, fontSize: 10, height: 1.35)),
       ])),
-      SizedBox(height: 12),
+      const SizedBox(height: 12),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.receipt_long_rounded, color: cyan, size: 24),
-          SizedBox(width: 10),
-          Expanded(child: Text('Журнал событий', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-          IconButton(onPressed: refreshLogs, tooltip: 'Обновить', icon: Icon(Icons.refresh_rounded)),
+          Container(width: 40, height: 40, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.receipt_long_rounded, color: cyan, size: 21)),
+          const SizedBox(width: 11),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Журнал событий', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            Text('Локальная диагностика подключения', style: TextStyle(color: muted, fontSize: 10)),
+          ])),
+          IconButton(onPressed: refreshLogs, tooltip: 'Обновить', icon: Icon(Icons.refresh_rounded, color: muted)),
         ]),
-        Text('Записи о подключении, отключении и ошибках. Секреты и ссылки доступа не сохраняются.',
-          style: TextStyle(color: muted, fontSize: 11)),
-        SizedBox(height: 10),
+        const SizedBox(height: 8),
         Container(
-          width: double.infinity, constraints: BoxConstraints(maxHeight: 250),
-          padding: EdgeInsets.all(11),
-          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: line)),
+          width: double.infinity, constraints: const BoxConstraints(maxHeight: 230),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
           child: SingleChildScrollView(child: SelectableText(logs,
-            style: TextStyle(fontFamily: 'monospace', fontSize: 10, height: 1.4, color: Color(0xFFD0D8E0)))),
+            style: TextStyle(fontFamily: 'monospace', fontSize: 10, height: 1.45, color: muted))),
         ),
-        SizedBox(height: 9),
+        const SizedBox(height: 10),
         Row(children: [
           Expanded(child: OutlinedButton.icon(
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: logs));
-              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Журнал скопирован')));
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Журнал скопирован')));
             },
-            icon: Icon(Icons.copy_rounded, size: 17), label: Text('КОПИРОВАТЬ'),
+            icon: const Icon(Icons.copy_rounded, size: 16), label: const Text('КОПИРОВАТЬ'),
           )),
-          SizedBox(width: 8),
+          const SizedBox(width: 8),
           Expanded(child: OutlinedButton.icon(
             onPressed: () async {
               final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-                title: Text('Очистить журнал?'),
-                content: Text('Все сохранённые записи будут удалены.'),
+                title: const Text('Очистить журнал?'),
+                content: const Text('Все сохранённые записи будут удалены.'),
                 actions: [
-                  TextButton(onPressed: () => Navigator.pop(context, false), child: Text('ОТМЕНА')),
-                  FilledButton(onPressed: () => Navigator.pop(context, true), child: Text('ОЧИСТИТЬ')),
+                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('ОТМЕНА')),
+                  FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('ОЧИСТИТЬ')),
                 ],
               ));
               if (confirm == true) await clearLogs();
             },
-            icon: Icon(Icons.delete_outline_rounded, size: 17), label: Text('ОЧИСТИТЬ'),
+            icon: const Icon(Icons.delete_outline_rounded, size: 16), label: const Text('ОЧИСТИТЬ'),
           )),
         ]),
       ])),
-      SizedBox(height: 10),
-      Text('AlphaVPN • локальная диагностика на этом устройстве',
-        textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 10)),
+      const SizedBox(height: 13),
+      _surface(Row(children: [
+        Icon(Icons.info_outline_rounded, color: muted, size: 18),
+        const SizedBox(width: 9),
+        Expanded(child: Text('AlphaVPN • настройки и диагностика хранятся локально на этом устройстве.',
+          style: TextStyle(color: muted, fontSize: 10, height: 1.35))),
+      ])),
     ],
   );
 
