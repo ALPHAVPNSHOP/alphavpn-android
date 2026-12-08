@@ -10,6 +10,7 @@ on:
       - "design/alphavpn-premium-ui"
       - "redesign/alphavpn-app-v2"
       - "feature/rewarded-access"
+      - "feature/startio-rewarded-flutter"
   workflow_dispatch:
 
 permissions:
