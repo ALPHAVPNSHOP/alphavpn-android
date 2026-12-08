@@ -65,6 +65,12 @@ if 'android:scheme="alphavpn"' not in s:
                 <data android:scheme="alphavpn" android:host="email-verified" />
             </intent-filter>
         </activity>''', 1)
+# Google sample App ID is for test ads only; replace it with the publisher's App ID before production.
+sample_ads = """<meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />"""
+if "com.google.android.gms.ads.APPLICATION_ID" not in s:
+    s = s.replace("</application>", sample_ads + "\\n    </application>", 1)
 manifest.write_text(s)
 
 app_dir = Path(sys.argv[2])
