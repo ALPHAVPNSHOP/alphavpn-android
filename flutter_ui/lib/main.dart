@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'account_center.dart'; // 3.5.0 in-app account
+import 'brand.dart';
 
 void main() => runApp(AlphaVpnApp());
 
@@ -42,20 +43,65 @@ class AlphaVpnApp extends StatelessWidget {
           brightness: palette.brightness,
           scaffoldBackgroundColor: palette.background,
           fontFamily: 'Roboto',
+          visualDensity: VisualDensity.standard,
+          splashFactory: InkSparkle.splashFactory,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: palette.accent,
+            brightness: palette.brightness,
+            surface: palette.panel,
+          ).copyWith(
+            primary: palette.accent,
+            secondary: palette.secondary,
+            surface: palette.panel,
+            outline: palette.line,
+            outlineVariant: palette.line.withOpacity(.72),
+          ),
+          textTheme: ThemeData(brightness: palette.brightness).textTheme.apply(
+            bodyColor: palette.brightness == Brightness.dark ? const Color(0xFFE7EDF3) : const Color(0xFF1A2632),
+            displayColor: palette.brightness == Brightness.dark ? const Color(0xFFF2F5F8) : const Color(0xFF172330),
+            fontFamily: 'Roboto',
+          ),
           navigationBarTheme: NavigationBarThemeData(
-            height: 72,
+            height: 68,
             backgroundColor: palette.panel,
-            indicatorColor: palette.accent.withOpacity(.18),
-            labelTextStyle: MaterialStatePropertyAll(TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: palette.muted)),
+            elevation: 0,
+            indicatorColor: palette.accent.withOpacity(.16),
+            labelTextStyle: MaterialStatePropertyAll(TextStyle(
+              fontSize: 10, fontWeight: FontWeight.w700, color: palette.muted,
+            )),
           ),
           inputDecorationTheme: InputDecorationTheme(
-            filled: true, fillColor: palette.panel,
-            hintStyle: TextStyle(color: palette.muted), labelStyle: TextStyle(color: palette.muted),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: palette.line)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(16)), borderSide: BorderSide(color: palette.accent, width: 1.4)),
+            filled: true,
+            fillColor: Color.lerp(palette.panel, palette.background, .18),
+            hintStyle: TextStyle(color: palette.muted),
+            labelStyle: TextStyle(color: palette.muted),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide(color: palette.line.withOpacity(.8)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(15),
+              borderSide: BorderSide(color: palette.accent, width: 1.4),
+            ),
           ),
-          colorScheme: ColorScheme.fromSeed(seedColor: palette.accent, brightness: palette.brightness)
-            .copyWith(primary: palette.accent, secondary: palette.secondary, surface: palette.panel),
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.accent,
+              foregroundColor: palette.brightness == Brightness.dark ? const Color(0xFF111A23) : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .25),
+              elevation: 0,
+            ),
+          ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: palette.accent,
+              side: BorderSide(color: palette.line),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+            ),
+          ),
+          dividerColor: palette.line,
           useMaterial3: true,
         ),
         home: Home(),
@@ -370,7 +416,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Container(
-      decoration: BoxDecoration(color: bg),
+      decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: loading && servers.isEmpty
         ? Center(child: CircularProgressIndicator(color: cyan))
         : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage(), settingsPage()])),
@@ -388,123 +434,204 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   );
 
   Widget header() => Padding(
-    padding: EdgeInsets.fromLTRB(2, 8, 2, 13),
+    padding: const EdgeInsets.fromLTRB(2, 8, 2, 12),
     child: Row(children: [
-      Container(width: 46, height: 46, decoration: BoxDecoration(borderRadius: BorderRadius.circular(15),
-        color: Color(0xFF2A3541)),
-        child: Icon(Icons.bolt_rounded, color: Color(0xFF06121B), size: 29)),
-      SizedBox(width: 12),
+      const AlphaBrandMark(size: 48),
+      const SizedBox(width: 12),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('ALPHA VPN', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1.8)),
-        SizedBox(height: 2), Text('YOUR PRIVATE NETWORK', style: TextStyle(fontSize: 8, color: muted, letterSpacing: 2.0, fontWeight: FontWeight.w700)),
+        const Text('ALPHAVPN', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+        SizedBox(height: 3),
+        Text('PRIVATE NETWORK', style: TextStyle(fontSize: 8, color: muted, letterSpacing: 2.1, fontWeight: FontWeight.w700)),
       ])),
-      Container(decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(13), border: Border.all(color: line)),
-        child: IconButton(onPressed: refresh, tooltip: 'Обновить', icon: Icon(Icons.refresh_rounded, color: muted, size: 20))),
+      Container(
+        decoration: BoxDecoration(
+          color: panel,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: line),
+        ),
+        child: IconButton(onPressed: refresh, tooltip: 'Обновить', icon: Icon(Icons.refresh_rounded, color: muted, size: 20)),
+      ),
     ]),
   );
 
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
-    final compact = constraints.maxWidth < 370 || constraints.maxHeight < 620;
-    final buttonSize = (constraints.maxHeight * (compact ? .27 : .30)).clamp(132.0, 174.0).toDouble();
-    return Padding(
-      padding: EdgeInsets.fromLTRB(18, compact ? 4 : 9, 18, compact ? 5 : 10),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          header(),
-          Row(children: [
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(connected ? 'Вы под защитой' : 'Безопасное подключение',
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: compact ? 19 : 22, fontWeight: FontWeight.w800, letterSpacing: -.4)),
-              SizedBox(height: 3),
-              Text(connected ? 'VPN-туннель активен' : 'Подключитесь к частной сети',
-                style: TextStyle(fontSize: 11, color: muted)),
+    final compact = constraints.maxWidth < 370 || constraints.maxHeight < 640;
+    final buttonSize = (constraints.maxHeight * (compact ? .235 : .265)).clamp(128.0, 164.0).toDouble();
+    final activeColor = connected ? const Color(0xFF8EB9A5) : cyan;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [bg, Color.lerp(bg, panel, .42)!],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(18, compact ? 3 : 8, 18, compact ? 4 : 9),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            header(),
+            Row(children: [
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(
+                  connected ? 'Вы под защитой' : 'Ваша сеть. Ваши правила.',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: compact ? 18 : 21, fontWeight: FontWeight.w800, letterSpacing: -.55),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  connected ? 'Зашифрованный туннель активен' : 'Подключитесь к защищённой сети',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11, color: muted),
+                ),
+              ])),
+              _statusBadge(),
+            ]),
+            Center(child: Semantics(
+              button: true,
+              label: connected ? 'Отключить VPN' : 'Подключить VPN',
+              child: GestureDetector(
+                onTap: busy ? null : toggle,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  width: buttonSize + 18,
+                  height: buttonSize + 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: activeColor.withOpacity(.22), width: 1),
+                    boxShadow: [
+                      BoxShadow(color: activeColor.withOpacity(.09), blurRadius: 28, spreadRadius: 2),
+                    ],
+                  ),
+                  child: Container(
+                    margin: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: connected
+                          ? const [Color(0xFF344A43), Color(0xFF1D302C), Color(0xFF17231F)]
+                          : [Color.lerp(panel, const Color(0xFF536B82), .42)!, panel, bg],
+                      ),
+                      border: Border.all(color: activeColor.withOpacity(.72), width: 1.35),
+                      boxShadow: [
+                        BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 24, offset: const Offset(0, 12)),
+                        BoxShadow(color: activeColor.withOpacity(.10), blurRadius: 16, spreadRadius: 1),
+                      ],
+                    ),
+                    child: Container(
+                      margin: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white.withOpacity(.09)),
+                      ),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(connected ? Icons.shield_rounded : Icons.power_settings_new_rounded,
+                          size: compact ? 34 : 40, color: const Color(0xFFE7EDF3)),
+                        const SizedBox(height: 8),
+                        Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .9)),
+                        if (connected) ...[
+                          const SizedBox(height: 4),
+                          Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted, fontFeatures: const [FontFeature.tabularFigures()])),
+                        ],
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            )),
+            Row(children: [
+              Expanded(child: _metricTile('ЛОКАЦИЯ', servers.isEmpty ? 'Нет сервера' :
+                (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public_rounded,
+                () => setState(() => tab = 1))),
+              const SizedBox(width: 10),
+              Expanded(child: _metricTile('ОТКЛИК API', latency == null ? '—' : '$latency мс',
+                Icons.speed_rounded, ping)),
+            ]),
+            _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text('ВАШ ДОСТУП', style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(color: activeColor.withOpacity(.10), borderRadius: BorderRadius.circular(20)),
+                  child: Text(connected ? 'ЗАЩИЩЕНО' : 'ALPHAVPN',
+                    style: TextStyle(fontSize: 8, color: activeColor, fontWeight: FontWeight.w900, letterSpacing: .6)),
+                ),
+              ]),
+              const SizedBox(height: 9),
+              Text(access, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: _miniStat('ИСПОЛЬЗОВАНО', traffic)),
+                Container(width: 1, height: 30, color: line),
+                Expanded(child: Padding(padding: const EdgeInsets.only(left: 14), child: _miniStat('ОСТАТОК', usage))),
+              ]),
             ])),
-            _statusBadge(),
-          ]),
-          Center(child: GestureDetector(
-            onTap: busy ? null : toggle,
-            child: AnimatedContainer(
-              duration: Duration(milliseconds: 220),
-              width: buttonSize, height: buttonSize,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: connected ? Color(0xFF263B38) : Color(0xFF263341),
-                border: Border.all(color: connected ? Color(0xFF6D9A88) : Color(0xFF60778D), width: 1.5),
-              ),
-              child: Container(
-                margin: EdgeInsets.all(9),
-                decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withOpacity(.10))),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  Icon(connected ? Icons.lock_rounded : Icons.power_settings_new_rounded,
-                    size: compact ? 36 : 42, color: Color(0xFFE5EBF0)),
-                  SizedBox(height: 8),
-                  Text(connected ? 'ОТКЛЮЧИТЬ' : 'ПОДКЛЮЧИТЬ',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .7)),
-                  if (connected) ...[
-                    SizedBox(height: 4),
-                    Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted)),
-                  ],
-                ]),
-              ),
-            ),
-          )),
-          Row(children: [
-            Expanded(child: _metricTile('ЛОКАЦИЯ', servers.isEmpty ? 'Нет сервера' :
-              (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public_rounded,
-              () => setState(() => tab = 1))),
-            SizedBox(width: 9),
-            Expanded(child: _metricTile('ОТКЛИК API', latency == null ? '—' : '$latency мс',
-              Icons.speed_rounded, ping)),
-          ]),
-          _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text('ВАШ ДОСТУП', style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8))),
-              Text(connected ? 'СЕССИЯ АКТИВНА' : 'ALPHAVPN',
-                style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w700)),
-            ]),
-            SizedBox(height: 8),
-            Text(access, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-            SizedBox(height: 8),
-            Row(children: [
-              Expanded(child: _miniStat('ТРАФИК', traffic)),
-              Container(width: 1, height: 28, color: line),
-              Expanded(child: Padding(padding: EdgeInsets.only(left: 12), child: _miniStat('ОСТАТОК', usage))),
-            ]),
-          ])),
-          if (servers.isEmpty)
-            SizedBox(width: double.infinity, height: 42,
-              child: FilledButton(onPressed: busy ? null : (guest ? retryGuest : activateGuest),
-                style: FilledButton.styleFrom(backgroundColor: Color(0xFF526B80), foregroundColor: Colors.white),
-                child: Text(guest ? 'ПОВТОРИТЬ ЗАГРУЗКУ' : 'ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП'))),
-          if (error != null)
-            Text(error!, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Color(0xFFFFB8C0), fontSize: 10)),
-        ],
+            if (servers.isEmpty)
+              SizedBox(width: double.infinity, height: 42,
+                child: FilledButton.icon(
+                  onPressed: busy ? null : (guest ? retryGuest : activateGuest),
+                  icon: const Icon(Icons.shield_outlined, size: 18),
+                  label: Text(guest ? 'ПОВТОРИТЬ ЗАГРУЗКУ' : 'ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП'),
+                )),
+            if (error != null)
+              Text(error!, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFE7AAB2), fontSize: 10)),
+          ],
+        ),
       ),
     );
   });
 
-  Widget _statusBadge() => Container(padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(color: connected ? Color(0xFF12392F) : Color(0xFF1B2435), borderRadius: BorderRadius.circular(30), border: Border.all(color: connected ? Color(0xFF3BD9A4) : line)),
+  Widget _statusBadge() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+      color: connected ? const Color(0xFF1D302B) : panel,
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: connected ? const Color(0xFF638B79) : line),
+    ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.circle, size: 7, color: connected ? Color(0xFF62E6B2) : Color(0xFF8493A8)), SizedBox(width: 6),
-      Text(connected ? 'ЗАЩИЩЕНО' : 'OFFLINE', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .6, color: connected ? Color(0xFF62E6B2) : muted)),
-    ]));
+      Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF8EB9A5) : muted),
+      const SizedBox(width: 6),
+      Text(connected ? 'ЗАЩИЩЕНО' : 'OFFLINE',
+        style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .65,
+          color: connected ? const Color(0xFF9FC7B3) : muted)),
+    ]),
+  );
 
   Widget _metricTile(String label, String value, IconData icon, VoidCallback action, {String? foot}) => _surface(
-    InkWell(onTap: action, borderRadius: BorderRadius.circular(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(icon, color: cyan, size: 20), SizedBox(height: 12),
-      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 8, color: muted, fontWeight: FontWeight.w900, letterSpacing: .7)),
-      SizedBox(height: 5), Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
-      if (foot != null) Padding(padding: EdgeInsets.only(top: 3), child: Text(foot, style: TextStyle(fontSize: 9, color: cyan))),
-    ])));
+    InkWell(
+      onTap: action,
+      borderRadius: BorderRadius.circular(16),
+      child: Row(children: [
+        Container(
+          width: 38, height: 38,
+          decoration: BoxDecoration(color: cyan.withOpacity(.10), borderRadius: BorderRadius.circular(12)),
+          child: Icon(icon, color: cyan, size: 19),
+        ),
+        const SizedBox(width: 10),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 8, color: muted, fontWeight: FontWeight.w900, letterSpacing: .8)),
+          const SizedBox(height: 5),
+          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+          if (foot != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(foot, style: TextStyle(fontSize: 9, color: cyan))),
+        ])),
+      ]),
+    ),
+  );
 
   Widget _miniStat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: TextStyle(fontSize: 8, color: muted, fontWeight: FontWeight.w800, letterSpacing: .7)),
-    SizedBox(height: 5), Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+    Text(label, style: TextStyle(fontSize: 8, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),
+    const SizedBox(height: 5),
+    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
   ]);
 
   Widget serverPage() {
@@ -703,9 +830,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget _eyebrow(String text) => Text(text, style: TextStyle(color: cyan, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 2));
 
-  Widget _surface(Widget child) => Container(padding: EdgeInsets.all(15),
-    decoration: BoxDecoration(color: panel,
-      borderRadius: BorderRadius.circular(17), border: Border.all(color: line)), child: child);
+  Widget _surface(Widget child) => Container(
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [panel, Color.lerp(panel, bg, .22)!]),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: line.withOpacity(.88)),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.10), blurRadius: 18, offset: const Offset(0, 7))],
+    ),
+    child: child,
+  );
 
   Widget _errorPanel() => Padding(padding: EdgeInsets.only(top: 12), child: Container(padding: EdgeInsets.all(14),
     decoration: BoxDecoration(color: Color(0xFF351D2A), borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0xFF754054))),
@@ -721,7 +856,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       Text(title, style: TextStyle(fontSize: 10, color: muted, letterSpacing: 1, fontWeight: FontWeight.bold)),
       SizedBox(height: 5), Text(value, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
     ]))));
-  Widget card(Widget child) => Container(padding: EdgeInsets.all(16), decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF192F43), Color(0xFF101C2B)]), borderRadius: BorderRadius.circular(18), border: Border.all(color: Color(0xFF29485F)), boxShadow: [BoxShadow(color: Color(0xFF02070D).withOpacity(.24), blurRadius: 18, offset: Offset(0, 7))]), child: child);
+  Widget card(Widget child) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [panel, Color.lerp(panel, bg, .22)!]),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: line),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.12), blurRadius: 18, offset: const Offset(0, 7))],
+    ),
+    child: child,
+  );
   Widget empty(String text) => Padding(padding: EdgeInsets.all(18), child: card(Text(text, style: TextStyle(color: muted, fontSize: 15))));
   Widget errorBox() => Padding(padding: EdgeInsets.all(16), child: Container(width: double.infinity, padding: EdgeInsets.all(15),
     decoration: BoxDecoration(color: Color(0xFF3A1D29), borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0xFF794052))),
