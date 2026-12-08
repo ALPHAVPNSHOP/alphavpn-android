@@ -28,7 +28,6 @@ class AlphaVpnService : VpnService() {
     private val trafficHandler = Handler(Looper.getMainLooper())
     private var trafficMonitoring = false
     private var foregroundStarted = false
-    @Volatile private var starting = false
     private var baselineRx = 0L
     private var baselineTx = 0L
     private var previousRx = 0L
@@ -357,6 +356,7 @@ class AlphaVpnService : VpnService() {
 
     private fun publish(state: Boolean, error: String?) {
         running = state
+        starting = false
         Handler(Looper.getMainLooper()).post { listener?.invoke(state, error) }
     }
 
