@@ -633,11 +633,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       border: Border.all(color: connected ? const Color(0xFF638B79) : line),
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF8EB9A5) : muted),
+      Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF8EB9A5) : connecting ? const Color(0xFFE0B36A) : muted),
       const SizedBox(width: 6),
       Text(connected ? 'ЗАЩИЩЕНО' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'OFFLINE',
         style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .65,
-          color: connected ? const Color(0xFF9FC7B3) : connecting ? activeColor : muted)),
+          color: connected ? const Color(0xFF9FC7B3) : connecting ? const Color(0xFFE0B36A) : muted)),
     ]),
   );
 
