@@ -99,10 +99,11 @@ def add_inside(text, block, addition):
     pos = m.end()
     return text[:pos] + "\n" + addition + text[pos:]
 
-# Start.io 5.5.2 requires compileSdk 36+. Do not change targetSdk/minSdk.
+
+# Start.io 5.5.2 requires compileSdk 36+. Keep targetSdk and minSdk unchanged.
 if kts:
-    if re.search(r'(?m)^\\s*compileSdk\\s*=', g):
-        g = re.sub(r'(?m)^(\\s*)compileSdk\\s*=.*    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
+    if re.search(r'(?m)^\s*compileSdk\s*=', g):
+        g = re.sub(r'(?m)^(\s*)compileSdk\s*=.*\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 19', g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.5.0"', g)
@@ -187,12 +188,12 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
 else
   flutter build apk --debug
 fi
-, r'\\1compileSdk = 36', g, count=1)
+, r'\1compileSdk = 36', g, count=1)
     else:
         g = add_inside(g, "android", "compileSdk = 36")
 else:
-    if re.search(r'(?m)^\\s*compileSdkVersion\\s+', g):
-        g = re.sub(r'(?m)^(\\s*)compileSdkVersion\\s+.*    g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
+    if re.search(r'(?m)^\s*compileSdkVersion\s+', g):
+        g = re.sub(r'(?m)^(\s*)compileSdkVersion\s+.*\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 19', g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.5.0"', g)
@@ -277,7 +278,7 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
 else
   flutter build apk --debug
 fi
-, r'\\1compileSdkVersion 36', g, count=1)
+, r'\1compileSdkVersion 36', g, count=1)
     else:
         g = add_inside(g, "android", "compileSdkVersion 36")
 
