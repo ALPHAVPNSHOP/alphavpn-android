@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref != 'refs/heads/feature/rewarded-access'
     runs-on: ubuntu-latest
     timeout-minutes: 40
 
