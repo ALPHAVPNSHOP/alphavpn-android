@@ -15,7 +15,7 @@ class _AlphaPalette {
 }
 
 const _alphaPalettes = <_AlphaPalette>[
-  _AlphaPalette('Графит', Color(0xFF11151B), Color(0xFF1B222B), Color(0xFF9AAFC2), Color(0xFFADB7C2), Color(0xFF8F9EAE), Color(0xFF303A45), Brightness.dark),
+  _AlphaPalette('Графит', Color(0xFF171716), Color(0xFF242321), Color(0xFFD58A68), Color(0xFFB7B0A8), Color(0xFFB98D76), Color(0xFF403B36), Brightness.dark),
   _AlphaPalette('Океан', Color(0xFF081923), Color(0xFF102B3A), Color(0xFF58C7D9), Color(0xFFA8C4CE), Color(0xFF4D9EB5), Color(0xFF245064), Brightness.dark),
   _AlphaPalette('Аметист', Color(0xFF171321), Color(0xFF241D32), Color(0xFFB7A0E8), Color(0xFFC5BBD4), Color(0xFF8F79C2), Color(0xFF44365A), Brightness.dark),
   _AlphaPalette('Светлая', Color(0xFFF1F4F7), Color(0xFFFFFFFF), Color(0xFF315D80), Color(0xFF647384), Color(0xFF527A9A), Color(0xFFD4DDE5), Brightness.light),
@@ -121,7 +121,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String? error;
-  int tab = 0, selected = 0;
+  int tab = 0, selected = 0, morePage = 0;
   int? latency;
   Set<String> favorites = {};
   bool showFavoritesOnly = false;
@@ -453,17 +453,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: loading && servers.isEmpty
         ? Center(child: CircularProgressIndicator(color: cyan))
-        : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage(), settingsPage()])),
+        : IndexedStack(index: tab, children: [dashboard(), serverPage(), accessPage(), profilePage(), morePagePage()])),
     ),
     bottomNavigationBar: NavigationBar(
       height: 66, backgroundColor: panel, indicatorColor: cyan.withOpacity(.18), elevation: 0,
-      selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
+      selectedIndex: tab, onDestinationSelected: (v) => setState(() { tab = v; if (v == 4) morePage = 0; }),
       destinations: [
         NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Главная'),
         NavigationDestination(icon: Icon(Icons.public_rounded), label: 'Серверы'),
         NavigationDestination(icon: Icon(Icons.shield_rounded), label: 'Доступ'),
         NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Кабинет'),
-        NavigationDestination(icon: Icon(Icons.settings_rounded), label: 'Настройки'),
+        NavigationDestination(icon: Icon(Icons.apps_rounded), label: 'Ещё'),
       ]),
   );
 
@@ -834,11 +834,290 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget profilePage() => AccountCenter(email: accountEmail, guest: guest, connected: connected, hasSubscription: !guest && servers.isNotEmpty, onAccountChanged: refresh);
 
-  Widget settingsPage() => ListView(
+
+  Widget morePagePage() {
+    switch (morePage) {
+      case 1: return settingsPage();
+      case 2: return statisticsPage();
+      case 3: return diagnosticsPage();
+      case 4: return securityPage();
+      case 5: return helpPage();
+      case 6: return aboutPage();
+      default: return toolsHubPage();
+    }
+  }
+
+  Widget _moreHeader(String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+    child: Row(children: [
+      IconButton(onPressed: () => setState(() => morePage = 0), icon: Icon(Icons.arrow_back_rounded, color: muted), tooltip: 'Назад'),
+      const SizedBox(width: 4),
+      Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -.4))),
+      IconButton(onPressed: refresh, icon: Icon(Icons.refresh_rounded, color: muted), tooltip: 'Обновить'),
+    ]),
+  );
+
+  Widget _toolTile(String title, String subtitle, IconData icon, int page, {String? value}) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Material(color: Colors.transparent, child: InkWell(
+      onTap: () => setState(() => morePage = page),
+      borderRadius: BorderRadius.circular(15),
+      child: _surface(Row(children: [
+        Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: cyan, size: 21)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text(subtitle, style: TextStyle(fontSize: 10, color: muted, height: 1.3)),
+        ])),
+        if (value != null) Padding(padding: const EdgeInsets.only(right: 6), child: Text(value, style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w700))),
+        Icon(Icons.chevron_right_rounded, color: muted, size: 20),
+      ])),
+    )),
+  );
+
+  Widget toolsHubPage() => ListView(
     physics: const BouncingScrollPhysics(),
     padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
     children: [
       header(),
+      const SizedBox(height: 16),
+      _eyebrow('WORKSPACE / ALPHAVPN'),
+      const SizedBox(height: 8),
+      const Text('Инструменты\nи управление.', style: TextStyle(fontSize: 29, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
+      const SizedBox(height: 8),
+      Text('Дополнительные разделы, диагностика и параметры приложения.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
+      const SizedBox(height: 18),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [Icon(Icons.terminal_rounded, color: cyan, size: 18), const SizedBox(width: 8), Text('БЫСТРЫЕ ДЕЙСТВИЯ', style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.1))]),
+        const SizedBox(height: 12),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: ping, icon: const Icon(Icons.speed_rounded, size: 17), label: const Text('Проверить сеть'))),
+          const SizedBox(width: 8),
+          Expanded(child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync_rounded, size: 17), label: const Text('Обновить доступ'))),
+        ]),
+        if (latency != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Последний отклик: $latency мс', style: TextStyle(color: muted, fontSize: 10))),
+      ])),
+      const SizedBox(height: 17),
+      _eyebrow('МОНИТОРИНГ'),
+      const SizedBox(height: 9),
+      _toolTile('Статистика', 'Трафик, длительность сессии, срок доступа и отклик API.', Icons.query_stats_rounded, 2),
+      _toolTile('Диагностика', 'Проверка состояния VPN и журнал событий с копированием.', Icons.monitor_heart_outlined, 3),
+      _toolTile('Безопасность', 'Состояние Android Kill Switch и системные параметры.', Icons.security_rounded, 4, value: killAlwaysOn && killLockdown ? 'ЗАЩИЩЕНО' : 'ПРОВЕРИТЬ'),
+      const SizedBox(height: 8),
+      _eyebrow('ПРИЛОЖЕНИЕ'),
+      const SizedBox(height: 9),
+      _toolTile('Настройки', 'Темы оформления и параметры интерфейса.', Icons.tune_rounded, 1),
+      _toolTile('Помощь и FAQ', 'Ответы на частые вопросы о подключении и доступе.', Icons.help_outline_rounded, 5),
+      _toolTile('О приложении', 'Версия клиента, сведения о сборке и конфиденциальности.', Icons.info_outline_rounded, 6),
+    ],
+  );
+
+  Widget _detailLine(String label, String value) => Row(children: [
+    Expanded(child: Text(label, style: TextStyle(color: muted, fontSize: 11))),
+    const SizedBox(width: 12),
+    Flexible(child: Text(value, textAlign: TextAlign.end, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
+  ]);
+
+  Widget statisticsPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    children: [
+      _moreHeader('Статистика'),
+      _eyebrow('LIVE SESSION'),
+      const SizedBox(height: 7),
+      const Text('Ваше соединение.', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+      const SizedBox(height: 8),
+      Text('Данные отображаются из текущего состояния клиента.', style: TextStyle(color: muted, fontSize: 11)),
+      const SizedBox(height: 16),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(connected ? Icons.shield_rounded : Icons.shield_outlined, color: connected ? const Color(0xFF8EB9A5) : muted, size: 20),
+          const SizedBox(width: 9),
+          Expanded(child: Text('СОСТОЯНИЕ ТУННЕЛЯ', style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1))),
+          Text(connected ? 'АКТИВЕН' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'НЕАКТИВЕН', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900, color: connected ? const Color(0xFF8EB9A5) : muted)),
+        ]),
+        const SizedBox(height: 17),
+        Text(connected ? sessionLabel : '00:00:00', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1.2)),
+        const SizedBox(height: 4),
+        Text('ДЛИТЕЛЬНОСТЬ ТЕКУЩЕЙ СЕССИИ', style: TextStyle(fontSize: 8, color: muted, letterSpacing: 1)),
+      ])),
+      const SizedBox(height: 10),
+      Row(children: [
+        Expanded(child: _surface(_miniStat('ИСПОЛЬЗОВАНО', traffic))),
+        const SizedBox(width: 9),
+        Expanded(child: _surface(_miniStat('ОСТАТОК', usage))),
+      ]),
+      const SizedBox(height: 10),
+      _surface(Column(children: [
+        _detailLine('Текущий тариф', access),
+        Divider(color: line, height: 20),
+        _detailLine('Действует до', expiry),
+        Divider(color: line, height: 20),
+        _detailLine('Выбранная локация', servers.isEmpty ? 'Не выбрана' : servers[selected]['name']?.toString() ?? 'Сервер'),
+        Divider(color: line, height: 20),
+        _detailLine('Отклик API', latency == null ? 'Не измерен' : '$latency мс'),
+        Divider(color: line, height: 20),
+        _detailLine('Тип доступа', guest ? 'Гостевой' : accountEmail.isNotEmpty ? 'Аккаунт' : 'Не авторизован'),
+      ])),
+      const SizedBox(height: 13),
+      SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: refresh, icon: const Icon(Icons.refresh_rounded), label: const Text('ОБНОВИТЬ СТАТИСТИКУ'))),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: busy ? null : ping, icon: const Icon(Icons.network_check_rounded), label: const Text('ИЗМЕРИТЬ ОТКЛИК'))),
+    ],
+  );
+
+  Widget diagnosticsPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    children: [
+      _moreHeader('Диагностика'),
+      _eyebrow('SYSTEM CHECK'),
+      const SizedBox(height: 7),
+      const Text('Проверка клиента.', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+      const SizedBox(height: 8),
+      Text('Диагностика не меняет настройки VPN и не отправляет журнал автоматически.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+      const SizedBox(height: 15),
+      _surface(Column(children: [
+        _detailLine('VPN-служба', connected ? 'Подключена' : connecting ? 'Запускается' : 'Отключена'),
+        Divider(color: line, height: 20),
+        _detailLine('Доступные серверы', servers.length.toString()),
+        Divider(color: line, height: 20),
+        _detailLine('Проверка отклика', latency == null ? 'Не запускалась' : '$latency мс'),
+        Divider(color: line, height: 20),
+        _detailLine('Kill Switch', killAlwaysOn && killLockdown ? 'Активен' : 'Не настроен полностью'),
+      ])),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync_rounded, size: 17), label: const Text('Обновить'))),
+        const SizedBox(width: 8),
+        Expanded(child: FilledButton.icon(onPressed: busy ? null : ping, icon: const Icon(Icons.speed_rounded, size: 17), label: const Text('Проверить сеть'))),
+      ]),
+      const SizedBox(height: 15),
+      Row(children: [
+        Expanded(child: Text('ЖУРНАЛ СОБЫТИЙ', style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1))),
+        IconButton(onPressed: refreshLogs, icon: Icon(Icons.refresh_rounded, color: muted), tooltip: 'Обновить журнал'),
+      ]),
+      Container(
+        constraints: const BoxConstraints(minHeight: 140, maxHeight: 320),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: line)),
+        child: SingleChildScrollView(child: SelectableText(logs, style: TextStyle(fontFamily: 'monospace', fontSize: 10, height: 1.5, color: muted))),
+      ),
+      const SizedBox(height: 9),
+      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: logs));
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Журнал скопирован')));
+        },
+        icon: const Icon(Icons.copy_rounded, size: 17), label: const Text('СКОПИРОВАТЬ ЖУРНАЛ'),
+      )),
+      SizedBox(width: double.infinity, child: TextButton.icon(onPressed: refreshLogs, icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('Перечитать журнал'))),
+    ],
+  );
+
+  Widget securityPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    children: [
+      _moreHeader('Безопасность'),
+      _eyebrow('ANDROID PROTECTION'),
+      const SizedBox(height: 7),
+      const Text('Защита устройства.', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+      const SizedBox(height: 8),
+      Text('AlphaVPN показывает системное состояние Android. Включение Kill Switch выполняется в настройках самого устройства.', style: TextStyle(color: muted, fontSize: 11, height: 1.4)),
+      const SizedBox(height: 15),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(killAlwaysOn && killLockdown ? Icons.verified_user_rounded : Icons.shield_outlined, color: killAlwaysOn && killLockdown ? const Color(0xFF8EB9A5) : cyan, size: 22),
+          const SizedBox(width: 10),
+          Expanded(child: Text(killAlwaysOn && killLockdown ? 'Kill Switch активен' : 'Kill Switch требует настройки', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800))),
+        ]),
+        const SizedBox(height: 16),
+        _securityLine('Постоянно включённый VPN', killAlwaysOn),
+        const SizedBox(height: 12),
+        _securityLine('Блокировать соединения без VPN', killLockdown),
+        const SizedBox(height: 16),
+        SizedBox(width: double.infinity, child: FilledButton.icon(onPressed: openKillSwitchSettings, icon: const Icon(Icons.open_in_new_rounded, size: 18), label: const Text('ОТКРЫТЬ НАСТРОЙКИ ANDROID'))),
+        Center(child: TextButton.icon(onPressed: refreshSecurityStatus, icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('Обновить состояние'))),
+      ])),
+      const SizedBox(height: 12),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Что означает Kill Switch?', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 7),
+        Text('Постоянный VPN просит Android автоматически поддерживать VPN-службу. Блокировка соединений без VPN запрещает сетевой трафик, если защищённый туннель недоступен. Доступность параметров зависит от версии Android и прошивки.', style: TextStyle(color: muted, fontSize: 11, height: 1.5)),
+      ])),
+    ],
+  );
+
+  Widget helpPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    children: [
+      _moreHeader('Помощь и FAQ'),
+      _eyebrow('KNOWLEDGE BASE'),
+      const SizedBox(height: 7),
+      const Text('Частые вопросы.', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.8)),
+      const SizedBox(height: 8),
+      Text('Короткие подсказки по основным функциям AlphaVPN.', style: TextStyle(color: muted, fontSize: 11)),
+      const SizedBox(height: 14),
+      _faq('Не удаётся подключиться', 'Проверьте доступ в разделе «Доступ», выберите сервер, отключите другие VPN-приложения и повторите попытку. Если ошибка повторяется, откройте «Диагностика» и скопируйте журнал событий.'),
+      _faq('Кнопка долго показывает подключение', 'Откройте журнал событий. Убедитесь, что Android не ограничивает работу AlphaVPN в фоне. Не запускайте одновременно несколько VPN-клиентов.'),
+      _faq('Как включить Kill Switch?', 'Откройте «Безопасность» → «Открыть настройки Android». В настройках VPN включите постоянное подключение и блокировку соединений без VPN, если эти пункты доступны на вашем устройстве.'),
+      _faq('Как сменить сервер?', 'Откройте раздел «Серверы», отключите VPN, выберите локацию и снова подключитесь. Избранные локации можно отметить звёздочкой.'),
+      _faq('Где посмотреть трафик и срок доступа?', 'Откройте «Доступ» на нижней панели или «Ещё» → «Статистика». Для обновления данных используйте кнопку обновления.'),
+      _faq('Как отправить журнал для поддержки?', 'Перейдите в «Ещё» → «Диагностика» и нажмите «Скопировать журнал». Перед отправкой проверьте содержимое и удалите личные данные, если они присутствуют.'),
+    ],
+  );
+
+  Widget _faq(String question, String answer) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: _surface(Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        iconColor: cyan,
+        collapsedIconColor: muted,
+        title: Text(question, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+        children: [Align(alignment: Alignment.centerLeft, child: Text(answer, style: TextStyle(fontSize: 11, color: muted, height: 1.5)))],
+      ),
+    )),
+  );
+
+  Widget aboutPage() => ListView(
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    children: [
+      _moreHeader('О приложении'),
+      const SizedBox(height: 8),
+      _surface(Column(children: [
+        const AlphaBrandMark(size: 66),
+        const SizedBox(height: 13),
+        const Text('AlphaVPN', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+        const SizedBox(height: 5),
+        Text('PRIVATE NETWORK CLIENT', style: TextStyle(color: muted, fontSize: 8, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
+        const SizedBox(height: 16),
+        _detailLine('Версия приложения', '3.5.0'),
+        Divider(color: line, height: 20),
+        _detailLine('Платформа', 'Android'),
+        Divider(color: line, height: 20),
+        _detailLine('Состояние VPN', connected ? 'Подключён' : 'Отключён'),
+      ])),
+      const SizedBox(height: 12),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Конфиденциальность', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 7),
+        Text('Журнал событий хранится локально на устройстве. Он не отправляется автоматически. Перед копированием и передачей журнала проверьте, нет ли в нём личной информации.', style: TextStyle(color: muted, fontSize: 11, height: 1.5)),
+      ])),
+      const SizedBox(height: 12),
+      _surface(Row(children: [
+        Icon(Icons.verified_user_outlined, color: cyan, size: 19),
+        const SizedBox(width: 9),
+        Expanded(child: Text('Стабильная версия 3.5.0 остаётся отдельной контрольной точкой. Этот интерфейс развивается в отдельной ветке.', style: TextStyle(color: muted, fontSize: 10, height: 1.4))),
+      ])),
+    ],
+  );
+
+  Widget settingsPage() => ListView(
+    physics: const BouncingScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    children: [
+      _moreHeader('Настройки'),
       const SizedBox(height: 17),
       _eyebrow('PERSONAL SPACE'),
       const SizedBox(height: 7),
