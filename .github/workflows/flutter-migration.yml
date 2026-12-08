@@ -9,6 +9,7 @@ on:
       - "fix/vpn-state-notification-traffic"
       - "design/alphavpn-premium-ui"
       - "redesign/alphavpn-app-v2"
+      - "feature/rewarded-access"
   workflow_dispatch:
 
 permissions:
