@@ -28,6 +28,7 @@ class AlphaVpnService : VpnService() {
     private val trafficHandler = Handler(Looper.getMainLooper())
     private var trafficMonitoring = false
     private var foregroundStarted = false
+    @Volatile private var starting = false
     private var baselineRx = 0L
     private var baselineTx = 0L
     private var previousRx = 0L
@@ -42,6 +43,13 @@ class AlphaVpnService : VpnService() {
         when (intent?.action) {
             ACTION_STOP -> stopVpn(null)
             ACTION_START -> {
+                // startService() returns before the tunnel is established. Ignore extra
+                // taps/commands during that window instead of starting Xray/TProxy twice.
+                if (running || starting) {
+                    AppEventLog.record(this, "VPN", "Повторный запуск проигнорирован: подключение уже выполняется")
+                    return START_NOT_STICKY
+                }
+                starting = true
                 try {
                     ensureNotificationChannel()
                     startForeground(NOTIFICATION_ID, buildNotification("Подключаемся…", "Запуск VPN-туннеля"))
@@ -335,6 +343,7 @@ class AlphaVpnService : VpnService() {
         tunInterfaceName = null
         lastTrafficSource = null
         running = false
+        starting = false
         publish(false, error)
         if (foregroundStarted) {
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -358,6 +367,7 @@ class AlphaVpnService : VpnService() {
         private const val NOTIFICATION_CHANNEL = "alphavpn_vpn_session"
         private const val NOTIFICATION_ID = 3301
         @Volatile var running = false
+        @Volatile var starting = false
         var listener: ((Boolean, String?) -> Unit)? = null
     }
 }
