@@ -142,6 +142,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   RewardedAd? _rewardedAd;
   bool _rewardAdLoading = false;
   bool _rewardAdReady = false;
+  String _rewardAdError = '';
 
   @override
   void initState() {
@@ -805,6 +806,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void _loadRewardedAd() {
     if (_rewardAdLoading || _rewardedAd != null) return;
     _rewardAdLoading = true;
+    if (mounted) setState(() => _rewardAdError = '');
     RewardedAd.load(
       adUnitId: _rewardedTestUnitId,
       request: const AdRequest(),
@@ -832,11 +834,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               _loadRewardedAd();
             },
           );
-          setState(() => _rewardAdReady = true);
+          setState(() { _rewardAdReady = true; _rewardAdError = ''; });
         },
         onAdFailedToLoad: (error) {
           _rewardAdLoading = false;
-          if (mounted) setState(() => _rewardAdReady = false);
+          if (mounted) setState(() {
+            _rewardAdReady = false;
+            _rewardAdError = 'AdMob ${error.code} · ${error.domain}: ${error.message}';
+          });
         },
       ),
     );
@@ -948,6 +953,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         icon: Icon(Icons.ondemand_video_rounded, size: 18),
         label: Text(_rewardAdReady ? 'ПОСМОТРЕТЬ ТЕСТОВУЮ РЕКЛАМУ' : _rewardAdLoading ? 'ЗАГРУЖАЕМ РЕКЛАМУ…' : 'РЕКЛАМА ПОКА НЕДОСТУПНА'),
       )),
+      if (_rewardAdError.isNotEmpty)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text('Причина: $_rewardAdError', style: TextStyle(color: muted, fontSize: 10, height: 1.4))),
       if (!_rewardAdReady && !_rewardAdLoading)
         Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loadRewardedAd, child: const Text('Повторить загрузку'))),
     ])),
