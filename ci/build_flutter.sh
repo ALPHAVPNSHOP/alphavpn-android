@@ -65,12 +65,24 @@ if 'android:scheme="alphavpn"' not in s:
                 <data android:scheme="alphavpn" android:host="email-verified" />
             </intent-filter>
         </activity>''', 1)
-# Google sample App ID is for test ads only; replace it with the publisher's App ID before production.
-sample_ads = """<meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />"""
-if "com.google.android.gms.ads.APPLICATION_ID" not in s:
-    s = s.replace("</application>", sample_ads + "\n    </application>", 1)
+# Start.io publisher App ID. Keep automatic splash and return ads disabled;
+# only the user-initiated Rewarded Video flow is used by the Flutter UI.
+startio_ads = """<meta-data
+            android:name="com.startapp.sdk.APPLICATION_ID"
+            android:value="211383286" />
+        <meta-data
+            android:name="com.startapp.sdk.RETURN_ADS_ENABLED"
+            android:value="false" />
+        <provider
+            android:name="com.startapp.flutter.sdk.StartAppFlutterHelper"
+            android:authorities="com.startapp.flutter.sdk.${applicationId}"
+            android:exported="false">
+            <meta-data
+                android:name="com.startapp.sdk.SPLASH_ADS_ENABLED"
+                android:value="false" />
+        </provider>"""
+if "com.startapp.sdk.APPLICATION_ID" not in s:
+    s = s.replace("</application>", startio_ads + "\n    </application>", 1)
 manifest.write_text(s)
 
 app_dir = Path(sys.argv[2])
