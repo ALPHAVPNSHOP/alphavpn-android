@@ -146,9 +146,25 @@ class MainActivity : FlutterActivity() {
                         }
                     } catch (e: Exception) { AppEventLog.record(this, "ОШИБКА", "Ошибка запроса VPN: ${e.javaClass.simpleName}"); result.error("VPN", e.message, null) }
                 }
-                "ping" -> Thread {
-                    try { val ms = Api.checkReachability(); runOnUiThread { result.success(ms.toInt()) } }
-                    catch (e: Exception) { runOnUiThread { result.error("PING", e.message, null) } }
+                "ping_server" -> Thread {
+                    try {
+                        val link = call.argument<String>("link") ?: throw IllegalArgumentException("Сервер не выбран")
+                        // Reuse the production VLESS parser so the probe targets the exact
+                        // host and port that Xray will connect to.
+                        val config = org.json.JSONObject(XrayConfig.build(link))
+                        val endpoint = config.getJSONArray("outbounds").getJSONObject(0)
+                            .getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
+                        val host = endpoint.getString("address")
+                        val port = endpoint.getInt("port")
+                        val startedAt = System.nanoTime()
+                        java.net.Socket().use { socket ->
+                            socket.connect(java.net.InetSocketAddress(host, port), 3500)
+                        }
+                        val elapsedMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
+                        runOnUiThread { result.success(elapsedMs) }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("PING_SERVER", "Не удалось связаться с выбранным сервером: ${e.message ?: "тайм-аут"}", null) }
+                    }
                 }.start()
                 else -> result.notImplemented()
             }
