@@ -490,137 +490,144 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
     final compact = constraints.maxWidth < 370 || constraints.maxHeight < 640;
-    final buttonSize = (constraints.maxHeight * (compact ? .235 : .265)).clamp(128.0, 164.0).toDouble();
+    final buttonSize = (constraints.maxHeight * (compact ? .225 : .255)).clamp(126.0, 158.0).toDouble();
     final activeColor = connected ? const Color(0xFF8EB9A5) : connecting ? const Color(0xFFE0B36A) : cyan;
+    final serverName = servers.isEmpty ? 'Сервер не выбран' : (servers[selected]['name']?.toString() ?? 'Сервер');
     return Container(
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [bg, Color.lerp(bg, panel, .42)!],
-        ),
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [bg, Color.lerp(bg, panel, .26)!]),
       ),
       child: Padding(
-        padding: EdgeInsets.fromLTRB(18, compact ? 3 : 8, 18, compact ? 4 : 9),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            header(),
-            Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(
-                  connected ? 'Вы под защитой' : connecting ? 'Устанавливаем соединение' : 'Ваша сеть. Ваши правила.',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: compact ? 18 : 21, fontWeight: FontWeight.w800, letterSpacing: -.55),
+        padding: EdgeInsets.fromLTRB(20, compact ? 2 : 8, 20, compact ? 4 : 10),
+        child: Column(children: [
+          header(),
+          const SizedBox(height: 8),
+          Expanded(child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            child: Column(children: [
+              Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('ВАША ПРИВАТНОСТЬ', style: TextStyle(fontSize: 9, color: cyan, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+                  const SizedBox(height: 7),
+                  Text(connected ? 'Вы под защитой.' : connecting ? 'Подключаемся.' : 'Интернет без границ.',
+                    style: TextStyle(fontSize: compact ? 24 : 28, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1.0)),
+                  const SizedBox(height: 7),
+                  Text(connected ? 'Защищённое соединение активно' : connecting ? 'Создаём защищённый туннель' : 'Ваш трафик будет зашифрован',
+                    style: TextStyle(fontSize: 11, color: muted)),
+                ])),
+                const SizedBox(width: 8),
+                _statusBadge(),
+              ]),
+              SizedBox(height: compact ? 14 : 22),
+              Container(
+                width: double.infinity,
+                padding: EdgeInsets.fromLTRB(16, compact ? 16 : 20, 16, compact ? 15 : 19),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(30),
+                  gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    colors: [Color.lerp(panel, activeColor, .13)!, panel, bg]),
+                  border: Border.all(color: activeColor.withOpacity(.24)),
+                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 28, offset: const Offset(0, 13))],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  connected ? 'Зашифрованный туннель активен' : connecting ? 'Запускаем VPN-туннель…' : 'Подключитесь к защищённой сети',
-                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: muted),
-                ),
-              ])),
-              _statusBadge(),
-            ]),
-            Center(child: Semantics(
-              button: true,
-              label: connected ? 'Отключить VPN' : 'Подключить VPN',
-              child: GestureDetector(
-                onTap: busy || connecting ? null : toggle,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                  width: buttonSize + 18,
-                  height: buttonSize + 18,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: activeColor.withOpacity(.22), width: 1),
-                    boxShadow: [
-                      BoxShadow(color: activeColor.withOpacity(.09), blurRadius: 28, spreadRadius: 2),
-                    ],
-                  ),
-                  child: Container(
-                    margin: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: connected
-                          ? const [Color(0xFF344A43), Color(0xFF1D302C), Color(0xFF17231F)]
-                          : [Color.lerp(panel, const Color(0xFF536B82), .42)!, panel, bg],
+                child: Column(children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(Icons.public_rounded, size: 15, color: muted),
+                    const SizedBox(width: 7),
+                    Flexible(child: Text(serverName.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w800, color: muted))),
+                    const SizedBox(width: 6),
+                    Icon(Icons.keyboard_arrow_down_rounded, size: 17, color: cyan),
+                  ]),
+                  SizedBox(height: compact ? 12 : 18),
+                  Center(child: Semantics(
+                    button: true,
+                    label: connected ? 'Отключить VPN' : 'Подключить VPN',
+                    child: GestureDetector(
+                      onTap: busy || connecting ? null : toggle,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 260),
+                        curve: Curves.easeOutCubic,
+                        width: buttonSize + 18, height: buttonSize + 18,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: activeColor.withOpacity(.25), width: 1),
+                          boxShadow: [BoxShadow(color: activeColor.withOpacity(.12), blurRadius: 32, spreadRadius: 3)],
+                        ),
+                        child: Container(
+                          margin: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                              colors: connected
+                                ? const [Color(0xFF3B5C4E), Color(0xFF1D3028), Color(0xFF14221D)]
+                                : [Color.lerp(panel, const Color(0xFF526D86), .52)!, panel, bg]),
+                            border: Border.all(color: activeColor.withOpacity(.78), width: 1.4),
+                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(.24), blurRadius: 22, offset: const Offset(0, 11))],
+                          ),
+                          child: Container(
+                            margin: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withOpacity(.10))),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              if (connecting)
+                                SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3, color: activeColor))
+                              else
+                                Icon(connected ? Icons.shield_rounded : Icons.power_settings_new_rounded,
+                                  size: compact ? 34 : 40, color: const Color(0xFFE7EDF3)),
+                              const SizedBox(height: 8),
+                              Text(connected ? 'ОТКЛЮЧИТЬ' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'ПОДКЛЮЧИТЬ',
+                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
+                              if (connected || connecting) ...[
+                                const SizedBox(height: 4),
+                                Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted)),
+                              ],
+                            ]),
+                          ),
+                        ),
                       ),
-                      border: Border.all(color: activeColor.withOpacity(.72), width: 1.35),
-                      boxShadow: [
-                        BoxShadow(color: Colors.black.withOpacity(.22), blurRadius: 24, offset: const Offset(0, 12)),
-                        BoxShadow(color: activeColor.withOpacity(.10), blurRadius: 16, spreadRadius: 1),
-                      ],
                     ),
-                    child: Container(
-                      margin: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white.withOpacity(.09)),
-                      ),
-                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        if (connecting)
-                          SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3, color: activeColor))
-                        else
-                          Icon(connected ? Icons.shield_rounded : Icons.power_settings_new_rounded,
-                            size: compact ? 34 : 40, color: const Color(0xFFE7EDF3)),
-                        const SizedBox(height: 8),
-                        Text(connected ? 'ОТКЛЮЧИТЬ' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'ПОДКЛЮЧИТЬ',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .9)),
-                        if (connected || connecting) ...[
-                          const SizedBox(height: 4),
-                          Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted)),
-                        ],
-                      ]),
-                    ),
-                  ),
-                ),
+                  )),
+                  SizedBox(height: compact ? 12 : 16),
+                  Text(connected ? 'СОЕДИНЕНИЕ ЗАЩИЩЕНО' : connecting ? 'ПОДГОТАВЛИВАЕМ СОЕДИНЕНИЕ' : 'ОДНО КАСАНИЕ — И ВЫ В СЕТИ',
+                    style: TextStyle(fontSize: 9, color: activeColor, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+                ]),
               ),
-            )),
-            Row(children: [
-              Expanded(child: _metricTile('ЛОКАЦИЯ', servers.isEmpty ? 'Нет сервера' :
-                (servers[selected]['name']?.toString() ?? 'Сервер'), Icons.public_rounded,
-                () => setState(() => tab = 1))),
-              const SizedBox(width: 10),
-              Expanded(child: _metricTile('ОТКЛИК API', latency == null ? '—' : '$latency мс',
-                Icons.speed_rounded, ping)),
-            ]),
-            _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(height: compact ? 12 : 16),
               Row(children: [
-                Expanded(child: Text('ВАШ ДОСТУП', style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: activeColor.withOpacity(.10), borderRadius: BorderRadius.circular(20)),
-                  child: Text(connected ? 'ЗАЩИЩЕНО' : 'ALPHAVPN',
-                    style: TextStyle(fontSize: 8, color: activeColor, fontWeight: FontWeight.w900, letterSpacing: .6)),
-                ),
+                Expanded(child: _metricTile('ЛОКАЦИЯ', serverName, Icons.language_rounded, () => setState(() => tab = 1))),
+                const SizedBox(width: 10),
+                Expanded(child: _metricTile('ОТКЛИК API', latency == null ? '—' : '$latency мс', Icons.bolt_rounded, ping)),
               ]),
-              const SizedBox(height: 9),
-              Text(access, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: _miniStat('ИСПОЛЬЗОВАНО', traffic)),
-                Container(width: 1, height: 30, color: line),
-                Expanded(child: Padding(padding: const EdgeInsets.only(left: 14), child: _miniStat('ОСТАТОК', usage))),
-              ]),
-            ])),
-            if (servers.isEmpty)
-              SizedBox(width: double.infinity, height: 42,
-                child: FilledButton.icon(
+              _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text('ПОДПИСКА И ТРАФИК', style: TextStyle(fontSize: 9, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+                  Icon(Icons.arrow_forward_rounded, size: 16, color: muted),
+                ]),
+                const SizedBox(height: 9),
+                Text(access, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 13),
+                Row(children: [
+                  Expanded(child: _miniStat('ИСПОЛЬЗОВАНО', traffic)),
+                  Container(width: 1, height: 32, color: line),
+                  Expanded(child: Padding(padding: const EdgeInsets.only(left: 14), child: _miniStat('ОСТАЛОСЬ', usage))),
+                ]),
+              ])),
+              if (servers.isEmpty) ...[
+                const SizedBox(height: 12),
+                SizedBox(width: double.infinity, height: 46, child: FilledButton.icon(
                   onPressed: busy ? null : (guest ? retryGuest : activateGuest),
                   icon: const Icon(Icons.shield_outlined, size: 18),
                   label: Text(guest ? 'ПОВТОРИТЬ ЗАГРУЗКУ' : 'ПОЛУЧИТЬ БЕСПЛАТНЫЙ ДОСТУП'),
                 )),
-            if (error != null)
-              Text(error!, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Color(0xFFE7AAB2), fontSize: 10)),
-          ],
-        ),
+              ],
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
+                child: Text(error!, maxLines: 2, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFE7AAB2), fontSize: 10))),
+            ]),
+          )),
+        ]),
       ),
     );
   });
