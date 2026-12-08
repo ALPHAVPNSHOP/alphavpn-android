@@ -620,8 +620,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     ? 'ПРОВЕРКА TCP'
                     : latency == null
                       ? (servers.isEmpty ? 'НЕТ ВЫБРАННОГО СЕРВЕРА' : 'НАЖМИТЕ ДЛЯ ПРОВЕРКИ')
-                      : latency <= 100 ? 'ОТЛИЧНОЕ СОЕДИНЕНИЕ'
-                      : latency <= 200 ? 'НОРМАЛЬНЫЙ ПИНГ'
+                      : latency! <= 100 ? 'ОТЛИЧНОЕ СОЕДИНЕНИЕ'
+                      : latency! <= 200 ? 'НОРМАЛЬНЫЙ ПИНГ'
                       : 'ВЫСОКАЯ ЗАДЕРЖКА',
                 )),
               ]),
