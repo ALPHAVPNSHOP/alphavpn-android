@@ -442,10 +442,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     await waitForVpnStartup();
   });
-  Future<void> ping() => run(() async {
-    final ms = await native.invokeMethod<int>('ping');
-    if (mounted) setState(() => latency = ms);
-  });
+  bool pinging = false;
+
+  Future<void> ping() async {
+    if (pinging || servers.isEmpty || selected >= servers.length) return;
+    setState(() { pinging = true; error = null; });
+    try {
+      final ms = await native.invokeMethod<int>('ping_server', {
+        'link': servers[selected]['link'],
+      });
+      if (mounted) setState(() => latency = ms);
+    } catch (e) {
+      if (mounted) setState(() {
+        latency = null;
+        error = 'Пинг сервера не выполнен: $e';
+      });
+    } finally {
+      if (mounted) setState(() => pinging = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -596,7 +611,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               Row(children: [
                 Expanded(child: _metricTile('ЛОКАЦИЯ', serverName, Icons.language_rounded, () => setState(() => tab = 1))),
                 const SizedBox(width: 10),
-                Expanded(child: _metricTile('ОТКЛИК API', latency == null ? '—' : '$latency мс', Icons.bolt_rounded, ping)),
+                Expanded(child: _metricTile(
+                  'ПИНГ СЕРВЕРА',
+                  pinging ? 'Проверяем…' : latency == null ? '—' : '$latency мс',
+                  Icons.speed_rounded,
+                  ping,
+                  foot: pinging
+                    ? 'ПРОВЕРКА TCP'
+                    : latency == null
+                      ? (servers.isEmpty ? 'НЕТ ВЫБРАННОГО СЕРВЕРА' : 'НАЖМИТЕ ДЛЯ ПРОВЕРКИ')
+                      : latency <= 100 ? 'ОТЛИЧНОЕ СОЕДИНЕНИЕ'
+                      : latency <= 200 ? 'НОРМАЛЬНЫЙ ПИНГ'
+                      : 'ВЫСОКАЯ ЗАДЕРЖКА',
+                )),
               ]),
               const SizedBox(height: 12),
               _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -717,7 +744,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return Padding(padding: const EdgeInsets.only(bottom: 10), child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: connected ? null : () => setState(() => selected = i),
+            onTap: connected ? null : () {
+              setState(() { selected = i; latency = null; });
+              ping();
+            },
             borderRadius: BorderRadius.circular(21),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
