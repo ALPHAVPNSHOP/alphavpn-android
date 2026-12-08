@@ -194,13 +194,18 @@ flutter pub get
 python3 - <<'PY'
 import json, re
 from pathlib import Path
-config = Path(".dart_tool/package_config.json")
+from urllib.parse import urlparse, unquote
+config = Path(".dart_tool/package_config.json").resolve()
 data = json.loads(config.read_text())
 pkg = next((p for p in data["packages"] if p["name"] == "startapp_sdk"), None)
 if pkg is None:
     raise SystemExit("startapp_sdk package was not resolved")
 root_uri = pkg["rootUri"]
-root = (config.parent / root_uri).resolve()
+parsed = urlparse(root_uri)
+if parsed.scheme == "file":
+    root = Path(unquote(parsed.path)).resolve()
+else:
+    root = (config.parent / unquote(root_uri)).resolve()
 gradle = next((p for p in (root / "android/build.gradle", root / "android/build.gradle.kts") if p.is_file()), None)
 if gradle is None:
     raise SystemExit(f"Start.io Android Gradle file not found under {root}")
