@@ -1,23 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:startapp_sdk/startapp.dart';
 import 'account_center.dart'; // 3.5.0 in-app account
 import 'brand.dart';
 
-String _adSdkInitDetails = 'SDK ещё не инициализирован';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try {
-    final status = await MobileAds.instance.initialize();
-    _adSdkInitDetails = status.adapterStatuses.entries
-        .map((entry) => '${entry.key}: ${entry.value.state.name} · ${entry.value.description} · ${entry.value.latency}s')
-        .join('\n');
-    if (_adSdkInitDetails.isEmpty) _adSdkInitDetails = 'SDK инициализирован; адаптеры не зарегистрированы';
-  } catch (e) {
-    _adSdkInitDetails = 'Ошибка инициализации SDK: $e';
-  }
   runApp(AlphaVpnApp());
 }
 
@@ -148,8 +137,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
-  static const String _rewardedTestUnitId = 'ca-app-pub-3940256099942544/5224354917';
-  RewardedAd? _rewardedAd;
+  final StartAppSdk _startAppSdk = StartAppSdk();
+  StartAppRewardedVideoAd? _rewardedAd;
   bool _rewardAdLoading = false;
   bool _rewardAdReady = false;
   String _rewardAdError = '';
@@ -814,83 +803,97 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     ),
   );
 
-  void _loadRewardedAd() {
-    if (_rewardAdLoading || _rewardedAd != null) return;
+  Future<void> _loadRewardedAd() async {
+    if (_rewardAdLoading || _rewardAdReady) return;
     _rewardAdLoading = true;
-    if (mounted) setState(() => _rewardAdError = '');
-    RewardedAd.load(
-      adUnitId: _rewardedTestUnitId,
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          if (!mounted) { ad.dispose(); return; }
-          _rewardAdLoading = false;
-          _rewardedAd = ad;
-          ad.fullScreenContentCallback = FullScreenContentCallback(
-            onAdDismissedFullScreenContent: (closedAd) {
-              closedAd.dispose();
-              _rewardedAd = null;
-              if (mounted) setState(() => _rewardAdReady = false);
-              _loadRewardedAd();
-            },
-            onAdFailedToShowFullScreenContent: (failedAd, error) {
-              failedAd.dispose();
-              _rewardedAd = null;
-              if (mounted) {
-                setState(() => _rewardAdReady = false);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Не удалось показать рекламу. Попробуйте позже.')),
-                );
-              }
-              _loadRewardedAd();
-            },
-          );
-          setState(() { _rewardAdReady = true; _rewardAdError = ''; });
+    if (mounted) setState(() { _rewardAdError = ''; _rewardAdResponse = 'Запрашиваем Rewarded Video в Start.io…'; });
+    try {
+      final ad = await _startAppSdk.loadRewardedVideoAd(
+        onAdDisplayed: () {
+          if (mounted) setState(() => _rewardAdResponse = 'Рекламный ролик Start.io показан.');
         },
-        onAdFailedToLoad: (error) {
-          _rewardAdLoading = false;
+        onAdNotDisplayed: () {
+          _rewardedAd?.dispose();
+          _rewardedAd = null;
           if (mounted) setState(() {
             _rewardAdReady = false;
-            _rewardAdError = 'AdMob ${error.code} · ${error.domain}: ${error.message}';
-            _rewardAdResponse = error.responseInfo?.toString() ?? 'ResponseInfo отсутствует';
+            _rewardAdLoading = false;
+            _rewardAdError = 'Start.io не смог показать загруженный ролик.';
           });
+          _loadRewardedAd();
         },
-      ),
-    );
-  }
-
-  void _openAdInspector() {
-    setState(() => _rewardAdResponse = 'Открываем Ad Inspector…');
-    MobileAds.instance.openAdInspector((inspectorError) {
+        onAdHidden: () {
+          _rewardedAd?.dispose();
+          _rewardedAd = null;
+          if (mounted) setState(() {
+            _rewardAdReady = false;
+            _rewardAdLoading = false;
+            _rewardAdResponse = 'Ролик закрыт.';
+          });
+          _loadRewardedAd();
+        },
+        onVideoCompleted: () {
+          if (!mounted) return;
+          setState(() {
+            _rewardAdResponse = 'Start.io сообщил о полном просмотре. Начисление времени пока ожидает серверной проверки.';
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Просмотр завершён. Начисление 2 часов подключим после серверной проверки.'),
+              duration: Duration(seconds: 5),
+            ),
+          );
+        },
+      );
+      if (!mounted) {
+        ad.dispose();
+        return;
+      }
+      setState(() {
+        _rewardedAd = ad;
+        _rewardAdReady = true;
+        _rewardAdLoading = false;
+        _rewardAdError = '';
+        _rewardAdResponse = 'Start.io: рекламный ролик готов к показу.';
+      });
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _rewardAdResponse = inspectorError == null
-            ? 'Ad Inspector закрыт. Инициализация SDK:\n$_adSdkInitDetails'
-            : 'Ad Inspector: ${inspectorError.code} · ${inspectorError.domain}: ${inspectorError.message}\nИнициализация SDK:\n$_adSdkInitDetails';
+        _rewardAdLoading = false;
+        _rewardAdReady = false;
+        _rewardAdError = 'Start.io: $e';
+        _rewardAdResponse = 'Проверьте App ID, доступность рекламы и подключение к интернету.';
       });
-    });
+    }
   }
 
-  void _showRewardedTestAd() {
+  Future<void> _showRewardedAd() async {
     final ad = _rewardedAd;
     if (ad == null) {
-      _loadRewardedAd();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Реклама ещё загружается. Попробуйте через несколько секунд.')),
-      );
+      await _loadRewardedAd();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Реклама загружается. Попробуйте ещё раз через несколько секунд.')),
+        );
+      }
       return;
     }
-    _rewardedAd = null;
-    setState(() => _rewardAdReady = false);
-    ad.show(onUserEarnedReward: (adWithoutView, reward) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Тестовый просмотр завершён. Начисление VPN-времени включим после серверной проверки рекламы.'),
-          duration: Duration(seconds: 5),
-        ),
-      );
+    setState(() {
+      _rewardedAd = null;
+      _rewardAdReady = false;
+      _rewardAdResponse = 'Открываем Rewarded Video…';
     });
+    try {
+      final shown = await ad.show();
+      if (!shown && mounted) {
+        setState(() => _rewardAdError = 'Start.io не подтвердил показ ролика.');
+      }
+    } catch (e) {
+      if (mounted) setState(() => _rewardAdError = 'Ошибка показа Start.io: $e');
+    } finally {
+      ad.dispose();
+      if (mounted) _loadRewardedAd();
+    }
   }
 
   Widget accessPage() => ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 22), children: [
@@ -970,30 +973,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         Icon(_rewardAdReady ? Icons.check_circle_rounded : Icons.hourglass_top_rounded, color: _rewardAdReady ? const Color(0xFF8EB9A5) : muted, size: 19),
       ]),
       const SizedBox(height: 12),
-      Text('Сейчас подключён тестовый рекламный ролик. Он проверяет показ и получение события награды, но пока не начисляет VPN-время: для этого нужна серверная проверка AdMob.', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+      Text('Реклама предоставляется Start.io. После полного просмотра приложение получает событие завершения; начисление 2 часов пока отключено до серверной проверки награды.', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
       const SizedBox(height: 10),
       SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: _rewardAdReady ? _showRewardedTestAd : null,
+        onPressed: _rewardAdReady ? _showRewardedAd : null,
         icon: Icon(Icons.ondemand_video_rounded, size: 18),
-        label: Text(_rewardAdReady ? 'ПОСМОТРЕТЬ ТЕСТОВУЮ РЕКЛАМУ' : _rewardAdLoading ? 'ЗАГРУЖАЕМ РЕКЛАМУ…' : 'РЕКЛАМА ПОКА НЕДОСТУПНА'),
+        label: Text(_rewardAdReady ? 'ПОСМОТРЕТЬ РЕКЛАМУ' : _rewardAdLoading ? 'ЗАГРУЖАЕМ РЕКЛАМУ…' : 'РЕКЛАМА ПОКА НЕДОСТУПНА'),
       )),
       if (_rewardAdError.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Причина: $_rewardAdError', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
           if (_rewardAdResponse.isNotEmpty) Text('Ответ сервера: $_rewardAdResponse', maxLines: 5, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted.withOpacity(.78), fontSize: 9, height: 1.3)),
         ])),
-      Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text('Инициализация SDK:\n$_adSdkInitDetails', style: TextStyle(color: muted.withOpacity(.8), fontSize: 9, height: 1.35)),
-      ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: _openAdInspector,
-          icon: const Icon(Icons.bug_report_outlined, size: 16),
-          label: const Text('ОТКРЫТЬ AD INSPECTOR'),
-        ),
-      ),
       if (!_rewardAdReady && !_rewardAdLoading)
         Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loadRewardedAd, child: const Text('Повторить загрузку'))),
     ])),
