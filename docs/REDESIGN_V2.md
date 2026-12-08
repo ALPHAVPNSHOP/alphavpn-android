@@ -15,7 +15,7 @@ The `redesign/alphavpn-app-v2` branch is an isolated UI-development track. The p
 - Access: plan, traffic, expiry, and connection check.
 - Account: sign-in, registration, subscription purchase, and order history.
 - More / Workspace:
-  - Statistics: session duration, traffic, remaining quota, expiry, selected location, API latency.
+  - Statistics: session duration, traffic, remaining quota, expiry, selected location, VPN server TCP ping.
   - Diagnostics: native VPN state, server count, Kill Switch state, local event log, copy action.
   - Security: Android Always-on VPN and lockdown status, plus a shortcut to Android VPN settings.
   - Settings: app themes.
