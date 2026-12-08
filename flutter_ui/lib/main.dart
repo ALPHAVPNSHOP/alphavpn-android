@@ -5,9 +5,19 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'account_center.dart'; // 3.5.0 in-app account
 import 'brand.dart';
 
+String _adSdkInitDetails = 'SDK ещё не инициализирован';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  try { await MobileAds.instance.initialize(); } catch (_) {}
+  try {
+    final status = await MobileAds.instance.initialize();
+    _adSdkInitDetails = status.adapterStatuses.entries
+        .map((entry) => '${entry.key}: ${entry.value.state.name} · ${entry.value.description} · ${entry.value.latency}s')
+        .join('\n');
+    if (_adSdkInitDetails.isEmpty) _adSdkInitDetails = 'SDK инициализирован; адаптеры не зарегистрированы';
+  } catch (e) {
+    _adSdkInitDetails = 'Ошибка инициализации SDK: $e';
+  }
   runApp(AlphaVpnApp());
 }
 
@@ -849,6 +859,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
   }
 
+  void _openAdInspector() {
+    setState(() => _rewardAdResponse = 'Открываем Ad Inspector…');
+    MobileAds.instance.openAdInspector((inspectorError) {
+      if (!mounted) return;
+      setState(() {
+        _rewardAdResponse = inspectorError == null
+            ? 'Ad Inspector закрыт. Инициализация SDK:\n$_adSdkInitDetails'
+            : 'Ad Inspector: ${inspectorError.code} · ${inspectorError.domain}: ${inspectorError.message}\nИнициализация SDK:\n$_adSdkInitDetails';
+      });
+    });
+  }
+
   void _showRewardedTestAd() {
     final ad = _rewardedAd;
     if (ad == null) {
@@ -960,6 +982,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           Text('Причина: $_rewardAdError', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
           if (_rewardAdResponse.isNotEmpty) Text('Ответ сервера: $_rewardAdResponse', maxLines: 5, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted.withOpacity(.78), fontSize: 9, height: 1.3)),
         ])),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text('Инициализация SDK:\n$_adSdkInitDetails', style: TextStyle(color: muted.withOpacity(.8), fontSize: 9, height: 1.35)),
+      ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _openAdInspector,
+          icon: const Icon(Icons.bug_report_outlined, size: 16),
+          label: const Text('ОТКРЫТЬ AD INSPECTOR'),
+        ),
+      ),
       if (!_rewardAdReady && !_rewardAdLoading)
         Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loadRewardedAd, child: const Text('Повторить загрузку'))),
     ])),
