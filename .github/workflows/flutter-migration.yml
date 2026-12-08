@@ -7,6 +7,7 @@ on:
       - "feature/3.4.0-session-notification"
       - "feature/3.5.0-in-app-account"
       - "fix/vpn-state-notification-traffic"
+      - "design/alphavpn-premium-ui"
   workflow_dispatch:
 
 permissions:
