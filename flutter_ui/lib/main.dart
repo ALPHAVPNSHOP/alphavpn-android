@@ -536,7 +536,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .9)),
                         if (connected) ...[
                           const SizedBox(height: 4),
-                          Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted, fontFeatures: const [FontFeature.tabularFigures()])),
+                          Text(sessionLabel, style: TextStyle(fontSize: 10, color: muted)),
                         ],
                       ]),
                     ),
@@ -631,7 +631,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     Text(label, style: TextStyle(fontSize: 8, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),
     const SizedBox(height: 5),
     Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
   ]);
 
   Widget serverPage() {
