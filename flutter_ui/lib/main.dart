@@ -143,6 +143,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool _rewardAdLoading = false;
   bool _rewardAdReady = false;
   String _rewardAdError = '';
+  String _rewardAdResponse = '';
 
   @override
   void initState() {
@@ -841,6 +842,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           if (mounted) setState(() {
             _rewardAdReady = false;
             _rewardAdError = 'AdMob ${error.code} · ${error.domain}: ${error.message}';
+            _rewardAdResponse = error.responseInfo?.toString() ?? 'ResponseInfo отсутствует';
           });
         },
       ),
@@ -954,7 +956,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         label: Text(_rewardAdReady ? 'ПОСМОТРЕТЬ ТЕСТОВУЮ РЕКЛАМУ' : _rewardAdLoading ? 'ЗАГРУЖАЕМ РЕКЛАМУ…' : 'РЕКЛАМА ПОКА НЕДОСТУПНА'),
       )),
       if (_rewardAdError.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text('Причина: $_rewardAdError', style: TextStyle(color: muted, fontSize: 10, height: 1.4))),
+        Padding(padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Причина: $_rewardAdError', style: TextStyle(color: muted, fontSize: 10, height: 1.4)),
+          if (_rewardAdResponse.isNotEmpty) Text('Ответ сервера: $_rewardAdResponse', maxLines: 5, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted.withOpacity(.78), fontSize: 9, height: 1.3)),
+        ])),
       if (!_rewardAdReady && !_rewardAdLoading)
         Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loadRewardedAd, child: const Text('Повторить загрузку'))),
     ])),
