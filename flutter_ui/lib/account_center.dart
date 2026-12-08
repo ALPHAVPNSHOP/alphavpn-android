@@ -5,9 +5,9 @@ import 'brand.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
 const _accountEvents = EventChannel('alphavpn/events');
-const _accountLine = Color(0xFF303A45);
+const _accountLine = Color(0xFF354454);
 const _accountText = Color(0xFFADB7C2);
-const _accountAccent = Color(0xFF9AAFC2);
+const _accountAccent = Color(0xFFAFC4D8);
 
 class AccountCenter extends StatefulWidget {
   const AccountCenter({super.key, required this.email, required this.guest, required this.onAccountChanged, required this.connected, required this.hasSubscription});
@@ -222,9 +222,9 @@ class _AccountCenterState extends State<AccountCenter> {
           const AlphaBrandMark(size: 46),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ЛИЧНЫЙ КАБИНЕТ', style: TextStyle(fontSize: 10, color: _accountText, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
+            Text('ACCOUNT CENTER', style: TextStyle(fontSize: 9, color: _accountAccent, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
             SizedBox(height: 3),
-            Text('AlphaVPN', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+            Text('Ваш аккаунт', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
           ])),
           IconButton(onPressed: _authorized ? _loadOrders : null, icon: const Icon(Icons.refresh_rounded, color: _accountText)),
         ]),
@@ -387,15 +387,15 @@ class _AccountCenterState extends State<AccountCenter> {
 
   Widget _card(Widget child) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(15),
+    padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF202A35), Color(0xFF171F29)],
+        colors: [Color(0xFF263545), Color(0xFF19232F), Color(0xFF151E28)],
       ),
-      borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: _accountLine.withOpacity(.95)),
+      borderRadius: BorderRadius.circular(23),
+      border: Border.all(color: _accountLine.withOpacity(.72)),
       boxShadow: [
         BoxShadow(color: const Color(0xFF050A10).withOpacity(.18), blurRadius: 18, offset: const Offset(0, 7)),
       ],
