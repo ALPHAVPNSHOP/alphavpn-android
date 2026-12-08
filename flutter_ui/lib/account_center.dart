@@ -5,7 +5,6 @@ import 'brand.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
 const _accountEvents = EventChannel('alphavpn/events');
-const _accountPanel = Color(0xFF1B222B);
 const _accountLine = Color(0xFF303A45);
 const _accountText = Color(0xFFADB7C2);
 const _accountAccent = Color(0xFF9AAFC2);
