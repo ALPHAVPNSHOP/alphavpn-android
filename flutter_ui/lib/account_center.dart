@@ -338,7 +338,7 @@ class _AccountCenterState extends State<AccountCenter> {
             Flexible(child: Text(plan['name'].toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
             if ((plan['tag'] as String).isNotEmpty) ...[
               const SizedBox(width: 6),
-              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: highlighted ? const Color(0xFF9BC1A9) : _accountAccent, fontWeight: FontWeight.w900))),
+              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: highlighted ? const Color(0xFF9BC1A9) : _accountAccent, fontWeight: FontWeight.w900))),
             ],
           ]),
           const SizedBox(height: 3),
