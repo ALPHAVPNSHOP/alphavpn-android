@@ -1,4 +1,5 @@
 name: AlphaVPN Flutter Migration Build
+# Branch includes the simplified three-screen AlphaVPN client.
 
 on:
   push:
