@@ -219,7 +219,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final seen = await native.invokeMethod<bool>('onboarding_seen') ?? false;
       final verified = await native.invokeMethod<bool>('verification_link') ?? false;
       if (verified && mounted) {
-        setState(() { tab = 3; });
+        setState(() { tab = 1; });
       }
       if (seen || !mounted) return;
       const pages = <Map<String, String>>[
