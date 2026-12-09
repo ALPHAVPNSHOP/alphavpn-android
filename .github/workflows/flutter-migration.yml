@@ -11,6 +11,7 @@ on:
       - "redesign/alphavpn-app-v2"
       - "feature/rewarded-access"
       - "feature/startio-rewarded-flutter"
+      - "feature/no-account-onboarding-2026-12-10"
   workflow_dispatch:
 
 permissions:
