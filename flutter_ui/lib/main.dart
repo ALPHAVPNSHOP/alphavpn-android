@@ -210,7 +210,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       connecting = s['connecting'] == true;
       if (connected) startSessionClock();
       await refresh();
-      await showFirstRunGuide();
+      // Start directly on the connection screen; no onboarding walkthrough.
     } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
   }
 
