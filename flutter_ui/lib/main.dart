@@ -667,19 +667,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               Row(children: [
                 Expanded(child: _metricTile('ЛОКАЦИЯ', serverName, Icons.language_rounded, openServerPicker)),
                 const SizedBox(width: 10),
-                Expanded(child: _metricTile(
-                  'ПИНГ СЕРВЕРА',
-                  pinging ? 'Проверяем…' : latency == null ? '—' : '$latency мс',
-                  Icons.speed_rounded,
-                  ping,
-                  foot: pinging
-                    ? 'ПРОВЕРКА TCP'
-                    : latency == null
-                      ? (servers.isEmpty ? 'НЕТ ВЫБРАННОГО СЕРВЕРА' : 'НАЖМИТЕ ДЛЯ ПРОВЕРКИ')
-                      : latency! <= 100 ? 'ОТЛИЧНОЕ СОЕДИНЕНИЕ'
-                      : latency! <= 200 ? 'НОРМАЛЬНЫЙ ПИНГ'
-                      : 'ВЫСОКАЯ ЗАДЕРЖКА',
-                )),
+                Expanded(child: _metricTile('ДОСТУП', access, Icons.shield_outlined, () => setState(() => tab = 1))),
               ]),
               const SizedBox(height: 12),
               _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
