@@ -222,7 +222,7 @@ class _AccountCenterState extends State<AccountCenter> {
           const AlphaBrandMark(size: 46),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ACCOUNT CENTER', style: TextStyle(fontSize: 9, color: _accountAccent, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+            Text('ACCOUNT CENTER', style: TextStyle(fontSize: 12, color: _accountAccent, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
             SizedBox(height: 3),
             Text('Ваш аккаунт', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
           ])),
@@ -230,7 +230,7 @@ class _AccountCenterState extends State<AccountCenter> {
         ]),
         const SizedBox(height: 15),
         _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('ПУТЬ К ЗАЩИЩЁННОМУ СОЕДИНЕНИЮ', style: TextStyle(color: _accountText, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: .7)),
+          const Text('ПУТЬ К ЗАЩИЩЁННОМУ СОЕДИНЕНИЮ', style: TextStyle(color: _accountText, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .7)),
           const SizedBox(height: 15),
           _step(Icons.download_done_rounded, 'Приложение установлено', 'Вы уже используете AlphaVPN.', true),
           _step(Icons.person_add_alt_1_rounded, 'Аккаунт', _authorized ? _signedInEmail : 'Войдите или зарегистрируйтесь.', _authorized),
@@ -281,8 +281,8 @@ class _AccountCenterState extends State<AccountCenter> {
         ],
         const SizedBox(height: 14),
         Row(children: [
-          const Expanded(child: Text('ТАРИФЫ И ПОДПИСКА', style: TextStyle(fontSize: 10, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
-          if (!_authorized) const Text('НУЖЕН АККАУНТ', style: TextStyle(fontSize: 8, color: _accountText, fontWeight: FontWeight.w800)),
+          const Expanded(child: Text('ТАРИФЫ И ПОДПИСКА', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
+          if (!_authorized) const Text('НУЖЕН АККАУНТ', style: TextStyle(fontSize: 13, color: _accountText, fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 9),
         for (final plan in _plans) _planCard(plan),
@@ -295,7 +295,7 @@ class _AccountCenterState extends State<AccountCenter> {
         if (_authorized) ...[
           const SizedBox(height: 17),
           Row(children: [
-            const Expanded(child: Text('ИСТОРИЯ ЗАКАЗОВ', style: TextStyle(fontSize: 10, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
+            const Expanded(child: Text('ИСТОРИЯ ЗАКАЗОВ', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
             IconButton(onPressed: _loadingOrders ? null : _loadOrders, icon: const Icon(Icons.refresh_rounded, size: 19, color: _accountText)),
           ]),
           if (_loadingOrders && _orders.isEmpty) const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 2))),
@@ -318,7 +318,7 @@ class _AccountCenterState extends State<AccountCenter> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
           const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(fontSize: 10, color: _accountText)),
+          Text(subtitle, style: const TextStyle(fontSize: 12, color: _accountText)),
         ])),
         if (done) const Icon(Icons.check_circle_rounded, color: Color(0xFF7DB69B), size: 16),
       ]),
@@ -338,11 +338,11 @@ class _AccountCenterState extends State<AccountCenter> {
             Flexible(child: Text(plan['name'].toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
             if ((plan['tag'] as String).isNotEmpty) ...[
               const SizedBox(width: 6),
-              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 7, color: highlighted ? const Color(0xFF9BC1A9) : _accountAccent, fontWeight: FontWeight.w900))),
+              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: highlighted ? const Color(0xFF9BC1A9) : _accountAccent, fontWeight: FontWeight.w900))),
             ],
           ]),
           const SizedBox(height: 3),
-          Text('${plan['duration']} • ${plan['devices']}', style: const TextStyle(fontSize: 10, color: _accountText)),
+          Text('${plan['duration']} • ${plan['devices']}', style: const TextStyle(fontSize: 12, color: _accountText)),
         ])),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -351,7 +351,7 @@ class _AccountCenterState extends State<AccountCenter> {
           SizedBox(height: 31, child: FilledButton(
             onPressed: canBuy ? () => _buy(plan) : null,
             style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: const Color(0xFF07131C), padding: const EdgeInsets.symmetric(horizontal: 12)),
-            child: const Text('КУПИТЬ', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+            child: const Text('КУПИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
           )),
         ]),
       ])),
@@ -371,15 +371,15 @@ class _AccountCenterState extends State<AccountCenter> {
       child: _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
-          Text(_status(status), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: paid ? const Color(0xFF8EB9A5) : _accountAccent)),
+          Text(_status(status), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: paid ? const Color(0xFF8EB9A5) : _accountAccent)),
         ]),
         const SizedBox(height: 5),
-        Text('$amount ₽ • $created • Заказ $id', style: const TextStyle(fontSize: 9, color: _accountText)),
-        if (hasSubscription) const Padding(padding: EdgeInsets.only(top: 7), child: Row(children: [Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF8EB9A5)), SizedBox(width: 6), Text('Подписка активирована', style: TextStyle(fontSize: 10, color: Color(0xFF8EB9A5), fontWeight: FontWeight.w700))])),
+        Text('$amount ₽ • $created • Заказ $id', style: const TextStyle(fontSize: 12, color: _accountText)),
+        if (hasSubscription) const Padding(padding: EdgeInsets.only(top: 7), child: Row(children: [Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF8EB9A5)), SizedBox(width: 6), Text('Подписка активирована', style: TextStyle(fontSize: 12, color: Color(0xFF8EB9A5), fontWeight: FontWeight.w700))])),
         if (!paid && id.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton.icon(
           onPressed: _busy ? null : () => _checkOrder(id),
           icon: const Icon(Icons.refresh_rounded, size: 16),
-          label: const Text('ПРОВЕРИТЬ ОПЛАТУ', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800)),
+          label: const Text('ПРОВЕРИТЬ ОПЛАТУ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
         )),
       ])),
     );
