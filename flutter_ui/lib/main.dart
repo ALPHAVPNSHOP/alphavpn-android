@@ -148,7 +148,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (!mounted || e is! Map) return;
       final active = e['connected'] == true;
       final pending = e['connecting'] == true;
-      if (active) startSessionClock(); else if (!pending) stopSessionClock();
+      if (active) {
+        startSessionClock();
+        // Measure the selected endpoint after Android confirms the tunnel is active.
+        Future.delayed(const Duration(milliseconds: 350), () {
+          if (mounted && connected && !pinging) ping();
+        });
+      } else if (!pending) {
+        stopSessionClock();
+      }
       setState(() {
         connected = active;
         connecting = pending;
@@ -523,6 +531,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 onTap: connected ? null : () {
                   setState(() { selected = index; latency = null; });
                   Navigator.pop(sheetContext);
+                  Future.delayed(const Duration(milliseconds: 250), () {
+                    if (mounted && !connected) ping();
+                  });
                 },
               );
             },
