@@ -232,15 +232,6 @@ class _AccountCenterState extends State<AccountCenter> {
           IconButton(onPressed: _authorized ? _loadOrders : null, icon: Icon(Icons.refresh_rounded, color: _accountText)),
         ]),
         const SizedBox(height: 15),
-        _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('ПУТЬ К ЗАЩИЩЁННОМУ СОЕДИНЕНИЮ', style: TextStyle(color: _accountText, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .7)),
-          const SizedBox(height: 15),
-          _step(Icons.download_done_rounded, 'Приложение установлено', 'Вы уже используете AlphaVPN.', true),
-          _step(Icons.person_add_alt_1_rounded, 'Аккаунт', _authorized ? _signedInEmail : 'Войдите или зарегистрируйтесь.', _authorized),
-          _step(Icons.shield_rounded, 'Подключение', widget.connected ? 'VPN подключён и защищает соединение.' : 'Получите доступ и подключитесь на главном экране.', widget.connected),
-          _step(Icons.credit_card_rounded, 'Подписка', widget.hasSubscription ? 'Подписка активна. Ею можно управлять здесь.' : 'Выберите тариф и оплатите его прямо из приложения.', widget.hasSubscription),
-        ])),
-        const SizedBox(height: 13),
         if (!_authorized) ...[
           _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_registerMode ? 'Создать аккаунт' : 'Войти в аккаунт', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
@@ -310,22 +301,6 @@ class _AccountCenterState extends State<AccountCenter> {
         const SizedBox(height: 16),
       ],
       ),
-    );
-  }
-
-  Widget _step(IconData icon, String title, String subtitle, bool done) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 29, height: 29, decoration: BoxDecoration(color: done ? alphaPalette.accent.withOpacity(.16) : alphaPalette.background, shape: BoxShape.circle), child: Icon(done ? Icons.check_rounded : icon, size: 16, color: done ? alphaPalette.accent : _accountAccent)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 3),
-          Text(subtitle, style: TextStyle(fontSize: 13, color: _accountText)),
-        ])),
-        if (done) const Icon(Icons.check_circle_rounded, color: Color(0xFF7DB69B), size: 16),
-      ]),
     );
   }
 
