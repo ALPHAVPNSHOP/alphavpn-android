@@ -78,7 +78,7 @@ jobs:
           APK="flutter_ui/build/app/outputs/flutter-apk/app-debug.apk"
           test -s "$APK"
           aapt dump badging "$APK" | tee apk-metadata.txt
-          grep -F "package: name='com.alphavpn.app.test' versionCode='19' versionName='3.5.0-test'" apk-metadata.txt
+          grep -F "package: name='com.alphavpn.app.test' versionCode='19' versionName='3.5.0'" apk-metadata.txt
           sha256sum "$APK" | tee apk-sha256.txt
           mkdir -p release-artifacts
           cp "$APK" release-artifacts/AlphaVPN-no-account-3.5.0-debug.apk
