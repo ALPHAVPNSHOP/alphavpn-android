@@ -583,6 +583,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            _surface(Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lightbulb_outline_rounded, color: cyan, size: 21),
+                const SizedBox(width: 10),
+                Expanded(child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('БЫСТРЫЙ СТАРТ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                    const SizedBox(height: 5),
+                    Text('1. Выберите сервер.  2. Нажмите большую кнопку подключения.  3. Разрешите VPN в Android. Для продления доступа откройте раздел «Покупка».',
+                      style: TextStyle(color: muted, fontSize: 11, height: 1.35)),
+                  ],
+                )),
+              ],
+            )),
+            const SizedBox(height: 10),
             if (guest) ...[
               const SizedBox(height: 12),
               _surface(Row(children: [
@@ -1310,47 +1327,61 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           const Expanded(child: Text('Темы приложения', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
         ]),
         const SizedBox(height: 15),
-        ...List.generate(alphaPalettes.length, (index) {
-          final p = alphaPalettes[index];
-          final selectedTheme = appThemeNotifier.value == index;
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: InkWell(
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: alphaPalettes.length,
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.18,
+          ),
+          itemBuilder: (context, index) {
+            final p = alphaPalettes[index];
+            final selectedTheme = appThemeNotifier.value == index;
+            return InkWell(
               onTap: () => setTheme(index),
               borderRadius: BorderRadius.circular(17),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: selectedTheme ? cyan.withOpacity(.12) : bg.withOpacity(.55),
                   borderRadius: BorderRadius.circular(17),
                   border: Border.all(color: selectedTheme ? cyan : line, width: selectedTheme ? 1.5 : 1),
                 ),
-                child: Row(children: [
-                  Container(
-                    width: 58, height: 42,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(11),
-                      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.background, p.panel]),
-                      border: Border.all(color: p.line),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 54, height: 38,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(11),
+                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.background, p.panel]),
+                        border: Border.all(color: p.line),
+                      ),
+                      child: Center(child: Container(
+                        width: 22, height: 22,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent, boxShadow: [BoxShadow(color: p.accent.withOpacity(.45), blurRadius: 8)]),
+                      )),
                     ),
-                    child: Center(child: Container(
-                      width: 25, height: 25,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent, boxShadow: [BoxShadow(color: p.accent.withOpacity(.55), blurRadius: 10)]),
-                    )),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 3),
-                    Text(p.brightness == Brightness.light ? 'Светлая палитра' : 'Тёмная палитра', style: TextStyle(fontSize: 12, color: muted)),
-                  ])),
-                  if (selectedTheme) Icon(Icons.check_circle_rounded, color: cyan, size: 23),
-                ]),
+                    const SizedBox(height: 8),
+                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                      if (selectedTheme) Icon(Icons.check_circle_rounded, color: cyan, size: 15),
+                      if (selectedTheme) const SizedBox(width: 4),
+                      Flexible(child: Text(p.brightness == Brightness.light ? 'Светлая' : 'Тёмная',
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: muted))),
+                    ]),
+                  ],
+                ),
               ),
-            ),
-          );
-        }),
+            );
+          },
+        ),
       ])),
       const SizedBox(height: 16),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
