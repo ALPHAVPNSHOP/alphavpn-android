@@ -1,4 +1,5 @@
 name: AlphaVPN Android Build
+# Rebuild after guest-trial UI changes
 
 on:
   push:
