@@ -600,18 +600,33 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               ],
             )),
             const SizedBox(height: 10),
-            if (guest) ...[
+            if (guest || trialExpiresAt > 0 || trialExpired) ...[
               const SizedBox(height: 12),
               _surface(Row(children: [
-                Icon(trialExpired ? Icons.lock_clock_rounded : Icons.card_giftcard_rounded, color: trialExpired ? const Color(0xFFFFB56B) : cyan, size: 23),
+                Icon(trialExpired ? Icons.lock_clock_rounded : Icons.card_giftcard_rounded,
+                  color: trialExpired ? const Color(0xFFFFB56B) : cyan, size: 25),
                 const SizedBox(width: 11),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(trialExpired ? 'ПРОБНЫЙ ДОСТУП ЗАВЕРШЁН' : '3 ДНЯ БЕСПЛАТНО', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: trialExpired ? const Color(0xFFFFB56B) : cyan, letterSpacing: .5)),
-                  const SizedBox(height: 4),
-                  Text(trialExpired ? 'Чтобы продолжить, выберите подписку.' : '$access. После окончания потребуется подписка.', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: muted, height: 1.3)),
+                  Text(
+                    trialExpired ? 'ПРОБНАЯ ПОДПИСКА ЗАВЕРШЕНА' : 'АКТИВНА ПРОБНАЯ ПОДПИСКА',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900,
+                      color: trialExpired ? const Color(0xFFFFB56B) : cyan, letterSpacing: .35),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    trialExpired
+                      ? 'Бесплатный период закончился. Выберите тариф в разделе «Покупка».'
+                      : (trialExpiresAt > 0
+                          ? 'Бесплатный доступ действует до $expiry. $access'
+                          : '$access. После окончания пробного периода потребуется подписка.'),
+                    maxLines: 3, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: muted, height: 1.35),
+                  ),
                 ])),
-                const SizedBox(width: 6),
-                IconButton(onPressed: () => setState(() => tab = 1), tooltip: 'Выбрать подписку', icon: Icon(Icons.arrow_forward_rounded, color: cyan)),
+                const SizedBox(width: 4),
+                IconButton(onPressed: () => setState(() => tab = 1),
+                  tooltip: 'Выбрать подписку',
+                  icon: Icon(Icons.arrow_forward_rounded, color: cyan)),
               ])),
             ],
             const Spacer(flex: 2),
