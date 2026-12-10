@@ -217,55 +217,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
   }
 
-  Future<void> showFirstRunGuide() async {
-    try {
-      final seen = await native.invokeMethod<bool>('onboarding_seen') ?? false;
-      final verified = await native.invokeMethod<bool>('verification_link') ?? false;
-      if (verified && mounted) {
-        setState(() { tab = 1; });
-      }
-      if (seen || !mounted) return;
-      const pages = <Map<String, String>>[
-        {'title': 'Добро пожаловать в AlphaVPN', 'body': 'Это короткая инструкция. Покажем, как получить доступ и подключиться к VPN.'},
-        {'title': 'Получите доступ', 'body': 'Можно начать с бесплатного гостевого доступа или создать аккаунт в разделе «Кабинет». Для покупки подписки сначала подтвердите email.'},
-        {'title': 'Выберите сервер', 'body': 'Откройте раздел «Серверы» и выберите подходящую локацию. Избранные серверы можно сохранить.'},
-        {'title': 'Подключитесь', 'body': 'На главном экране нажмите единственную кнопку подключения и разрешите создание VPN-подключения Android.'},
-        {'title': 'Готово', 'body': 'Состояние VPN, длительность сессии и трафик доступны на главном экране. Настройки и журнал находятся в соответствующих разделах.'},
-      ];
-      var index = 0;
-      await showDialog<void>(context: context, barrierDismissible: false, builder: (dialogContext) => StatefulBuilder(
-        builder: (context, update) => AlertDialog(
-          backgroundColor: panel,
-          title: Text(pages[index]['title']!, style: TextStyle(fontWeight: FontWeight.w800)),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ШАГ ${index + 1} ИЗ ${pages.length}', style: TextStyle(color: cyan, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 1)),
-            SizedBox(height: 12),
-            Text(pages[index]['body']!, style: TextStyle(color: muted, height: 1.45)),
-            SizedBox(height: 18),
-            Row(children: List.generate(pages.length, (i) => Expanded(child: Container(
-              height: 4, margin: EdgeInsets.only(right: 4),
-              decoration: BoxDecoration(color: i <= index ? cyan : line, borderRadius: BorderRadius.circular(4)),
-            )))),
-          ]),
-          actions: [
-            TextButton(onPressed: () async {
-              await native.invokeMethod('onboarding_mark_seen');
-              if (dialogContext.mounted) Navigator.pop(dialogContext);
-            }, child: Text('Пропустить')),
-            if (index > 0) TextButton(onPressed: () => update(() => index--), child: Text('Назад')),
-            FilledButton(onPressed: () async {
-              if (index < pages.length - 1) { update(() => index++); }
-              else {
-                await native.invokeMethod('onboarding_mark_seen');
-                if (dialogContext.mounted) Navigator.pop(dialogContext);
-              }
-            }, child: Text(index == pages.length - 1 ? 'Начать' : 'Далее')),
-          ],
-        ),
-      ));
-    } catch (_) {}
-  }
-
   Future<void> refreshSecurityStatus() async {
     try {
       final status = await native.invokeMapMethod<String, dynamic>('kill_switch_status') ?? {};
