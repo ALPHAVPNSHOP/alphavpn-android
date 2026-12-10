@@ -665,10 +665,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
                 child: Row(children: [
-                  Expanded(child: _miniStat('ПИНГ СЕРВЕРА', latency == null ? '—' : '$latency мс')),
+                  Expanded(child: _miniStat('ПИНГ', latency == null ? '—' : '$latency мс')),
                   Container(width: 1, height: 34, color: line),
                   const SizedBox(width: 18),
-                  Expanded(child: _miniStat('ОСТАТОК ТРАФИКА', usage)),
+                  Expanded(child: _miniStat('ТРАФИК', usage)),
                   Container(width: 1, height: 34, color: line),
                   const SizedBox(width: 18),
                   Expanded(child: _miniStat('ДОСТУП ДО', expiry == '—' ? '—' : expiry)),
