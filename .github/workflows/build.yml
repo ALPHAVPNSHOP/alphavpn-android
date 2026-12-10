@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: alphavpn-android-${{ github.ref }}
@@ -88,17 +88,16 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: AlphaVPN-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-
-      - name: Upload API diagnostics
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: xray-api-diagnostics
-          path: api-probe.txt
-          if-no-files-found: ignore
+      - name: Publish APK as GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          TAG="android-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "AlphaVPN Android build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug APK from branch stable/no-account-3.5.1." \
+            --latest=false
