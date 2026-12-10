@@ -2,12 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'brand.dart';
+import 'alpha_theme.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
 const _accountEvents = EventChannel('alphavpn/events');
-const _accountLine = Color(0xFF403B36);
-const _accountText = Color(0xFFB7B0A8);
-const _accountAccent = Color(0xFFD58A68);
+Color get _accountLine => alphaPalette.line;
+Color get _accountText => alphaPalette.muted;
+Color get _accountAccent => alphaPalette.accent;
 
 class AccountCenter extends StatefulWidget {
   const AccountCenter({super.key, required this.email, required this.guest, required this.onAccountChanged, required this.connected, required this.hasSubscription});
@@ -214,7 +215,9 @@ class _AccountCenterState extends State<AccountCenter> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return ValueListenableBuilder<int>(
+      valueListenable: appThemeNotifier,
+      builder: (context, themeId, _) => ListView(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
       children: [
         const SizedBox(height: 4),
@@ -222,9 +225,9 @@ class _AccountCenterState extends State<AccountCenter> {
           const AlphaBrandMark(size: 46),
           const SizedBox(width: 12),
           const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ACCOUNT CENTER', style: TextStyle(fontSize: 12, color: _accountAccent, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
+            Text('ПОДПИСКА', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
             SizedBox(height: 3),
-            Text('Ваш аккаунт', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
+            Text('Тарифы и аккаунт', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
           ])),
           IconButton(onPressed: _authorized ? _loadOrders : null, icon: const Icon(Icons.refresh_rounded, color: _accountText)),
         ]),
@@ -242,7 +245,7 @@ class _AccountCenterState extends State<AccountCenter> {
           _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_registerMode ? 'Создать аккаунт' : 'Войти в аккаунт', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
-            Text(_registerMode ? 'Регистрация AlphaVPN — один раз, чтобы управлять подпиской и платежами.' : 'Войдите, чтобы покупать и управлять подпиской.', style: const TextStyle(color: _accountText, fontSize: 11)),
+            Text(_registerMode ? 'Регистрация AlphaVPN — один раз, чтобы управлять подпиской и платежами.' : 'Войдите, чтобы покупать и управлять подпиской.', style: TextStyle(color: _accountText, fontSize: 11)),
             if (_notice != null) ...[
               const SizedBox(height: 10),
               _message(_notice!, false),
@@ -262,12 +265,12 @@ class _AccountCenterState extends State<AccountCenter> {
               const Text('Минимум 10 символов.', style: TextStyle(color: _accountText, fontSize: 10)),
             ],
             const SizedBox(height: 14),
-            SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _busy ? null : _authenticate, style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: const Color(0xFF07131C)), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_registerMode ? 'СОЗДАТЬ АККАУНТ' : 'ВОЙТИ', style: const TextStyle(fontWeight: FontWeight.w900)))),
-            Center(child: TextButton(onPressed: _busy ? null : () => setState(() { _registerMode = !_registerMode; _error = null; _notice = null; }), child: Text(_registerMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться', style: const TextStyle(color: _accountAccent, fontSize: 12)))),
+            SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _busy ? null : _authenticate, style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_registerMode ? 'СОЗДАТЬ АККАУНТ' : 'ВОЙТИ', style: const TextStyle(fontWeight: FontWeight.w900)))),
+            Center(child: TextButton(onPressed: _busy ? null : () => setState(() { _registerMode = !_registerMode; _error = null; _notice = null; }), child: Text(_registerMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться', style: TextStyle(color: _accountAccent, fontSize: 12)))),
           ])),
         ] else ...[
           _card(Row(children: [
-            const CircleAvatar(backgroundColor: Color(0xFF344252), child: Icon(Icons.verified_user_rounded, color: _accountAccent)),
+            const CircleAvatar(backgroundColor: alphaPalette.background, child: Icon(Icons.verified_user_rounded, color: _accountAccent)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Вы вошли в AlphaVPN', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
@@ -306,6 +309,7 @@ class _AccountCenterState extends State<AccountCenter> {
         if (_authorized && _error != null) _message(_error!, true),
         const SizedBox(height: 16),
       ],
+      ),
     );
   }
 
@@ -331,7 +335,7 @@ class _AccountCenterState extends State<AccountCenter> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: _card(Row(children: [
-        Container(width: 38, height: 38, decoration: BoxDecoration(color: const Color(0xFF2A3541), borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.shield_outlined, color: _accountAccent, size: 21)),
+        Container(width: 38, height: 38, decoration: BoxDecoration(color: const alphaPalette.background, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.shield_outlined, color: _accountAccent, size: 21)),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
@@ -389,15 +393,15 @@ class _AccountCenterState extends State<AccountCenter> {
     width: double.infinity,
     padding: const EdgeInsets.all(18),
     decoration: BoxDecoration(
-      gradient: const LinearGradient(
+      gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFF34302B), Color(0xFF242321), Color(0xFF1B1A18)],
+        colors: [Color.lerp(alphaPalette.panel, alphaPalette.accent, .10)!, alphaPalette.panel, alphaPalette.background],
       ),
       borderRadius: BorderRadius.circular(23),
       border: Border.all(color: _accountLine.withOpacity(.72)),
       boxShadow: [
-        BoxShadow(color: const Color(0xFF050A10).withOpacity(.18), blurRadius: 18, offset: const Offset(0, 7)),
+        BoxShadow(color: alphaPalette.background.withOpacity(.24), blurRadius: 18, offset: const Offset(0, 7)),
       ],
     ),
     child: child,
