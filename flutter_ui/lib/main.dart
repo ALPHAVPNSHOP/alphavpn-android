@@ -125,7 +125,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   int? latency;
   Set<String> favorites = {};
   bool showFavoritesOnly = false;
-  bool showQuickStart = false;
   bool killAlwaysOn = false, killLockdown = false;
   String logs = 'Загрузка журнала…';
   Stopwatch? sessionClock;
@@ -212,14 +211,108 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       await native.invokeMethod('request_notification_permission');
       final s = await native.invokeMapMethod<String, dynamic>('bootstrap') ?? {};
       final onboardingSeen = await native.invokeMethod<bool>('onboarding_seen') ?? false;
-      if (mounted) setState(() => showQuickStart = !onboardingSeen);
-      if (!onboardingSeen) await native.invokeMethod('onboarding_mark_seen');
       connected = s['connected'] == true;
       connecting = s['connecting'] == true;
       if (connected) startSessionClock();
       await refresh();
-      // Start directly on the connection screen; no onboarding walkthrough.
+      if (!onboardingSeen && mounted) {
+        await showFirstRunGuide();
+        await native.invokeMethod('onboarding_mark_seen');
+      }
     } catch (e) { if (mounted) setState(() { error = e.toString(); loading = false; }); }
+  }
+
+  Future<void> showFirstRunGuide() async {
+    var page = 0;
+    final controller = PageController();
+    const steps = [
+      (Icons.public_rounded, 'ВЫБЕРИТЕ СЕРВЕР', 'Откройте «Выбор сервера» и выберите подходящую локацию. Для оценки качества подключения можно проверить пинг.'),
+      (Icons.power_settings_new_rounded, 'ПОДКЛЮЧИТЕСЬ', 'Нажмите большую кнопку подключения. При первом подключении Android покажет запрос на разрешение VPN — подтвердите его.'),
+      (Icons.shopping_bag_outlined, 'УПРАВЛЯЙТЕ ДОСТУПОМ', 'В разделе «Покупка» доступны тарифы и продление подписки. В настройках можно выбрать тему и параметры приложения.'),
+    ];
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => Dialog(
+          backgroundColor: panel,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26), side: BorderSide(color: line)),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(children: [
+                  const AlphaBrandMark(size: 38),
+                  const SizedBox(width: 10),
+                  const Expanded(child: Text('ДОБРО ПОЖАЛОВАТЬ В ALPHAVPN',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .6))),
+                  Text('${page + 1}/3', style: TextStyle(color: muted, fontWeight: FontWeight.w800)),
+                ]),
+                const SizedBox(height: 22),
+                SizedBox(
+                  height: 218,
+                  child: PageView.builder(
+                    controller: controller,
+                    itemCount: steps.length,
+                    onPageChanged: (value) => updateDialog(() => page = value),
+                    itemBuilder: (context, index) {
+                      final step = steps[index];
+                      return Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 76, height: 76,
+                            decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(24)),
+                            child: Icon(step.$1, size: 39, color: cyan),
+                          ),
+                          const SizedBox(height: 18),
+                          Text(step.$2, textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: .5)),
+                          const SizedBox(height: 10),
+                          Text(step.$3, textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 13, height: 1.45, color: muted)),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: List.generate(steps.length, (index) =>
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: page == index ? 22 : 7, height: 7,
+                    decoration: BoxDecoration(color: page == index ? cyan : line, borderRadius: BorderRadius.circular(8)),
+                  ),
+                )),
+                const SizedBox(height: 22),
+                Row(children: [
+                  if (page > 0)
+                    TextButton(onPressed: () {
+                      controller.previousPage(duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+                    }, child: const Text('Назад'))
+                  else
+                    TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Пропустить')),
+                  const Spacer(),
+                  FilledButton(
+                    onPressed: () {
+                      if (page < steps.length - 1) {
+                        controller.nextPage(duration: const Duration(milliseconds: 240), curve: Curves.easeOut);
+                      } else {
+                        Navigator.pop(dialogContext);
+                      }
+                    },
+                    child: Text(page < steps.length - 1 ? 'Далее' : 'Начать'),
+                  ),
+                ]),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    controller.dispose();
   }
 
   Future<void> refreshSecurityStatus() async {
@@ -591,25 +684,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            if (showQuickStart) ...[
-              _surface(Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.lightbulb_outline_rounded, color: cyan, size: 21),
-                  const SizedBox(width: 10),
-                  Expanded(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('БЫСТРЫЙ СТАРТ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
-                      const SizedBox(height: 5),
-                      Text('1. Выберите сервер.  2. Нажмите большую кнопку подключения.  3. Разрешите VPN в Android. Для продления доступа откройте раздел «Покупка».',
-                        style: TextStyle(color: muted, fontSize: 11, height: 1.35)),
-                    ],
-                  )),
-                ],
-              )),
-              const SizedBox(height: 10),
-            ],
             if (guest || trialExpired) ...[
               const SizedBox(height: 12),
               _surface(Row(children: [
