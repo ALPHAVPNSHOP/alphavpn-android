@@ -120,6 +120,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false, trialExpired = false;
   int trialExpiresAt = 0;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
+  String trialIdentifier = '';
   String? error;
   int tab = 0, selected = 0, morePage = 0;
   int? latency;
@@ -409,6 +410,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return '$h:$m:$sec';
   }
 
+  Future<void> loadTrialIdentifier() async {
+    try {
+      final value = await native.invokeMethod<String>('trial_identifier');
+      if (mounted) setState(() => trialIdentifier = value ?? '');
+    } catch (_) {}
+  }
+
   Future<void> refresh() async {
     if (mounted) setState(() { loading = true; error = null; });
     try {
@@ -424,6 +432,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; trialExpiresAt = (d['expireEpoch'] as num?)?.toInt() ?? 0; trialExpired = false; loggedOut = false;
         connected = isActive; loading = false;
       });
+      if (d['guest'] == true) {
+        await loadTrialIdentifier();
+      } else if (mounted) {
+        setState(() => trialIdentifier = '');
+      }
     } catch (e) {
       final message = e.toString();
       final expired = message.contains('Бесплатный период завершён');
@@ -433,6 +446,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         else { access = 'Доступ не загружен'; }
         loading = false;
       });
+      if (expired) await loadTrialIdentifier();
     }
   }
 
@@ -712,6 +726,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     maxLines: 3, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: muted, height: 1.35),
                   ),
+                  if (trialIdentifier.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Row(children: [
+                      Expanded(child: SelectableText(
+                        'ID: $trialIdentifier',
+                        maxLines: 2,
+                        style: TextStyle(fontSize: 10, color: muted, height: 1.25, fontWeight: FontWeight.w600),
+                      )),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                        padding: EdgeInsets.zero,
+                        tooltip: 'Скопировать ID пробного доступа',
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: trialIdentifier));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Идентификатор скопирован')),
+                          );
+                        },
+                        icon: Icon(Icons.copy_rounded, size: 16, color: cyan),
+                      ),
+                    ]),
+                  ],
                 ])),
                 const SizedBox(width: 4),
                 IconButton(onPressed: () => setState(() => tab = 1),
@@ -1515,6 +1552,29 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         const SizedBox(width: 11),
         Expanded(child: Text('Версия приложения 3.5.0', style: TextStyle(color: muted, fontSize: 14))),
       ])),
+      const SizedBox(height: 16),
+      _surface(
+        InkWell(
+          onTap: () async {
+            try {
+              await native.invokeMethod('open_support_email');
+            } catch (e) {
+              if (mounted) setState(() => error = 'Не удалось открыть почту: $e');
+            }
+          },
+          borderRadius: BorderRadius.circular(14),
+          child: Row(children: [
+            Icon(Icons.support_agent_rounded, color: cyan, size: 24),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Поддержка', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 3),
+              Text('alphavpn@bk.ru', style: TextStyle(color: muted, fontSize: 13)),
+            ])),
+            Icon(Icons.mail_outline_rounded, color: cyan),
+          ]),
+        ),
+      ),
     ],
   );
 
