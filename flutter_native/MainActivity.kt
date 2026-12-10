@@ -42,6 +42,15 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "bootstrap" -> result.success(NativeApi.bootstrap(this))
+                "trial_identifier" -> result.success(NativeApi.trialIdentifier(this))
+                "open_support_email" -> {
+                    try {
+                        startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:alphavpn@bk.ru")))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("SUPPORT_EMAIL", "Не найдено приложение для отправки писем", null)
+                    }
+                }
                 "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
                 "theme_get" -> result.success(getSharedPreferences("alphavpn_ui", MODE_PRIVATE).getInt("theme_id", 0))
                 "theme_set" -> {
