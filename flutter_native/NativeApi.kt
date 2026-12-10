@@ -172,7 +172,8 @@ object NativeApi {
         val remaining = remaining(info.expireEpoch)
         return mapOf(
             "servers" to info.servers.map { mapOf("name" to it.name, "link" to it.link) },
-            "access" to if (guest) "Бесплатный доступ • 1 устройство • " + remaining else "Подписка активна • до " + expiry,
+            "access" to if (guest) "Пробный доступ • 1 устройство • " + remaining else "Подписка активна • до " + expiry,
+            "expireEpoch" to info.expireEpoch,
             "traffic" to used + " из " + total,
             "usage" to if (info.totalBytes > 0) ((info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%") else "∞",
             "expiry" to expiry,
