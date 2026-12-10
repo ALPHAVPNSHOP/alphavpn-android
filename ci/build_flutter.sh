@@ -44,6 +44,7 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
     </application>''')
 app_label = "ALPHAVPN" if os.environ.get("ALPHAVPN_BUILD_MODE") == "release" else "ALPHAVPN TEST"
 s = s.replace('android:label="app"', f'android:label="{app_label}"')
+# Carry the project's custom AlphaVPN shield into the generated Flutter host.
 icon_source = Path(os.environ["GITHUB_WORKSPACE"]) / "app/src/main/res/drawable/ic_launcher.xml"
 icon_target = Path(sys.argv[2]) / "src/main/res/drawable/ic_launcher.xml"
 if not icon_source.is_file():
@@ -53,6 +54,7 @@ icon_target.write_text(icon_source.read_text())
 s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/ic_launcher"')
 if 'android:icon="@drawable/ic_launcher"' not in s:
     s = s.replace("<application", '<application android:icon="@drawable/ic_launcher"', 1)
+
 if 'android.permission.INTERNET' not in s:
     s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET" />\n    <application', 1)
 if 'android:scheme="alphavpn"' not in s:
@@ -63,6 +65,8 @@ if 'android:scheme="alphavpn"' not in s:
                 <data android:scheme="alphavpn" android:host="email-verified" />
             </intent-filter>
         </activity>''', 1)
+# Start.io publisher App ID. Keep automatic splash and return ads disabled;
+# only the user-initiated Rewarded Video flow is used by the Flutter UI.
 startio_ads = """<meta-data
             android:name="com.startapp.sdk.APPLICATION_ID"
             android:value="211383286" />
@@ -87,20 +91,24 @@ if gradle is None:
     raise SystemExit("Android app Gradle file not found")
 g = gradle.read_text()
 kts = gradle.suffix == ".kts"
+
 def add_inside(text, block, addition):
     m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
     if not m:
         raise SystemExit(f"Gradle block not found: {block}")
     pos = m.end()
     return text[:pos] + "\n" + addition + text[pos:]
+
+
+# Start.io 5.5.2 requires compileSdk 36+. Do not change targetSdk/minSdk.
 if kts:
-    if re.search(r"(?m)^\s*compileSdk\s*=", g):
-        g = re.sub(r"(?m)^(\s*)compileSdk\s*=.*$", r"\1compileSdk = 36", g, count=1)
+    if re.search(r'(?m)^\s*compileSdk\s*=', g):
+        g = re.sub(r'(?m)^(\s*)compileSdk\s*=.*$', r'\1compileSdk = 36', g, count=1)
     else:
         g = add_inside(g, "android", "compileSdk = 36")
 else:
-    if re.search(r"(?m)^\s*compileSdkVersion\s+", g):
-        g = re.sub(r"(?m)^(\s*)compileSdkVersion\s+.*$", r"\1compileSdkVersion 36", g, count=1)
+    if re.search(r'(?m)^\s*compileSdkVersion\s+', g):
+        g = re.sub(r'(?m)^(\s*)compileSdkVersion\s+.*$', r'\1compileSdkVersion 36', g, count=1)
     else:
         g = add_inside(g, "android", "compileSdkVersion 36")
 if kts:
@@ -109,14 +117,14 @@ if kts:
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 19', g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.5.0"', g)
     g = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 29', g)
-    g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\\"https://alphavpnshop.ru\\\"")\nbuildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
+    g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\"https://alphavpnshop.ru\\"")\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
     if "applicationIdSuffix" not in g:
-        g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r"(?m)^\s*debug\s*\{", g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
-    if not re.search(r"(?m)^\s*buildFeatures\s*\{", g):
-        g = add_inside(g, "android", "buildFeatures { buildConfig = true }")
+        g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\s*debug\s*\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
+    if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
+        g = add_inside(g, "android", 'buildFeatures { buildConfig = true }')
     if 'fileTree(mapOf("dir" to "libs"' not in g:
         dep = 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))'
-        if re.search(r"(?m)^\s*dependencies\s*\{", g):
+        if re.search(r'(?m)^\s*dependencies\s*\{', g):
             g = add_inside(g, "dependencies", dep)
         else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
@@ -126,14 +134,14 @@ else:
     g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode 19', g)
     g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "3.5.0"', g)
     g = re.sub(r'minSdk\s+[^\n]+|minSdk\s*=\s*[^\n]+', 'minSdk 29', g)
-    g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\\"https://alphavpnshop.ru\\\""\nbuildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
+    g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
     if "applicationIdSuffix" not in g:
         g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
-    if not re.search(r"(?m)^\s*buildFeatures\s*\{", g):
-        g = add_inside(g, "android", "buildFeatures { buildConfig true }")
+    if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
+        g = add_inside(g, "android", 'buildFeatures { buildConfig true }')
     if 'fileTree(dir: "libs"' not in g:
         dep = 'implementation fileTree(dir: "libs", include: ["*.aar"])'
-        if re.search(r"(?m)^\s*dependencies\s*\{", g):
+        if re.search(r'(?m)^\s*dependencies\s*\{', g):
             g = add_inside(g, "dependencies", dep)
         else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
@@ -152,7 +160,7 @@ if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
         g = add_inside(g, "android", signing)
         pattern = r'(?ms)(^\s*(?:getByName\("release"\)|release)\s*\{)(.*?)(^\s*\})'
         def set_kts_release(m):
-            body = re.sub(r"(?m)^\s*signingConfig\s*=.*\n?", "", m.group(2))
+            body = re.sub(r'(?m)^\s*signingConfig\s*=.*\n?', '', m.group(2))
             return m.group(1) + body + '\n            signingConfig = signingConfigs.getByName("alphavpnRelease")\n' + m.group(3)
         g, count = re.subn(pattern, set_kts_release, g, count=1)
     else:
@@ -167,9 +175,9 @@ if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     }
 """
         g = add_inside(g, "android", signing)
-        pattern = r"(?ms)(^\s*release\s*\{)(.*?)(^\s*\})"
+        pattern = r'(?ms)(^\s*release\s*\{)(.*?)(^\s*\})'
         def set_groovy_release(m):
-            body = re.sub(r"(?m)^\s*signingConfig\s+.*\n?", "", m.group(2))
+            body = re.sub(r'(?m)^\s*signingConfig\s+.*\n?', '', m.group(2))
             return m.group(1) + body + '\n            signingConfig signingConfigs.alphavpnRelease\n' + m.group(3)
         g, count = re.subn(pattern, set_groovy_release, g, count=1)
     if count != 1:
@@ -182,6 +190,7 @@ PY
 
 cd "$FLUTTER_DIR"
 flutter pub get
+# Start.io's Android library has its own compileSdk setting; align that module to 36.
 python3 - <<'PY'
 import json, re
 from pathlib import Path
@@ -201,19 +210,17 @@ gradle = next((p for p in (root / "android/build.gradle", root / "android/build.
 if gradle is None:
     raise SystemExit(f"Start.io Android Gradle file not found under {root}")
 content = gradle.read_text()
-if re.search(r"(?m)^\s*compileSdkVersion\s+36\b|^\s*compileSdk\s*=\s*36\b", content):
+if re.search(r'(?m)^\s*compileSdkVersion\s+36\b|^\s*compileSdk\s*=\s*36\b', content):
     pass
-elif re.search(r"(?m)^(\s*)compileSdkVersion\s+\d+\b", content):
-    content = re.sub(r"(?m)^(\s*)compileSdkVersion\s+\d+\b", r"\g<1>compileSdkVersion 36", content, count=1)
-elif re.search(r"(?m)^(\s*)compileSdk\s*=\s*\d+\b", content):
-    content = re.sub(r"(?m)^(\s*)compileSdk\s*=\s*\d+\b", r"\g<1>compileSdk = 36", content, count=1)
+elif re.search(r'(?m)^(\s*)compileSdkVersion\s+\d+\b', content):
+    content = re.sub(r'(?m)^(\s*)compileSdkVersion\s+\d+\b', r'\g<1>compileSdkVersion 36', content, count=1)
+elif re.search(r'(?m)^(\s*)compileSdk\s*=\s*\d+\b', content):
+    content = re.sub(r'(?m)^(\s*)compileSdk\s*=\s*\d+\b', r'\g<1>compileSdk = 36', content, count=1)
 else:
     raise SystemExit(f"Could not safely identify compileSdk in {gradle}")
 gradle.write_text(content)
 print(f"Configured Start.io compileSdk 36: {gradle}")
 PY
-# Analyzer output contains existing deprecation notices and two unused private helpers.
-# Keep analyzer errors fatal while allowing non-blocking warnings/info to be reported.
 flutter analyze --no-fatal-warnings --no-fatal-infos
 if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
   [[ "${ALPHAVPN_RELEASE_SIGNING:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
