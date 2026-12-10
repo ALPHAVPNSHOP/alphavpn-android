@@ -235,12 +235,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, updateDialog) => Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           backgroundColor: panel,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26), side: BorderSide(color: line)),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .88),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
               children: [
                 Row(children: [
                   const AlphaBrandMark(size: 38),
@@ -251,7 +255,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ]),
                 const SizedBox(height: 22),
                 SizedBox(
-                  height: 218,
+                  height: (MediaQuery.of(context).size.height * .27).clamp(150.0, 205.0),
                   child: PageView.builder(
                     controller: controller,
                     itemCount: steps.length,
@@ -306,7 +310,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     child: Text(page < steps.length - 1 ? 'Далее' : 'Начать'),
                   ),
                 ]),
-              ],
+                ],
+              ),
             ),
           ),
         ),
