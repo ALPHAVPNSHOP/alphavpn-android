@@ -34,6 +34,8 @@ object NativeApi {
 
     fun onboardingSeen(context: Context): Boolean = prefs(context).getBoolean("onboarding_seen_v1", false)
 
+    fun trialIdentifier(context: Context): String = GuestIdentity.getOrCreate(context).installId
+
     fun setOnboardingSeen(context: Context) { prefs(context).edit().putBoolean("onboarding_seen_v1", true).apply() }
 
     fun accountIdentity(context: Context): Map<String, Any?> {
