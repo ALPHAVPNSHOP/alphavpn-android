@@ -448,6 +448,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       return;
     }
     await waitForVpnStartup();
+    if (mounted && connected) await ping();
   });
   bool pinging = false;
 
@@ -589,11 +590,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   child: Row(children: [
                     Icon(Icons.public_rounded, color: cyan, size: 25),
                     const SizedBox(width: 13),
-                    Expanded(child: Text(
-                      serverName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('ВЫБОР СЕРВЕРА', style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
+                        const SizedBox(height: 3),
+                        Text(serverName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      ],
                     )),
                     const SizedBox(width: 8),
                     Icon(Icons.keyboard_arrow_down_rounded, color: muted, size: 25),
@@ -662,17 +667,31 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
             const Spacer(flex: 2),
             _surface(
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-                child: Row(children: [
-                  Expanded(child: _miniStat('ПИНГ', latency == null ? '—' : '$latency мс')),
-                  Container(width: 1, height: 34, color: line),
-                  const SizedBox(width: 18),
-                  Expanded(child: _miniStat('ТРАФИК', usage)),
-                  Container(width: 1, height: 34, color: line),
-                  const SizedBox(width: 18),
-                  Expanded(child: _miniStat('ДОСТУП ДО', expiry == '—' ? '—' : expiry)),
-                ]),
+              InkWell(
+                onTap: pinging ? null : ping,
+                borderRadius: BorderRadius.circular(18),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+                  child: Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Text('ПИНГ', style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                        const SizedBox(width: 5),
+                        if (pinging) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: cyan))
+                        else Icon(Icons.refresh_rounded, size: 13, color: muted),
+                      ]),
+                      const SizedBox(height: 5),
+                      Text(latency == null ? 'Проверить' : '$latency мс', maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                    ])),
+                    Container(width: 1, height: 34, color: line),
+                    const SizedBox(width: 18),
+                    Expanded(child: _miniStat('ТРАФИК', usage)),
+                    Container(width: 1, height: 34, color: line),
+                    const SizedBox(width: 18),
+                    Expanded(child: _miniStat('ДОСТУП ДО', expiry == '—' ? '—' : expiry)),
+                  ]),
+                ),
               ),
             ),
             const Spacer(flex: 2),
