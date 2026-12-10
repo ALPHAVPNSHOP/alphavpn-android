@@ -54,12 +54,19 @@ class AlphaVpnApp extends StatelessWidget {
             fontFamily: 'Roboto',
           ),
           navigationBarTheme: NavigationBarThemeData(
-            height: 68,
+            height: 74,
             backgroundColor: palette.panel,
             elevation: 0,
             indicatorColor: palette.accent.withOpacity(.16),
-            labelTextStyle: MaterialStatePropertyAll(TextStyle(
-              fontSize: 12, fontWeight: FontWeight.w700, color: palette.muted,
+            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+            iconTheme: MaterialStateProperty.resolveWith((states) => IconThemeData(
+              color: states.contains(MaterialState.selected) ? palette.accent : palette.muted,
+              size: states.contains(MaterialState.selected) ? 25 : 23,
+            )),
+            labelTextStyle: MaterialStateProperty.resolveWith((states) => TextStyle(
+              fontSize: 12,
+              fontWeight: states.contains(MaterialState.selected) ? FontWeight.w900 : FontWeight.w600,
+              color: states.contains(MaterialState.selected) ? palette.accent : palette.muted,
             )),
           ),
           inputDecorationTheme: InputDecorationTheme(
@@ -466,9 +473,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
-      child: SafeArea(child: loading && servers.isEmpty
-        ? Center(child: CircularProgressIndicator(color: cyan))
-        : IndexedStack(index: tab, children: [dashboard(), profilePage(), settingsPage()])),
+      child: SafeArea(child: IndexedStack(index: tab, children: [dashboard(), profilePage(), settingsPage()])),
     ),
     bottomNavigationBar: NavigationBar(
       height: 74, backgroundColor: panel, indicatorColor: cyan.withOpacity(.18), elevation: 0,
@@ -550,7 +555,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
     final activeColor = connected ? const Color(0xFF48D6A0) : connecting ? const Color(0xFFFFC56E) : cyan;
     final serverName = servers.isEmpty ? 'Выбрать сервер' : (servers[selected]['name']?.toString() ?? 'Сервер');
-    final buttonDiameter = (constraints.maxHeight * .43).clamp(168.0, 252.0).toDouble();
+    final buttonDiameter = (constraints.maxHeight * .43).clamp(148.0, 252.0).toDouble();
     return Container(
       width: double.infinity,
       height: double.infinity,
