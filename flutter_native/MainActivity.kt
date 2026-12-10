@@ -45,7 +45,7 @@ class MainActivity : FlutterActivity() {
                 "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
                 "theme_get" -> result.success(getSharedPreferences("alphavpn_ui", MODE_PRIVATE).getInt("theme_id", 0))
                 "theme_set" -> {
-                    val themeId = (call.argument<Number>("theme")?.toInt() ?: 0).coerceIn(0, 4)
+                    val themeId = (call.argument<Number>("theme")?.toInt() ?: 0).coerceIn(0, 8)
                     getSharedPreferences("alphavpn_ui", MODE_PRIVATE).edit().putInt("theme_id", themeId).apply()
                     result.success(true)
                 }
