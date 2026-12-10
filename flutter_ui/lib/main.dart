@@ -117,7 +117,8 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   static const events = EventChannel('alphavpn/events');
-  bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false;
+  bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false, trialExpired = false;
+  int trialExpiresAt = 0;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String? error;
   int tab = 0, selected = 0, morePage = 0;
@@ -317,10 +318,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (selected >= servers.length) selected = 0;
         access = d['access']?.toString() ?? 'Доступ не загружен';
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
-        expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; loggedOut = false;
+        expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; trialExpiresAt = (d['expireEpoch'] as num?)?.toInt() ?? 0; trialExpired = false; loggedOut = false;
         connected = isActive; loading = false;
       });
-    } catch (e) { if (mounted) setState(() { error = e.toString(); access = 'Доступ не загружен'; loading = false; }); }
+    } catch (e) {
+      final message = e.toString();
+      final expired = message.contains('Бесплатный период завершён');
+      if (mounted) setState(() {
+        error = expired ? 'Пробный период завершён. Выберите подписку в разделе «Покупка».' : message;
+        if (expired) { trialExpired = true; guest = true; servers = []; access = 'Пробный период завершён'; }
+        else { access = 'Доступ не загружен'; }
+        loading = false;
+      });
+    }
   }
 
   Future<void> run(Future<void> Function() task) async {
@@ -398,6 +408,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (mounted) setState(() { connected = false; connecting = false; });
       stopSessionClock();
       return;
+    }
+    final trialTimeExpired = guest && trialExpiresAt > 0 && DateTime.now().millisecondsSinceEpoch ~/ 1000 >= trialExpiresAt;
+    if (trialExpired || trialTimeExpired) {
+      if (mounted) setState(() { trialExpired = true; tab = 1; });
+      throw Exception('Пробный период завершён. Оформите подписку в разделе «Покупка».');
     }
     if (servers.isEmpty) throw Exception('Сначала войдите или получите бесплатный доступ');
     if (mounted) setState(() { connecting = true; error = null; });
@@ -568,6 +583,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (guest) ...[
+              const SizedBox(height: 12),
+              _surface(Row(children: [
+                Icon(trialExpired ? Icons.lock_clock_rounded : Icons.card_giftcard_rounded, color: trialExpired ? const Color(0xFFFFB56B) : cyan, size: 23),
+                const SizedBox(width: 11),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(trialExpired ? 'ПРОБНЫЙ ДОСТУП ЗАВЕРШЁН' : '3 ДНЯ БЕСПЛАТНО', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: trialExpired ? const Color(0xFFFFB56B) : cyan, letterSpacing: .5)),
+                  const SizedBox(height: 4),
+                  Text(trialExpired ? 'Чтобы продолжить, выберите подписку.' : '$access. После окончания потребуется подписка.', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: muted, height: 1.3)),
+                ])),
+                const SizedBox(width: 6),
+                IconButton(onPressed: () => setState(() => tab = 1), tooltip: 'Выбрать подписку', icon: Icon(Icons.arrow_forward_rounded, color: cyan)),
+              ])),
+            ],
             const Spacer(flex: 2),
             Semantics(
               button: true,
