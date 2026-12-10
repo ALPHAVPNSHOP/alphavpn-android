@@ -229,11 +229,11 @@ class _AccountCenterState extends State<AccountCenter> {
             SizedBox(height: 3),
             Text('Тарифы и аккаунт', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
           ])),
-          IconButton(onPressed: _authorized ? _loadOrders : null, icon: const Icon(Icons.refresh_rounded, color: _accountText)),
+          IconButton(onPressed: _authorized ? _loadOrders : null, icon: Icon(Icons.refresh_rounded, color: _accountText)),
         ]),
         const SizedBox(height: 15),
         _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('ПУТЬ К ЗАЩИЩЁННОМУ СОЕДИНЕНИЮ', style: TextStyle(color: _accountText, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .7)),
+          Text('ПУТЬ К ЗАЩИЩЁННОМУ СОЕДИНЕНИЮ', style: TextStyle(color: _accountText, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .7)),
           const SizedBox(height: 15),
           _step(Icons.download_done_rounded, 'Приложение установлено', 'Вы уже используете AlphaVPN.', true),
           _step(Icons.person_add_alt_1_rounded, 'Аккаунт', _authorized ? _signedInEmail : 'Войдите или зарегистрируйтесь.', _authorized),
@@ -262,7 +262,7 @@ class _AccountCenterState extends State<AccountCenter> {
               const SizedBox(height: 10),
               TextField(controller: _confirm, obscureText: !_showPassword, textInputAction: TextInputAction.done, onSubmitted: (_) => _authenticate(), decoration: const InputDecoration(labelText: 'Повторите пароль', prefixIcon: Icon(Icons.lock_reset_rounded))),
               const SizedBox(height: 6),
-              const Text('Минимум 10 символов.', style: TextStyle(color: _accountText, fontSize: 10)),
+              Text('Минимум 10 символов.', style: TextStyle(color: _accountText, fontSize: 10)),
             ],
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _busy ? null : _authenticate, style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_registerMode ? 'СОЗДАТЬ АККАУНТ' : 'ВОЙТИ', style: const TextStyle(fontWeight: FontWeight.w900)))),
@@ -270,12 +270,12 @@ class _AccountCenterState extends State<AccountCenter> {
           ])),
         ] else ...[
           _card(Row(children: [
-            const CircleAvatar(backgroundColor: alphaPalette.background, child: Icon(Icons.verified_user_rounded, color: _accountAccent)),
+            CircleAvatar(backgroundColor: alphaPalette.background, child: Icon(Icons.verified_user_rounded, color: _accountAccent)),
             const SizedBox(width: 12),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Вы вошли в AlphaVPN', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
               const SizedBox(height: 4),
-              Text(_signedInEmail, style: const TextStyle(color: _accountText, fontSize: 11)),
+              Text(_signedInEmail, style: TextStyle(color: _accountText, fontSize: 11)),
             ])),
             const Icon(Icons.check_circle_rounded, color: Color(0xFF7DB69B)),
           ])),
@@ -284,25 +284,25 @@ class _AccountCenterState extends State<AccountCenter> {
         ],
         const SizedBox(height: 14),
         Row(children: [
-          const Expanded(child: Text('ТАРИФЫ И ПОДПИСКА', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
-          if (!_authorized) const Text('НУЖЕН АККАУНТ', style: TextStyle(fontSize: 13, color: _accountText, fontWeight: FontWeight.w800)),
+          Expanded(child: Text('ТАРИФЫ И ПОДПИСКА', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
+          if (!_authorized) Text('НУЖЕН АККАУНТ', style: TextStyle(fontSize: 13, color: _accountText, fontWeight: FontWeight.w800)),
         ]),
         const SizedBox(height: 9),
         for (final plan in _plans) _planCard(plan),
         const SizedBox(height: 8),
-        _card(const Row(children: [
+        _card(Row(children: [
           Icon(Icons.lock_outline_rounded, color: _accountAccent, size: 19),
           SizedBox(width: 9),
-          Expanded(child: Text('Оплата проходит через Platega. Данные банковской карты не сохраняются в AlphaVPN.', style: TextStyle(color: _accountText, fontSize: 11))),
+          Expanded(child: Text('Оплата проходит через Platega. Данные банковской карты не сохраняются в AlphaVPN.', style: TextStyle(color: _accountText, fontSize: 13))),
         ])),
         if (_authorized) ...[
           const SizedBox(height: 17),
           Row(children: [
-            const Expanded(child: Text('ИСТОРИЯ ЗАКАЗОВ', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
-            IconButton(onPressed: _loadingOrders ? null : _loadOrders, icon: const Icon(Icons.refresh_rounded, size: 19, color: _accountText)),
+            Expanded(child: Text('ИСТОРИЯ ЗАКАЗОВ', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
+            IconButton(onPressed: _loadingOrders ? null : _loadOrders, icon: Icon(Icons.refresh_rounded, size: 19, color: _accountText)),
           ]),
           if (_loadingOrders && _orders.isEmpty) const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 2))),
-          if (!_loadingOrders && _orders.isEmpty) _card(const Text('Заказов пока нет. Выберите тариф выше, чтобы оформить подписку.', style: TextStyle(color: _accountText, fontSize: 12))),
+          if (!_loadingOrders && _orders.isEmpty) _card(Text('Заказов пока нет. Выберите тариф выше, чтобы оформить подписку.', style: TextStyle(color: _accountText, fontSize: 12))),
           for (final order in _orders.take(10)) _orderCard(order),
         ],
         if (_authorized && _notice != null) _message(_notice!, false),
@@ -317,12 +317,12 @@ class _AccountCenterState extends State<AccountCenter> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(width: 29, height: 29, decoration: BoxDecoration(color: done ? const Color(0xFF263B38) : const Color(0xFF29323D), shape: BoxShape.circle), child: Icon(done ? Icons.check_rounded : icon, size: 16, color: done ? const Color(0xFF8EB9A5) : _accountAccent)),
+        Container(width: 29, height: 29, decoration: BoxDecoration(color: done ? alphaPalette.accent.withOpacity(.16) : alphaPalette.background, shape: BoxShape.circle), child: Icon(done ? Icons.check_rounded : icon, size: 16, color: done ? alphaPalette.accent : _accountAccent)),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
           const SizedBox(height: 3),
-          Text(subtitle, style: const TextStyle(fontSize: 12, color: _accountText)),
+          Text(subtitle, style: TextStyle(fontSize: 13, color: _accountText)),
         ])),
         if (done) const Icon(Icons.check_circle_rounded, color: Color(0xFF7DB69B), size: 16),
       ]),
@@ -335,18 +335,18 @@ class _AccountCenterState extends State<AccountCenter> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: _card(Row(children: [
-        Container(width: 38, height: 38, decoration: BoxDecoration(color: const alphaPalette.background, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.shield_outlined, color: _accountAccent, size: 21)),
+        Container(width: 42, height: 42, decoration: BoxDecoration(color: alphaPalette.background, borderRadius: BorderRadius.circular(13)), child: Icon(Icons.shield_outlined, color: _accountAccent, size: 22)),
         const SizedBox(width: 10),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Flexible(child: Text(plan['name'].toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
             if ((plan['tag'] as String).isNotEmpty) ...[
               const SizedBox(width: 6),
-              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: highlighted ? const Color(0xFF9BC1A9) : _accountAccent, fontWeight: FontWeight.w900))),
+              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: highlighted ? alphaPalette.accent : _accountAccent, fontWeight: FontWeight.w900))),
             ],
           ]),
           const SizedBox(height: 3),
-          Text('${plan['duration']} • ${plan['devices']}', style: const TextStyle(fontSize: 12, color: _accountText)),
+          Text('${plan['duration']} • ${plan['devices']}', style: TextStyle(fontSize: 13, color: _accountText)),
         ])),
         const SizedBox(width: 8),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -354,7 +354,7 @@ class _AccountCenterState extends State<AccountCenter> {
           const SizedBox(height: 3),
           SizedBox(height: 31, child: FilledButton(
             onPressed: canBuy ? () => _buy(plan) : null,
-            style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: const Color(0xFF07131C), padding: const EdgeInsets.symmetric(horizontal: 12)),
+            style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background, padding: const EdgeInsets.symmetric(horizontal: 12)),
             child: const Text('КУПИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
           )),
         ]),
@@ -378,7 +378,7 @@ class _AccountCenterState extends State<AccountCenter> {
           Text(_status(status), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: paid ? const Color(0xFF8EB9A5) : _accountAccent)),
         ]),
         const SizedBox(height: 5),
-        Text('$amount ₽ • $created • Заказ $id', style: const TextStyle(fontSize: 12, color: _accountText)),
+        Text('$amount ₽ • $created • Заказ $id', style: TextStyle(fontSize: 13, color: _accountText)),
         if (hasSubscription) const Padding(padding: EdgeInsets.only(top: 7), child: Row(children: [Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF8EB9A5)), SizedBox(width: 6), Text('Подписка активирована', style: TextStyle(fontSize: 12, color: Color(0xFF8EB9A5), fontWeight: FontWeight.w700))])),
         if (!paid && id.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton.icon(
           onPressed: _busy ? null : () => _checkOrder(id),
