@@ -1,5 +1,4 @@
-name: AlphaVPN Android Build
-# Rebuild after guest-trial UI changes
+name: AlphaVPN Flutter Android Build
 
 on:
   push:
@@ -11,14 +10,14 @@ permissions:
   contents: write
 
 concurrency:
-  group: alphavpn-android-${{ github.ref }}
+  group: alphavpn-flutter-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
     if: github.ref != 'refs/heads/feature/rewarded-access'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 55
 
     steps:
       - name: Checkout
@@ -30,37 +29,36 @@ jobs:
           distribution: temurin
           java-version: "17"
 
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install SDK and NDK
+      - name: Install Android SDK and NDK
         run: |
           sdkmanager --install \
-            "platforms;android-34" \
-            "build-tools;34.0.0" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
             "ndk;26.1.10909125"
+          echo "$ANDROID_HOME/build-tools/36.0.0" >> "$GITHUB_PATH"
 
-      - name: Prepare debug signing
+      - name: Prepare stable debug signing key
         run: |
+          set -euo pipefail
+          test -s ci/debug.keystore
           mkdir -p "$HOME/.android"
-          if [ -f ci/debug.keystore ]; then
-            cp ci/debug.keystore "$HOME/.android/debug.keystore"
-            echo "Using existing project debug key"
-          else
-            keytool -genkeypair \
-              -keystore "$HOME/.android/debug.keystore" \
-              -storepass android \
-              -keypass android \
-              -alias androiddebugkey \
-              -dname "CN=Android Debug,O=Android,C=US" \
-              -keyalg RSA -keysize 2048 -validity 10000
-            echo "Generated temporary debug key"
-          fi
+          cp ci/debug.keystore "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
 
       - name: Download pinned Xray core
         env:
           XRAY_VERSION: v26.12.2
         run: |
+          set -euo pipefail
           mkdir -p app/libs
           curl --fail --location --retry 3 \
             -o app/libs/libv2ray.aar \
@@ -68,36 +66,37 @@ jobs:
           test -s app/libs/libv2ray.aar
           sha256sum app/libs/libv2ray.aar
 
-      - name: Probe Xray API
+      - name: Build the Flutter app with native AlphaVPN VPN bridge
         run: |
-          mkdir -p /tmp/xray-aar
-          cd /tmp/xray-aar
-          unzip -q "$GITHUB_WORKSPACE/app/libs/libv2ray.aar"
-          test -s classes.jar
-          javap -public -classpath classes.jar \
-            libv2ray.Libv2ray \
-            libv2ray.CoreController \
-            libv2ray.CoreCallbackHandler \
-            | tee "$GITHUB_WORKSPACE/api-probe.txt"
+          set -euo pipefail
+          chmod +x ci/build_flutter.sh
+          ci/build_flutter.sh
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "8.7"
+      - name: Verify the produced Flutter APK
+        run: |
+          set -euo pipefail
+          APK="flutter_ui/build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          aapt dump badging "$APK" | tee apk-metadata.txt
+          grep -F "package: name='com.alphavpn.app.test' versionCode='19' versionName='3.5.0-test'" apk-metadata.txt
+          sha256sum "$APK" | tee apk-sha256.txt
+          mkdir -p release-artifacts
+          cp "$APK" release-artifacts/AlphaVPN-no-account-3.5.0-debug.apk
+          cp apk-metadata.txt apk-sha256.txt release-artifacts/
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
-
-      - name: Publish APK as GitHub Release
+      - name: Publish the verified Flutter APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
-          test -n "$APK"
-          TAG="android-build-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" "$APK" \
+          set -euo pipefail
+          TAG="alphavpn-no-account-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            release-artifacts/AlphaVPN-no-account-3.5.0-debug.apk \
+            release-artifacts/apk-metadata.txt \
+            release-artifacts/apk-sha256.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "AlphaVPN Android build ${GITHUB_RUN_NUMBER}" \
-            --notes "Automated debug APK from branch stable/no-account-3.5.1." \
+            --title "AlphaVPN Flutter no-account build #${GITHUB_RUN_NUMBER}" \
+            --notes "Verified Flutter UI build for branch ${GITHUB_REF_NAME}. Commit: ${GITHUB_SHA}. Debug/test APK; package com.alphavpn.app.test." \
+            --prerelease \
             --latest=false
