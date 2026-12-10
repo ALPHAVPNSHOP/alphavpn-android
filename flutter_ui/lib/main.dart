@@ -125,6 +125,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   int? latency;
   Set<String> favorites = {};
   bool showFavoritesOnly = false;
+  bool showQuickStart = false;
   bool killAlwaysOn = false, killLockdown = false;
   String logs = 'Загрузка журнала…';
   Stopwatch? sessionClock;
@@ -210,6 +211,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       // Android 13+ asks once so the ongoing VPN notification can appear in the drawer.
       await native.invokeMethod('request_notification_permission');
       final s = await native.invokeMapMethod<String, dynamic>('bootstrap') ?? {};
+      final onboardingSeen = await native.invokeMethod<bool>('onboarding_seen') ?? false;
+      if (mounted) setState(() => showQuickStart = !onboardingSeen);
+      if (!onboardingSeen) await native.invokeMethod('onboarding_mark_seen');
       connected = s['connected'] == true;
       connecting = s['connecting'] == true;
       if (connected) startSessionClock();
@@ -544,11 +548,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           colors: [bg, Color.lerp(bg, panel, .42)!],
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 18),
-        child: Column(
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight - 40),
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Spacer(flex: 3),
+            SizedBox(height: constraints.maxHeight < 680 ? 8 : 24),
             Material(
               color: Colors.transparent,
               child: InkWell(
@@ -583,24 +591,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            _surface(Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.lightbulb_outline_rounded, color: cyan, size: 21),
-                const SizedBox(width: 10),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('БЫСТРЫЙ СТАРТ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
-                    const SizedBox(height: 5),
-                    Text('1. Выберите сервер.  2. Нажмите большую кнопку подключения.  3. Разрешите VPN в Android. Для продления доступа откройте раздел «Покупка».',
-                      style: TextStyle(color: muted, fontSize: 11, height: 1.35)),
-                  ],
-                )),
-              ],
-            )),
-            const SizedBox(height: 10),
-            if (guest || trialExpiresAt > 0 || trialExpired) ...[
+            if (showQuickStart) ...[
+              _surface(Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.lightbulb_outline_rounded, color: cyan, size: 21),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('БЫСТРЫЙ СТАРТ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                      const SizedBox(height: 5),
+                      Text('1. Выберите сервер.  2. Нажмите большую кнопку подключения.  3. Разрешите VPN в Android. Для продления доступа откройте раздел «Покупка».',
+                        style: TextStyle(color: muted, fontSize: 11, height: 1.35)),
+                    ],
+                  )),
+                ],
+              )),
+              const SizedBox(height: 10),
+            ],
+            if (guest || trialExpired) ...[
               const SizedBox(height: 12),
               _surface(Row(children: [
                 Icon(trialExpired ? Icons.lock_clock_rounded : Icons.card_giftcard_rounded,
@@ -629,7 +639,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   icon: Icon(Icons.arrow_forward_rounded, color: cyan)),
               ])),
             ],
-            const Spacer(flex: 2),
+            SizedBox(height: constraints.maxHeight < 680 ? 14 : 26),
             Semantics(
               button: true,
               label: connected ? 'Отключить VPN' : 'Подключить VPN',
@@ -688,7 +698,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            const Spacer(flex: 2),
+            SizedBox(height: constraints.maxHeight < 680 ? 14 : 26),
             _surface(
               InkWell(
                 onTap: pinging ? null : ping,
@@ -714,8 +724,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            const Spacer(flex: 2),
+            const SizedBox(height: 8),
           ],
+        ),
         ),
       ),
     );
