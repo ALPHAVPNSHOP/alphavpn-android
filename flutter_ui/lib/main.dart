@@ -464,11 +464,25 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           normalized.contains('пробный период завершён') ||
           normalized.contains('пробный период завершен') ||
           normalized.contains('trial expired') ||
+          normalized.contains('подписка истекла') ||
+          normalized.contains('срок действия истёк') ||
+          normalized.contains('срок действия истек') ||
           normalized.contains('http 410');
+      if (expired) {
+        try { await native.invokeMethod('disconnect'); } catch (_) {}
+        stopSessionClock();
+      }
       if (mounted) setState(() {
         error = expired ? 'Пробный период закончился. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.' : message;
-        if (expired) { trialExpired = true; guest = true; servers = []; access = 'Пробный период завершён'; }
-        else { access = 'Доступ не загружен'; }
+        if (expired) {
+          trialExpired = true;
+          guest = true;
+          servers = [];
+          access = 'Пробный период завершён';
+          connected = false;
+          connecting = false;
+          tab = 0;
+        } else { access = 'Доступ не загружен'; }
         loading = false;
       });
       if (expired) await loadTrialIdentifier();
