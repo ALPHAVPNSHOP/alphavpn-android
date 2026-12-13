@@ -459,7 +459,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     } catch (e) {
       final message = e.toString();
       final normalized = message.toLowerCase();
-      final expired = normalized.contains('бесплатный период завершён') ||
+      final expired = guest && (normalized.contains('бесплатный период завершён') ||
           normalized.contains('бесплатный период завершен') ||
           normalized.contains('пробный период завершён') ||
           normalized.contains('пробный период завершен') ||
@@ -467,7 +467,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           normalized.contains('подписка истекла') ||
           normalized.contains('срок действия истёк') ||
           normalized.contains('срок действия истек') ||
-          normalized.contains('http 410');
+          normalized.contains('http 410'));
       if (expired) {
         try { await native.invokeMethod('disconnect'); } catch (_) {}
         stopSessionClock();
@@ -896,6 +896,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            if (error != null && !trialExpired) _errorPanel(),
             const SizedBox(height: 8),
           ],
         ),
