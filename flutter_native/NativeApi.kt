@@ -154,10 +154,9 @@ object NativeApi {
                 catch (e: ApiException) {
                     val rejected = listOf(403, 404, 410).any { e.message?.startsWith("Сервер подписки вернул " + it) == true }
                     if (!rejected) throw e
-                    val identity = GuestIdentity.getOrCreate(context)
-                    val trial = Api.guestTrial(identity.installId, identity.accessKey)
-                    GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
-                    fetchGuestSubscription(trial.subscriptionUrl, headers)
+                    // A rejected guest URL means this trial is no longer valid.
+                    // Never silently issue another trial; show the expired-trial screen.
+                    throw ApiException("Пробный период завершён. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.")
                 }
             }
         } else {
