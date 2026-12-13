@@ -117,7 +117,7 @@ class Home extends StatefulWidget {
 
 class _HomeState extends State<Home> with WidgetsBindingObserver {
   static const events = EventChannel('alphavpn/events');
-  bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false, trialExpired = false;
+  bool loading = true, busy = false, connected = false, connecting = false, guest = false, loggedOut = false, showPassword = false, trialExpired = false, guestUnavailable = false;
   int trialExpiresAt = 0;
   String access = 'Проверяем доступ…', traffic = '—', usage = '—', expiry = '—', accountEmail = '';
   String trialIdentifier = '';
@@ -446,6 +446,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         guest = isGuest;
         trialExpiresAt = expiresAt;
         trialExpired = expiredTrial;
+        guestUnavailable = false;
         loggedOut = false;
         connected = isActive;
         loading = false;
@@ -459,7 +460,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     } catch (e) {
       final message = e.toString();
       final normalized = message.toLowerCase();
-      final expired = guest && (normalized.contains('бесплатный период завершён') ||
+      final guestDisabled = normalized.contains('гостевой доступ пока не включён') ||
+          normalized.contains('гостевой доступ пока не включен');
+      final expired = guestDisabled || (guest && (normalized.contains('бесплатный период завершён') ||
           normalized.contains('бесплатный период завершен') ||
           normalized.contains('пробный период завершён') ||
           normalized.contains('пробный период завершен') ||
@@ -467,15 +470,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           normalized.contains('подписка истекла') ||
           normalized.contains('срок действия истёк') ||
           normalized.contains('срок действия истек') ||
-          normalized.contains('http 410'));
+          normalized.contains('http 410')));
       if (expired) {
         try { await native.invokeMethod('disconnect'); } catch (_) {}
         stopSessionClock();
       }
       if (mounted) setState(() {
-        error = expired ? 'Пробный период закончился. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.' : message;
+        error = guestDisabled ? 'Гостевой доступ недоступен. Войдите в аккаунт или оформите подписку, чтобы пользоваться AlphaVPN.' : (expired ? 'Пробный период закончился. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.' : message);
         if (expired) {
           trialExpired = true;
+          guestUnavailable = guestDisabled;
           guest = true;
           servers = [];
           access = 'Пробный период завершён';
@@ -751,17 +755,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 const SizedBox(width: 11),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(
-                    trialExpired ? 'ПРОБНАЯ ПОДПИСКА ЗАВЕРШЕНА' : 'АКТИВНА ПРОБНАЯ ПОДПИСКА',
+                    guestUnavailable ? 'ГОСТЕВОЙ ДОСТУП НЕДОСТУПЕН' : (trialExpired ? 'ПРОБНАЯ ПОДПИСКА ЗАВЕРШЕНА' : 'АКТИВНА ПРОБНАЯ ПОДПИСКА'),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900,
                       color: trialExpired ? const Color(0xFFFFB56B) : cyan, letterSpacing: .35),
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    trialExpired
-                      ? 'Бесплатный период закончился. Выберите тариф в разделе «Покупка».'
-                      : (trialExpiresAt > 0
-                          ? 'Бесплатный доступ действует до $expiry. $access'
-                          : '$access. После окончания пробного периода потребуется подписка.'),
+                    guestUnavailable
+                      ? 'Гостевой доступ отключён на сервере. Войдите в аккаунт или выберите тариф в разделе «Покупка».'
+                      : (trialExpired
+                        ? 'Бесплатный период закончился. Выберите тариф в разделе «Покупка».'
+                        : (trialExpiresAt > 0
+                            ? 'Бесплатный доступ действует до $expiry. $access'
+                            : '$access. После окончания пробного периода потребуется подписка.')),
                     maxLines: 3, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: muted, height: 1.35),
                   ),
