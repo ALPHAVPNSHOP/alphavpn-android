@@ -171,6 +171,17 @@ object Api {
         val raw = readBody(c).trim()
         if (c.responseCode !in 200..299) throw ApiException("Сервер подписки вернул ${c.responseCode}")
 
+        val info = c.getHeaderField("subscription-userinfo") ?: ""
+        fun num(key: String): Long =
+            Regex("$key=(\\d+)").find(info)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        val expire = num("expire")
+
+        // Read expiry metadata before validating server entries. Expired trial
+        // subscriptions may legitimately return an empty/stub server list.
+        if (expire > 0 && System.currentTimeMillis() / 1000L >= expire) {
+            throw ApiException("Подписка истекла.")
+        }
+
         val text = if (raw.contains("://")) raw else decodeBase64(raw)
         val all = text.lines().map { it.trim() }
             .filter { it.startsWith("vless://") }
@@ -179,10 +190,7 @@ object Api {
         val real = all.filterNot { isStub(it) }
         if (real.isEmpty()) throw ApiException(explain(all.firstOrNull()?.name ?: ""))
 
-        val info = c.getHeaderField("subscription-userinfo") ?: ""
-        fun num(key: String): Long =
-            Regex("$key=(\\d+)").find(info)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
-        return SubInfo(real, num("upload") + num("download"), num("total"), num("expire"))
+        return SubInfo(real, num("upload") + num("download"), num("total"), expire)
     }
 
     /** Measures reachability of the AlphaVPN API without changing account or VPN state. */
