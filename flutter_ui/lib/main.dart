@@ -422,26 +422,51 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       final d = await native.invokeMapMethod<String, dynamic>('refresh') ?? {};
       if (!mounted) return;
-      final isActive = d['connected'] == true;
-      if (isActive) startSessionClock(); else stopSessionClock();
+      final isGuest = d['guest'] == true;
+      final expiresAt = (d['expireEpoch'] as num?)?.toInt() ?? 0;
+      final expiredTrial = isGuest && expiresAt > 0 &&
+          DateTime.now().millisecondsSinceEpoch ~/ 1000 >= expiresAt;
+      final isActive = d['connected'] == true && !expiredTrial;
+      if (isActive) {
+        startSessionClock();
+      } else {
+        stopSessionClock();
+      }
+      if (expiredTrial && d['connected'] == true) {
+        try { await native.invokeMethod('disconnect'); } catch (_) {}
+      }
       setState(() {
-        servers = (d['servers'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        servers = expiredTrial ? [] : (d['servers'] as List? ?? [])
+            .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         if (selected >= servers.length) selected = 0;
-        access = d['access']?.toString() ?? 'Доступ не загружен';
+        access = expiredTrial ? 'Пробный период завершён' : (d['access']?.toString() ?? 'Доступ не загружен');
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
-        expiry = d['expiry']?.toString() ?? '—'; accountEmail = d['email']?.toString() ?? ''; guest = d['guest'] == true; trialExpiresAt = (d['expireEpoch'] as num?)?.toInt() ?? 0; trialExpired = false; loggedOut = false;
-        connected = isActive; loading = false;
+        expiry = d['expiry']?.toString() ?? '—';
+        accountEmail = d['email']?.toString() ?? '';
+        guest = isGuest;
+        trialExpiresAt = expiresAt;
+        trialExpired = expiredTrial;
+        loggedOut = false;
+        connected = isActive;
+        loading = false;
+        if (expiredTrial) error = 'Пробный период закончился. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.';
       });
-      if (d['guest'] == true) {
+      if (isGuest) {
         await loadTrialIdentifier();
       } else if (mounted) {
         setState(() => trialIdentifier = '');
       }
     } catch (e) {
       final message = e.toString();
-      final expired = message.contains('Бесплатный период завершён');
+      final normalized = message.toLowerCase();
+      final expired = normalized.contains('бесплатный период завершён') ||
+          normalized.contains('бесплатный период завершен') ||
+          normalized.contains('пробный период завершён') ||
+          normalized.contains('пробный период завершен') ||
+          normalized.contains('trial expired') ||
+          normalized.contains('http 410');
       if (mounted) setState(() {
-        error = expired ? 'Пробный период завершён. Выберите подписку в разделе «Покупка».' : message;
+        error = expired ? 'Пробный период закончился. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.' : message;
         if (expired) { trialExpired = true; guest = true; servers = []; access = 'Пробный период завершён'; }
         else { access = 'Доступ не загружен'; }
         loading = false;
@@ -726,6 +751,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     maxLines: 3, overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 11, color: muted, height: 1.35),
                   ),
+                  if (trialExpired) ...[
+                    const SizedBox(height: 11),
+                    Row(children: [
+                      Expanded(child: OutlinedButton.icon(
+                        onPressed: () => setState(() => tab = 1),
+                        icon: const Icon(Icons.login_rounded, size: 16),
+                        label: const Text('ВОЙТИ'),
+                      )),
+                      const SizedBox(width: 8),
+                      Expanded(child: FilledButton.icon(
+                        onPressed: () => setState(() => tab = 1),
+                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                        label: const Text('КУПИТЬ'),
+                      )),
+                    ]),
+                  ],
                   if (trialIdentifier.isNotEmpty) ...[
                     const SizedBox(height: 7),
                     Row(children: [
