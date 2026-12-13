@@ -120,6 +120,13 @@ object NativeApi {
         return try {
             Api.fetchSubscription(url, headers)
         } catch (e: ApiException) {
+            val message = e.message.orEmpty().lowercase(Locale.ROOT)
+            if (message.contains("подписка истекла") ||
+                message.contains("срок действия истёк") ||
+                message.contains("срок действия истек") ||
+                message.contains("expired")) {
+                throw ApiException("Пробный период завершён. Войдите в аккаунт и купите подписку, чтобы продолжить пользоваться AlphaVPN.")
+            }
             if (listOf(502, 503, 504).any { e.message?.contains("вернул " + it) == true }) {
                 throw ApiException("Гостевой доступ уже сохранён, но сервер подписок временно недоступен. Подождите немного и нажмите «Повторить». Новая гостевая заявка не создаётся.")
             }
