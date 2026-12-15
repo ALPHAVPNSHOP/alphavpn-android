@@ -3,6 +3,7 @@ package com.alphavpn.app
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import org.json.JSONArray
 import org.json.JSONObject
 import java.security.MessageDigest
 import java.text.SimpleDateFormat
@@ -43,6 +44,22 @@ object NativeApi {
             .remove("imported_sub_url")
             .apply()
     }
+
+    fun quests(context: Context): Map<String, Any?> =
+        jsonMap(Api.quests(prefs(context).getString("token", null), deviceHeaders(context)))
+
+    fun claimQuest(context: Context, questId: String): Map<String, Any?> =
+        jsonMap(Api.claimQuest(prefs(context).getString("token", null), deviceHeaders(context), questId))
+
+    private fun jsonValue(value: Any?): Any? = when (value) {
+        null, JSONObject.NULL -> null
+        is JSONObject -> jsonMap(value)
+        is JSONArray -> (0 until value.length()).map { jsonValue(value.opt(it)) }
+        else -> value
+    }
+
+    private fun jsonMap(obj: JSONObject): Map<String, Any?> =
+        obj.keys().asSequence().associateWith { jsonValue(obj.opt(it)) }
 
     fun onboardingSeen(context: Context): Boolean = prefs(context).getBoolean("onboarding_seen_v1", false)
 

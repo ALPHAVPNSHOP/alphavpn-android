@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:startapp_sdk/startapp.dart';
 import 'account_center.dart'; // 3.5.0 in-app account
+import 'quests_page.dart';
 import 'brand.dart';
 import 'alpha_theme.dart';
 
@@ -143,6 +144,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String trialIdentifier = '';
   String? error;
   int tab = 0, selected = 0, morePage = 0;
+  bool _questsVisited = false;
   int? latency;
   Set<String> favorites = {};
   bool showFavoritesOnly = false;
@@ -174,7 +176,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool _rewardAdLoading = false;
   bool _rewardAdReady = false;
   String _rewardAdError = '';
-  String _rewardAdResponse = '';
+  Completer<bool>? _rewardAdResult;
 
   @override
   void initState() {
@@ -693,15 +695,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
-      child: SafeArea(child: IndexedStack(index: tab, children: [dashboard(), profilePage(), settingsPage()])),
+      child: SafeArea(child: IndexedStack(index: tab, children: [dashboard(), profilePage(), settingsPage(), _questsVisited ? questsPage() : const SizedBox.shrink()])),
     ),
     bottomNavigationBar: NavigationBar(
       height: 74, backgroundColor: panel, indicatorColor: cyan.withOpacity(.18), elevation: 0,
-      selectedIndex: tab, onDestinationSelected: (v) => setState(() => tab = v),
+      selectedIndex: tab, onDestinationSelected: (v) => setState(() {
+        tab = v;
+        if (v == 3) _questsVisited = true;
+      }),
       destinations: [
         NavigationDestination(icon: Icon(Icons.power_settings_new_rounded), label: 'Подключение'),
         NavigationDestination(icon: Icon(Icons.shopping_bag_outlined), label: 'Покупка'),
         NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Настройки'),
+        NavigationDestination(icon: Icon(Icons.emoji_events_outlined), selectedIcon: Icon(Icons.emoji_events_rounded), label: 'Квесты'),
       ]),
   );
 
@@ -1348,13 +1354,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Future<void> _loadRewardedAd() async {
     if (_rewardAdLoading || _rewardAdReady) return;
     _rewardAdLoading = true;
-    if (mounted) setState(() { _rewardAdError = ''; _rewardAdResponse = 'Запрашиваем Rewarded Video в Start.io…'; });
+    if (mounted) setState(() => _rewardAdError = '');
     try {
       final ad = await _startAppSdk.loadRewardedVideoAd(
-        onAdDisplayed: () {
-          if (mounted) setState(() => _rewardAdResponse = 'Рекламный ролик Start.io показан.');
-        },
         onAdNotDisplayed: () {
+          _completeAd(false);
           _rewardedAd?.dispose();
           _rewardedAd = null;
           if (mounted) setState(() {
@@ -1365,27 +1369,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           _loadRewardedAd();
         },
         onAdHidden: () {
+          _completeAd(false);
           _rewardedAd?.dispose();
           _rewardedAd = null;
           if (mounted) setState(() {
             _rewardAdReady = false;
             _rewardAdLoading = false;
-            _rewardAdResponse = 'Ролик закрыт.';
           });
           _loadRewardedAd();
         },
-        onVideoCompleted: () {
-          if (!mounted) return;
-          setState(() {
-            _rewardAdResponse = 'Start.io сообщил о полном просмотре. Начисление времени пока ожидает серверной проверки.';
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Просмотр завершён. Начисление 2 часов подключим после серверной проверки.'),
-              duration: Duration(seconds: 5),
-            ),
-          );
-        },
+        onVideoCompleted: () => _completeAd(true),
       );
       if (!mounted) {
         ad.dispose();
@@ -1396,7 +1389,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         _rewardAdReady = true;
         _rewardAdLoading = false;
         _rewardAdError = '';
-        _rewardAdResponse = 'Start.io: рекламный ролик готов к показу.';
       });
     } catch (e) {
       if (!mounted) return;
@@ -1404,38 +1396,49 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         _rewardAdLoading = false;
         _rewardAdReady = false;
         _rewardAdError = 'Start.io: ${humanizeError(e)}';
-        _rewardAdResponse = 'Проверьте App ID, доступность рекламы и подключение к интернету.';
       });
     }
   }
 
-  Future<void> _showRewardedAd() async {
-    final ad = _rewardedAd;
+  void _completeAd(bool watched) {
+    final pending = _rewardAdResult;
+    _rewardAdResult = null;
+    if (pending != null && !pending.isCompleted) pending.complete(watched);
+  }
+
+  /// Shows the Start.io rewarded video and resolves true only when it played to the end.
+  Future<bool> _showRewardedAd() async {
+    var ad = _rewardedAd;
     if (ad == null) {
       await _loadRewardedAd();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Реклама загружается. Попробуйте ещё раз через несколько секунд.')),
-        );
-      }
-      return;
+      ad = _rewardedAd;
     }
+    if (ad == null) {
+      _notify(_rewardAdError.isNotEmpty ? 'Реклама недоступна: $_rewardAdError' : 'Реклама ещё загружается. Повторите через несколько секунд.');
+      return false;
+    }
+    final pending = Completer<bool>();
+    _rewardAdResult = pending;
     setState(() {
       _rewardedAd = null;
       _rewardAdReady = false;
-      _rewardAdResponse = 'Открываем Rewarded Video…';
     });
     try {
       final shown = await ad.show();
-      if (!shown && mounted) {
-        setState(() => _rewardAdError = 'Start.io не подтвердил показ ролика.');
-      }
+      if (!shown && mounted) setState(() => _rewardAdError = 'Start.io не подтвердил показ ролика.');
     } catch (e) {
       if (mounted) setState(() => _rewardAdError = 'Ошибка показа Start.io: ${humanizeError(e)}');
+      _completeAd(false);
     } finally {
       ad.dispose();
       if (mounted) _loadRewardedAd();
     }
+    return pending.future.timeout(const Duration(minutes: 3), onTimeout: () => false);
+  }
+
+  void _notify(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget accessPage() => ListView(padding: const EdgeInsets.fromLTRB(20, 4, 20, 22), children: [
@@ -1505,32 +1508,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     const SizedBox(height: 14),
     _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.13), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.play_circle_outline_rounded, color: cyan, size: 24)),
+        Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.13), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.card_giftcard_rounded, color: cyan, size: 23)),
         const SizedBox(width: 11),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('БЕСПЛАТНЫЙ ДОСТУП ЗА РЕКЛАМУ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const Text('КВЕСТЫ ЗА ДОСТУП', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7)),
           const SizedBox(height: 4),
-          Text('План: 2 часа за просмотр, до 3 роликов в сутки.', style: TextStyle(color: muted, fontSize: 10)),
+          Text('Ролик, ежедневный вход, друзья — часы и дни подписки бесплатно.', style: TextStyle(color: muted, fontSize: 10)),
         ])),
         Icon(_rewardAdReady ? Icons.check_circle_rounded : Icons.hourglass_top_rounded, color: _rewardAdReady ? const Color(0xFF8EB9A5) : muted, size: 19),
       ]),
       const SizedBox(height: 12),
-      Text('Реклама предоставляется Start.io. После полного просмотра приложение получает событие завершения; начисление 2 часов пока отключено до серверной проверки награды.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
-      const SizedBox(height: 10),
       SizedBox(width: double.infinity, child: FilledButton.icon(
-        onPressed: _rewardAdReady ? _showRewardedAd : null,
-        icon: Icon(Icons.ondemand_video_rounded, size: 18),
-        label: Text(_rewardAdReady ? 'ПОСМОТРЕТЬ РЕКЛАМУ' : _rewardAdLoading ? 'ЗАГРУЖАЕМ РЕКЛАМУ…' : 'РЕКЛАМА ПОКА НЕДОСТУПНА'),
+        onPressed: () => setState(() { tab = 3; _questsVisited = true; }),
+        icon: const Icon(Icons.emoji_events_rounded, size: 18),
+        label: const Text('ОТКРЫТЬ КВЕСТЫ'),
       )),
-      if (_rewardAdError.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Причина: $_rewardAdError', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
-          if (_rewardAdResponse.isNotEmpty) Text('Ответ сервера: $_rewardAdResponse', maxLines: 5, overflow: TextOverflow.ellipsis, style: TextStyle(color: muted.withOpacity(.78), fontSize: 12, height: 1.3)),
-        ])),
-      if (!_rewardAdReady && !_rewardAdLoading)
-        Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _loadRewardedAd, child: const Text('Повторить загрузку'))),
     ])),
-
     if (guest) ...[
       const SizedBox(height: 10),
       _surface(Row(children: [Icon(Icons.card_giftcard_rounded, color: cyan), const SizedBox(width: 10), Expanded(child: Text('Сейчас используется гостевой доступ. Войдите в аккаунт, чтобы управлять подпиской и покупками.', style: TextStyle(color: muted, fontSize: 11)))])),
@@ -1539,6 +1532,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   ]);
 
   Widget profilePage() => AccountCenter(email: accountEmail, guest: guest, connected: connected, hasSubscription: !guest && servers.isNotEmpty, onAccountChanged: refresh);
+
+  Widget questsPage() => QuestsPage(showRewardedAd: _showRewardedAd, onGranted: refresh);
 
 
   Widget morePagePage() {

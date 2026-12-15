@@ -122,6 +122,29 @@ object Api {
         return JSONObject(text).optJSONArray("orders") ?: JSONArray()
     }
 
+    /** GET /api/quests -> quest list with bonus usage for the current account or install. */
+    fun quests(token: String?, headers: Map<String, String>): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/quests", "GET", token, headers)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить квесты (" + c.responseCode + ")")
+        return JSONObject(text)
+    }
+
+    /** POST /api/quests/claim -> extend the subscription for the finished quest. */
+    fun claimQuest(token: String?, headers: Map<String, String>, questId: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/quests/claim", "POST", token, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("quest_id", questId).toString().toByteArray()) }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось начислить бонус (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
     /** GET /api/auth/me -> authenticated user profile. */
     fun currentUserEmail(token: String): String {
         val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)

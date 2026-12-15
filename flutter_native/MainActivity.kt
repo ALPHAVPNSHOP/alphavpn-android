@@ -84,6 +84,26 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) { runOnUiThread { result.error("LOGIN", e.message, null) } }
                 }.start()
                 "account_identity" -> result.success(NativeApi.accountIdentity(this))
+                "quests_list" -> Thread {
+                    try {
+                        val value = NativeApi.quests(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("QUESTS", e.message, null) } }
+                }.start()
+                "quest_claim" -> Thread {
+                    try {
+                        val value = NativeApi.claimQuest(this, call.argument<String>("quest_id") ?: "")
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("QUEST_CLAIM", e.message, null) } }
+                }.start()
+                "share_text" -> {
+                    try {
+                        val text = call.argument<String>("text") ?: ""
+                        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                        startActivity(Intent.createChooser(send, "Поделиться AlphaVPN").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    } catch (e: Exception) { result.error("SHARE", "Не удалось открыть меню «Поделиться»", null) }
+                }
                 "onboarding_seen" -> result.success(NativeApi.onboardingSeen(this))
                 "onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(this); result.success(true) }
                 "verification_link" -> {
