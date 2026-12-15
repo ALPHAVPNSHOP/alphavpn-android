@@ -46,10 +46,16 @@ object NativeApi {
     }
 
     fun quests(context: Context): Map<String, Any?> =
-        jsonMap(Api.quests(prefs(context).getString("token", null), deviceHeaders(context)))
+        jsonMap(Api.quests(prefs(context).getString("token", null), questHeaders(context)))
 
     fun claimQuest(context: Context, questId: String): Map<String, Any?> =
-        jsonMap(Api.claimQuest(prefs(context).getString("token", null), deviceHeaders(context), questId))
+        jsonMap(Api.claimQuest(prefs(context).getString("token", null), questHeaders(context), questId))
+
+    /** Guests are identified by their trial pair, which the backend hashes into guest_trials. */
+    private fun questHeaders(context: Context): Map<String, String> {
+        val identity = GuestIdentity.getOrCreate(context)
+        return deviceHeaders(context) + mapOf("x-install-id" to identity.installId, "x-access-key" to identity.accessKey)
+    }
 
     private fun jsonValue(value: Any?): Any? = when (value) {
         null, JSONObject.NULL -> null
