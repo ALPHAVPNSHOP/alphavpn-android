@@ -188,6 +188,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (!mounted || e is! Map) return;
       final active = e['connected'] == true;
       final pending = e['connecting'] == true;
+      final imported = e['importedSubscription'] != null;
       if (active) {
         startSessionClock();
         // Measure the selected endpoint after Android confirms the tunnel is active.
@@ -203,6 +204,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (e['emailVerified'] == true) tab = 1;
         if (e['error'] != null) error = e['error'].toString();
       });
+      if (imported) {
+        // A subscription link arrived from the site cabinet: reload it and show the dashboard.
+        run(() async {
+          await refresh();
+          if (mounted) setState(() => tab = 0);
+        });
+      }
     }, onError: (Object e) {
       if (mounted) setState(() { connected = false; connecting = false; error = 'Ошибка связи с VPN-службой: ${humanizeError(e)}'; });
     });

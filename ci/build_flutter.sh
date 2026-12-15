@@ -83,8 +83,12 @@ if 'android:scheme="alphavpn"' not in s:
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="alphavpn" android:host="email-verified" />
+                <data android:scheme="alphavpn" android:host="add" />
             </intent-filter>
         </activity>''', 1)
+elif 'android:host="add"' not in s:
+    s = s.replace('<data android:scheme="alphavpn" android:host="email-verified" />',
+                  '<data android:scheme="alphavpn" android:host="email-verified" />\n                <data android:scheme="alphavpn" android:host="add" />', 1)
 # Start.io publisher App ID. Keep automatic splash and return ads disabled;
 # only the user-initiated Rewarded Video flow is used by the Flutter UI.
 startio_ads = """<meta-data

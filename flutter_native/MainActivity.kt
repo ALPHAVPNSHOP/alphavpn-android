@@ -4,6 +4,7 @@ import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.content.Intent
 import android.net.VpnService
 import androidx.annotation.NonNull
@@ -226,6 +227,23 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Cold start from a link: remember the subscription before Flutter reads prefs.
+        importSubscription(intent?.data)
+    }
+
+    private fun importSubscription(uri: android.net.Uri?): Boolean {
+        if (uri?.scheme != "alphavpn" || uri.host != "add") return false
+        val url = uri.getQueryParameter("url")?.trim().orEmpty()
+        if (!url.startsWith("https://") && !url.startsWith("http://")) return false
+        getSharedPreferences("alphavpn", MODE_PRIVATE).edit()
+            .putString("imported_sub_url", url).apply()
+        AppEventLog.record(this, "ПОДПИСКА", "Подписка добавлена из личного кабинета")
+        events?.success(mapOf("importedSubscription" to url))
+        return true
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -235,6 +253,7 @@ class MainActivity : FlutterActivity() {
                 .putBoolean("email_verified_pending", true).apply()
             events?.success(mapOf("emailVerified" to true))
         }
+        if (importSubscription(data)) intent.data = null
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

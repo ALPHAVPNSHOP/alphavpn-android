@@ -137,11 +137,12 @@ object NativeApi {
     fun refresh(context: Context): Map<String, Any?> {
         val p = prefs(context)
         val token = p.getString("token", null)
-        val guest = token == null && p.getBoolean("guest_mode", false)
-        if (token == null && !guest) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
+        val imported = p.getString("imported_sub_url", null)
+        val guest = token == null && imported == null && p.getBoolean("guest_mode", false)
+        if (token == null && !guest && imported == null) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
         val headers = deviceHeaders(context)
-        val accountEmail = if (guest) "" else try {
-            Api.currentUserEmail(token!!).also { p.edit().putString("email", it).apply() }
+        val accountEmail = if (token == null) p.getString("email", "") ?: "" else try {
+            Api.currentUserEmail(token).also { p.edit().putString("email", it).apply() }
         } catch (e: ApiException) {
             if (e.message == "SESSION") {
                 logout(context)
@@ -149,7 +150,14 @@ object NativeApi {
             }
             p.getString("email", "") ?: ""
         }
-        val info = if (guest) {
+        val info = if (imported != null) {
+            try {
+                Api.fetchSubscription(imported, headers)
+            } catch (e: ApiException) {
+                p.edit().remove("imported_sub_url").apply()
+                throw ApiException("Ссылка подписки недействительна. Скопируйте новую в личном кабинете.")
+            }
+        } else if (guest) {
             val cached = GuestIdentity.getSubscriptionUrl(context)
             if (cached == null) {
                 val identity = GuestIdentity.getOrCreate(context)
@@ -200,7 +208,8 @@ object NativeApi {
 
     fun logout(context: Context) {
         disconnect(context)
-        prefs(context).edit().remove("token").remove("email").putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
+        prefs(context).edit().remove("token").remove("email").remove("imported_sub_url")
+            .putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
     }
 
     fun connect(context: Context, config: String) {
