@@ -54,11 +54,31 @@ object NativeApi {
     fun applyReferral(context: Context, code: String): Map<String, Any?> =
         jsonMap(Api.applyReferral(prefs(context).getString("token", null), questHeaders(context), code))
 
-    /** Guests are identified by their trial pair, which the backend hashes into guest_trials. */
-    private fun questHeaders(context: Context): Map<String, String> {
+    /** Discount for a trial that is ending; null when there is nothing to offer. */
+    fun trialOffer(context: Context): Map<String, Any?>? {
+        val payload = Api.trialOffer(prefs(context).getString("token", null), apiHeaders(context))
+        val offer = payload.optJSONObject("offer") ?: return null
+        return jsonMap(offer)
+    }
+
+    /** Fire-and-forget funnel event; analytics must never block or break a user action. */
+    fun track(context: Context, kind: String, value: Double = 0.0, detail: String = "") {
+        val headers = try { apiHeaders(context) } catch (e: Exception) { return }
+        Thread {
+            try { Api.analyticsEvent(headers, kind, value, detail) } catch (_: Exception) {}
+        }.start()
+    }
+
+    /** Pulls the server message queue now instead of waiting for the background worker. */
+    fun pushSync(context: Context): Int = try { PushClient.sync(context) } catch (e: Exception) { 0 }
+
+    /** Headers that identify this install to the API for guest-only endpoints. */
+    fun apiHeaders(context: Context): Map<String, String> {
         val identity = GuestIdentity.getOrCreate(context)
         return deviceHeaders(context) + mapOf("x-install-id" to identity.installId, "x-access-key" to identity.accessKey)
     }
+
+    private fun questHeaders(context: Context): Map<String, String> = apiHeaders(context)
 
     private fun jsonValue(value: Any?): Any? = when (value) {
         null, JSONObject.NULL -> null

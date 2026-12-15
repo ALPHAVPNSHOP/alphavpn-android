@@ -58,11 +58,13 @@ class _QuestsPageState extends State<QuestsPage> {
   int _streakBonus = 0;
   int _resetIn = 0;
   Map<String, dynamic> _referral = const {};
+  Map<String, dynamic> _offer = const {};
   List<Map<String, dynamic>> _quests = const [];
 
   @override
   void initState() {
     super.initState();
+    _questsChannel.invokeMethod('analytics', {'kind': 'screen_quests'}).catchError((_) => null);
     _load();
   }
 
@@ -85,9 +87,32 @@ class _QuestsPageState extends State<QuestsPage> {
         _loading = false;
       });
       await _consumePendingInvite();
+      await _loadOffer();
     } catch (e) {
       if (mounted) setState(() { _loading = false; _error = _errorText(e); });
     }
+  }
+
+  /// A personal discount appears when the guest trial is about to end.
+  Future<void> _loadOffer() async {
+    Map<String, dynamic>? offer;
+    try {
+      offer = await _questsChannel.invokeMapMethod<String, dynamic>('trial_offer');
+    } catch (_) {}
+    if (!mounted) return;
+    final code = offer?['code']?.toString() ?? '';
+    setState(() => _offer = code.isEmpty ? const {} : offer!);
+    if (code.isNotEmpty) {
+      _questsChannel.invokeMethod('analytics', {'kind': 'paywall_view', 'detail': code}).catchError((_) => null);
+    }
+  }
+
+  Future<void> _openOffer() async {
+    final url = _offer['url']?.toString() ?? '';
+    if (url.isEmpty) return;
+    try {
+      await _questsChannel.invokeMethod('open_url', {'url': url});
+    } catch (_) {}
   }
 
   /// A shared alphavpn://ref link leaves its code in prefs; offer to apply it once.
@@ -133,7 +158,7 @@ class _QuestsPageState extends State<QuestsPage> {
   Future<void> _shareInvite() async {
     final code = _referral['code']?.toString() ?? '';
     if (code.isEmpty) return;
-    final link = _referral['link']?.toString() ?? 'alphavpn://ref?code=$code';
+    final link = _referral['link']?.toString() ?? 'https://alphavpnshop.ru/ref/$code';
     await _questsChannel.invokeMethod('share_text', {
       'text': 'AlphaVPN — быстрый VPN без рекламы и логов. Скачай https://alphavpnshop.ru/download/ '
           'и введи мой код $code в разделе «Квесты» — друг получит день бесплатно.\n$link',
@@ -223,6 +248,8 @@ class _QuestsPageState extends State<QuestsPage> {
           const SizedBox(height: 15),
           _summary(),
           const SizedBox(height: 12),
+          _offerCard(),
+          if (_offer.isNotEmpty) const SizedBox(height: 12),
           _referralCard(),
           if (_referral.isNotEmpty) const SizedBox(height: 12),
           if (_error.isNotEmpty) _errorCard(),
@@ -291,6 +318,45 @@ class _QuestsPageState extends State<QuestsPage> {
           Text('Лимиты обнулятся через ${_hours(_resetIn)} (в 00:00 по Москве)',
               style: TextStyle(color: _text.withOpacity(.75), fontSize: 11)),
         ],
+      ]),
+    );
+  }
+
+  Widget _offerCard() {
+    if (_offer.isEmpty) return const SizedBox.shrink();
+    final percent = (_offer['percent'] as num?)?.toInt() ?? 0;
+    final code = _offer['code']?.toString() ?? '';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(_panel, _accent, .18)!, _panel]),
+        border: Border.all(color: _accent.withOpacity(.4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.local_offer_rounded, color: _accent, size: 19),
+          const SizedBox(width: 8),
+          Expanded(child: Text('ПРОБНЫЙ ПЕРИОД ЗАКАНЧИВАЕТСЯ',
+              style: TextStyle(color: _text, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .8))),
+        ]),
+        const SizedBox(height: 8),
+        Text('Скидка $percent% на любой тариф — только для вас. Код действует 48 часов.',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: _accent.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+            child: Text(code, style: TextStyle(color: _accent, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+          ),
+          const Spacer(),
+          FilledButton(
+            onPressed: _openOffer,
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10)),
+            child: Text('ПРОДЛИТЬ −$percent%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+          ),
+        ]),
       ]),
     );
   }

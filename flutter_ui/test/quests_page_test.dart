@@ -24,7 +24,10 @@ void main() {
   late List<MethodCall> calls;
 
   void mock(List<Map<String, dynamic>> quests,
-      {Map<String, dynamic>? claim, Map<String, dynamic> extra = const {}, String pendingCode = ''}) {
+      {Map<String, dynamic>? claim,
+      Map<String, dynamic> extra = const {},
+      String pendingCode = '',
+      Map<String, dynamic>? offer}) {
     calls = [];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call);
@@ -40,6 +43,8 @@ void main() {
           };
         case 'take_ref_code':
           return pendingCode;
+        case 'trial_offer':
+          return offer;
         case 'quest_claim':
           return claim ?? {'ok': true, 'granted_seconds': 7200, 'granted_label': '2 часа'};
         default:
@@ -56,6 +61,25 @@ void main() {
     ));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('shows the trial discount banner when the backend offers one', (tester) async {
+    mock([_quest('daily', 'Заходить каждый день')], offer: {
+      'code': 'AVTRIAL30',
+      'percent': 30,
+      'expires_at': '2026-12-20T00:00:00',
+      'url': 'https://alphavpnshop.ru/?promo=AVTRIAL30#pricing',
+    });
+    await pumpPage(tester);
+    expect(find.text('AVTRIAL30'), findsOneWidget);
+    expect(find.text('ПРОДЛИТЬ −30%'), findsOneWidget);
+  });
+
+  testWidgets('hides the discount banner without an offer', (tester) async {
+    mock([_quest('daily', 'Заходить каждый день')]);
+    await pumpPage(tester);
+    expect(find.text('ПРОДЛИТЬ −30%'), findsNothing);
+    expect(find.text('ПРОБНЫЙ ПЕРИОД ЗАКАНЧИВАЕТСЯ'), findsNothing);
+  });
 
   testWidgets('renders quests and the daily bonus counter', (tester) async {
     mock([_quest('daily', 'Заходить каждый день'), _quest('telegram', 'Подписаться на канал', available: false, reason: 'Уже выполнено', used: 1, once: true)]);

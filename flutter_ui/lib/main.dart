@@ -184,6 +184,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _loadRewardedAd();
     _loadAutoConnect();
     _loadTunnelSettings();
+    native.invokeMethod('analytics', {'kind': 'app_open'}).catchError((_) => null);
     syncRemoteConfig();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
@@ -566,7 +567,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     await native.invokeMethod('login', {'email': email.text.trim(), 'password': password.text});
     await refresh();
   });
-  Future<void> activateGuest() => run(() async { await native.invokeMethod('guest'); if (mounted) setState(() { guest = true; loggedOut = false; }); await refresh(); });
+  Future<void> activateGuest() => run(() async {
+        await native.invokeMethod('guest');
+        native.invokeMethod('analytics', {'kind': 'trial_start'}).catchError((_) => null);
+        if (mounted) setState(() { guest = true; loggedOut = false; });
+        await refresh();
+      });
   Future<void> retryGuest() => run(() async { await refresh(); });
   Future<void> logout() => run(() async {
     await native.invokeMethod('logout');
@@ -597,6 +603,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final pending = status['connecting'] == true;
       if (active) {
         startSessionClock();
+        native.invokeMethod('analytics', {'kind': 'connect_ok'}).catchError((_) => null);
         if (mounted) setState(() { connected = true; connecting = false; });
         return;
       }

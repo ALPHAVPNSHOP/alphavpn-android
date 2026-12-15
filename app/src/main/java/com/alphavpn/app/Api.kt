@@ -160,6 +160,51 @@ object Api {
         return JSONObject(text)
     }
 
+    /** POST /api/analytics/event -> funnel event for the growth dashboard. */
+    fun analyticsEvent(headers: Map<String, String>, kind: String, value: Double, detail: String) {
+        val c = open(BuildConfig.BASE_URL + "/api/analytics/event", "POST", null, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        val body = JSONObject().put("kind", kind).put("value", value)
+        if (detail.isNotEmpty()) body.put("detail", detail)
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
+        readBody(c)
+    }
+
+    /** GET /api/push/pending -> messages the server has not shown to this install yet. */
+    fun pushPending(token: String?, headers: Map<String, String>): List<PushClient.Message> {
+        val c = open(BuildConfig.BASE_URL + "/api/push/pending", "GET", token, headers)
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) throw ApiException("Сообщения недоступны (" + c.responseCode + ")")
+        val array = JSONObject(text).optJSONArray("messages") ?: JSONArray()
+        return (0 until array.length()).mapNotNull { index ->
+            val item = array.optJSONObject(index) ?: return@mapNotNull null
+            val id = item.optInt("id", 0)
+            val title = item.optString("title", "")
+            val body = item.optString("body", "")
+            if (id == 0 || title.isBlank()) null else PushClient.Message(id, title, body)
+        }
+    }
+
+    /** POST /api/push/seen -> mark delivered messages so they are not shown twice. */
+    fun pushSeen(token: String?, headers: Map<String, String>, ids: List<Int>) {
+        val c = open(BuildConfig.BASE_URL + "/api/push/seen", "POST", token, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        val array = JSONArray().apply { ids.forEach { put(it) } }
+        c.outputStream.use { it.write(JSONObject().put("ids", array).toString().toByteArray()) }
+        readBody(c)
+    }
+
+    /** GET /api/growth/trial-offer -> personal discount while the guest trial is ending. */
+    fun trialOffer(token: String?, headers: Map<String, String>): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/growth/trial-offer", "GET", token, headers)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("Нужен идентификатор устройства")
+        if (c.responseCode !in 200..299) throw ApiException("Предложение недоступно (" + c.responseCode + ")")
+        return JSONObject(text)
+    }
+
     /** GET /api/auth/me -> authenticated user profile. */
     fun currentUserEmail(token: String): String {
         val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)

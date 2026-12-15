@@ -11,7 +11,7 @@ mkdir -p "$FLUTTER_DIR/android"
 cp -a "$TMP/app/android/." "$FLUTTER_DIR/android/"
 KOTLIN="$FLUTTER_DIR/android/app/src/main/kotlin/com/alphavpn/app"
 mkdir -p "$KOTLIN"
-for f in Api.kt GuestIdentity.kt CrashLog.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt; do
+for f in Api.kt GuestIdentity.kt CrashLog.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt PushClient.kt PushWorker.kt; do
   cp "$ROOT/app/src/main/java/com/alphavpn/app/$f" "$KOTLIN/$f"
 done
 cp "$ROOT/flutter_native/MainActivity.kt" "$KOTLIN/MainActivity.kt"
@@ -170,6 +170,8 @@ if kts:
             g += "\ndependencies {\n    " + dep + "\n}\n"
     if "com.startapp:inapp-sdk" not in g:
         g = add_dependency(g, 'implementation("com.startapp:inapp-sdk:5.5.2")')
+    if "androidx.work:work-runtime-ktx" not in g:
+        g = add_dependency(g, 'implementation("androidx.work:work-runtime-ktx:2.9.1")')
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
@@ -189,6 +191,8 @@ else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
     if "com.startapp:inapp-sdk" not in g:
         g = add_dependency(g, "implementation 'com.startapp:inapp-sdk:5.5.2'")
+    if "androidx.work:work-runtime-ktx" not in g:
+        g = add_dependency(g, "implementation 'androidx.work:work-runtime-ktx:2.9.1'")
 if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     if kts:
         signing = """
@@ -272,6 +276,7 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
     echo "WARNING: release APK is signed with the debug key" >&2
   fi
   flutter build apk --release --no-shrink \
+    --target-platform android-arm64 \
     --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
     --build-number="${ALPHAVPN_VERSION_CODE:-19}"
 else

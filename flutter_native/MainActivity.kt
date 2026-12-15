@@ -105,6 +105,24 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.success(value) }
                     } catch (e: Exception) { runOnUiThread { result.error("REFERRAL", e.message, null) } }
                 }.start()
+                "trial_offer" -> Thread {
+                    try {
+                        val value = NativeApi.trialOffer(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.success(null) } }
+                }.start()
+                "analytics" -> {
+                    NativeApi.track(
+                        this,
+                        call.argument<String>("kind") ?: "",
+                        call.argument<Number>("value")?.toDouble() ?: 0.0,
+                        call.argument<String>("detail") ?: "",
+                    )
+                    result.success(true)
+                }
+                "push_sync" -> Thread {
+                    runOnUiThread { result.success(NativeApi.pushSync(this)) }
+                }.start()
                 "take_ref_code" -> {
                     val prefs = getSharedPreferences("alphavpn", MODE_PRIVATE)
                     val code = prefs.getString("pending_ref_code", "").orEmpty()
@@ -269,6 +287,8 @@ class MainActivity : FlutterActivity() {
         captureInviteCode(intent?.data)
         QuestReminder.markOpenedToday(this)
         QuestReminder.schedule(this)
+        PushWorker.schedule(this)
+        PushWorker.syncNow(this)
         initAds()
     }
 
