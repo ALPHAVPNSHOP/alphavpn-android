@@ -80,6 +80,7 @@ jobs:
           ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
           ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
           ALPHAVPN_VERSION_NAME: "3.7.0"
+          ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
         run: |
           set -euo pipefail
           chmod +x ci/build_flutter.sh

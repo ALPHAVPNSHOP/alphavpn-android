@@ -1354,6 +1354,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Future<void> _loadRewardedAd() async {
     if (_rewardAdLoading || _rewardAdReady) return;
     _rewardAdLoading = true;
+    var configured = false;
+    try {
+      configured = await native.invokeMethod<bool>('ads_available') ?? false;
+    } catch (_) {}
+    if (!configured) {
+      if (mounted) setState(() {
+        _rewardAdLoading = false;
+        _rewardAdReady = false;
+        _rewardAdError = 'Реклама не подключена: в сборке нет App ID Start.io';
+      });
+      return;
+    }
     if (mounted) setState(() => _rewardAdError = '');
     try {
       final ad = await _startAppSdk.loadRewardedVideoAd(

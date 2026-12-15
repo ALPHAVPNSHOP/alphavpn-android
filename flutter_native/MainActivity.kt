@@ -84,6 +84,7 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Exception) { runOnUiThread { result.error("LOGIN", e.message, null) } }
                 }.start()
                 "account_identity" -> result.success(NativeApi.accountIdentity(this))
+                "ads_available" -> result.success(startAppAppId().isNotEmpty())
                 "quests_list" -> Thread {
                     try {
                         val value = NativeApi.quests(this)
@@ -309,6 +310,13 @@ class MainActivity : FlutterActivity() {
             pendingConfig = null
         }
     }
+
+    /** Start.io App ID from the manifest placeholder; empty when the build has none. */
+    private fun startAppAppId(): String = try {
+        val info = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
+        val value = info.metaData?.getString("com.startapp.sdk.APPLICATION_ID").orEmpty().trim()
+        if (value == "0") "" else value
+    } catch (e: Exception) { "" }
 
     companion object {
         private const val REQUEST_VPN = 7412

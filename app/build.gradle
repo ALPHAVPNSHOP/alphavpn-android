@@ -25,6 +25,8 @@ android {
         versionName "2.0.7"
         buildConfigField "String", "BASE_URL", "\"https://alphavpnshop.ru\""
         buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"
+        // Start.io App ID comes from -PSTARTAPP_APP_ID / ORG_GRADLE_PROJECT_STARTAPP_APP_ID.
+        manifestPlaceholders = [startappAppId: (project.findProperty("STARTAPP_APP_ID") ?: System.getenv("STARTAPP_APP_ID") ?: "0")]
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
 
