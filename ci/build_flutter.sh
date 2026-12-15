@@ -118,6 +118,12 @@ kts = gradle.suffix == ".kts"
 _vc = os.environ.get("ALPHAVPN_VERSION_CODE") or "19"
 _vn = os.environ.get("ALPHAVPN_VERSION_NAME") or "3.5.0"
 
+def add_dependency(text, dep):
+    if re.search(r'(?m)^\s*dependencies\s*\{', text):
+        return add_inside(text, "dependencies", dep)
+    return text + "\ndependencies {\n    " + dep + "\n}\n"
+
+
 def add_inside(text, block, addition):
     m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
     if not m:
@@ -148,14 +154,14 @@ if kts:
         g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\s*debug\s*\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
     if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig = true }')
-    if "com.startapp:inapp-sdk" not in g:
-        g = add_inside(g, "dependencies", 'implementation("com.startapp:inapp-sdk:5.5.2")')
     if 'fileTree(mapOf("dir" to "libs"' not in g:
         dep = 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))'
         if re.search(r'(?m)^\s*dependencies\s*\{', g):
             g = add_inside(g, "dependencies", dep)
         else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
+    if "com.startapp:inapp-sdk" not in g:
+        g = add_dependency(g, 'implementation("com.startapp:inapp-sdk:5.5.2")')
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
@@ -167,14 +173,14 @@ else:
         g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
     if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig true }')
-    if "com.startapp:inapp-sdk" not in g:
-        g = add_inside(g, "dependencies", "implementation 'com.startapp:inapp-sdk:5.5.2'")
     if 'fileTree(dir: "libs"' not in g:
         dep = 'implementation fileTree(dir: "libs", include: ["*.aar"])'
         if re.search(r'(?m)^\s*dependencies\s*\{', g):
             g = add_inside(g, "dependencies", dep)
         else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
+    if "com.startapp:inapp-sdk" not in g:
+        g = add_dependency(g, "implementation 'com.startapp:inapp-sdk:5.5.2'")
 if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     if kts:
         signing = """
