@@ -137,6 +137,22 @@ class MainActivity : FlutterActivity() {
                     NativeApi.saveFavorites(this, values)
                     result.success(true)
                 }
+                "app_version" -> result.success(NativeApi.appVersion(this))
+                "dns_get" -> result.success(NativeApi.dnsServers(this))
+                "dns_set" -> {
+                    NativeApi.setDnsServers(this, call.argument<String>("value") ?: "")
+                    result.success(true)
+                }
+                "open_url" -> {
+                    try {
+                        val url = call.argument<String>("url") ?: ""
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("OPEN_URL", "Не удалось открыть ссылку", null)
+                    }
+                }
                 "ipv6_get" -> result.success(NativeApi.ipv6Enabled(this))
                 "ipv6_set" -> {
                     NativeApi.setIpv6(this, call.argument<Boolean>("enabled") == true)

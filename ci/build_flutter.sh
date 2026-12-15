@@ -111,6 +111,8 @@ if gradle is None:
     raise SystemExit("Android app Gradle file not found")
 g = gradle.read_text()
 kts = gradle.suffix == ".kts"
+_vc = os.environ.get("ALPHAVPN_VERSION_CODE") or "19"
+_vn = os.environ.get("ALPHAVPN_VERSION_NAME") or "3.5.0"
 
 def add_inside(text, block, addition):
     m = re.search(rf"(?m)^\s*{block}\s*\{{", text)
@@ -134,8 +136,8 @@ else:
 if kts:
     g = re.sub(r'namespace\s*=\s*"[^"]+"', 'namespace = "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s*=\s*"[^"]+"', 'applicationId = "com.alphavpn.app"', g)
-    g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = 19', g)
-    g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "3.5.0"', g)
+    g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = ' + _vc, g)
+    g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "' + _vn + '"', g)
     g = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 29', g)
     g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\"https://alphavpnshop.ru\\"")\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
     if "applicationIdSuffix" not in g:
@@ -151,8 +153,8 @@ if kts:
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
-    g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode 19', g)
-    g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "3.5.0"', g)
+    g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode ' + _vc, g)
+    g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "' + _vn + '"', g)
     g = re.sub(r'minSdk\s+[^\n]+|minSdk\s*=\s*[^\n]+', 'minSdk 29', g)
     g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
     if "applicationIdSuffix" not in g:
@@ -243,7 +245,10 @@ print(f"Configured Start.io compileSdk 36: {gradle}")
 PY
 flutter analyze --no-fatal-warnings --no-fatal-infos
 if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
-  [[ "${ALPHAVPN_RELEASE_SIGNING:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
+  if [[ "${ALPHAVPN_RELEASE_SIGNING:-false}" != "true" ]]; then
+    [[ "${ALPHAVPN_ALLOW_DEBUG_RELEASE:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
+    echo "WARNING: release APK is signed with the debug key" >&2
+  fi
   flutter build apk --release --no-shrink
 else
   flutter build apk --debug

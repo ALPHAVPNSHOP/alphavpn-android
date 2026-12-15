@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:startapp_sdk/startapp.dart';
@@ -146,6 +148,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool showFavoritesOnly = false;
   bool killAlwaysOn = false, killLockdown = false;
   bool autoConnect = false;
+  bool maintenance = false;
+  String maintenanceMessage = '';
+  String appVersionLabel = '';
+  int appVersionCode = 0;
+  int latestVersionCode = 0;
+  bool updateAvailable = false;
+  bool updateRequired = false;
+  String updateUrl = 'https://alphavpnshop.ru/download/';
+  bool updatePromptShown = false;
   bool ipv6Enabled = false;
   bool batteryExempt = true;
   bool pingingAll = false;
@@ -171,6 +182,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _loadRewardedAd();
     _loadAutoConnect();
     _loadTunnelSettings();
+    syncRemoteConfig();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
@@ -688,6 +700,90 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  /// Pulls the release manifest and the operator config published by the admin panel.
+  Future<void> syncRemoteConfig() async {
+    final version = await _fetchJson('https://alphavpnshop.ru/download/version.json');
+    final config = await _fetchJson('https://alphavpnshop.ru/download/app-config.json');
+    if (!mounted) return;
+
+    Map<dynamic, dynamic>? info;
+    try { info = await native.invokeMethod('app_version') as Map?; } catch (_) {}
+    final currentCode = (info?['code'] as num?)?.toInt() ?? 0;
+    final currentName = info?['name']?.toString() ?? '';
+
+    final latest = (version['versionCode'] as num?)?.toInt() ?? 0;
+    final minCode = (config['minVersionCode'] as num?)?.toInt() ?? 0;
+    final dns = (config['dns'] as List?)?.map((e) => e.toString()).where((e) => e.isNotEmpty).toList() ?? const <String>[];
+    if (dns.isNotEmpty) {
+      try { await native.invokeMethod('dns_set', {'value': dns.take(4).join(',')}); } catch (_) {}
+    }
+    if (!mounted) return;
+
+    setState(() {
+      appVersionCode = currentCode;
+      appVersionLabel = currentName;
+      latestVersionCode = latest;
+      maintenance = config['maintenance'] == true;
+      maintenanceMessage = config['maintenanceMessage']?.toString() ?? '';
+      updateUrl = version['url']?.toString().isNotEmpty == true
+          ? version['url'].toString()
+          : 'https://alphavpnshop.ru/download/';
+      updateAvailable = latest > 0 && currentCode > 0 && latest > currentCode;
+      updateRequired = updateAvailable &&
+          (version['requiredUpdate'] == true || (minCode > 0 && currentCode < minCode));
+    });
+    if (updateAvailable) await showUpdateDialog();
+  }
+
+  Future<Map<String, dynamic>> _fetchJson(String url) async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+      final response = await request.close().timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return const {};
+      final body = await response.transform(utf8.decoder).join();
+      final decoded = jsonDecode(body);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : const {};
+    } catch (_) {
+      return const {};
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  Future<void> showUpdateDialog() async {
+    if (!mounted || updatePromptShown || !updateAvailable) return;
+    updatePromptShown = true;
+    final canSkip = !updateRequired;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: canSkip,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: line)),
+        title: Text(updateRequired ? 'Требуется обновление' : 'Доступно обновление',
+          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        content: Text(
+          updateRequired
+              ? 'Эта версия приложения больше не поддерживается. Установите новую, чтобы продолжить пользоваться VPN.'
+              : 'Вышла новая версия AlphaVPN. Обновление займёт пару минут.',
+          style: TextStyle(color: muted, fontSize: 14, height: 1.45),
+        ),
+        actions: [
+          if (canSkip) TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('ПОЗЖЕ')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              native.invokeMethod('open_url', {'url': updateUrl}).catchError((_) => null);
+            },
+            child: const Text('ОБНОВИТЬ'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _loadTunnelSettings() async {
     try {
       final ipv6 = await native.invokeMethod<bool>('ipv6_get') ?? false;
@@ -842,6 +938,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(height: constraints.maxHeight < 680 ? 8 : 24),
+            if (maintenance) ...[
+              _maintenanceBanner(),
+              const SizedBox(height: 12),
+            ],
             if (daysLeft != null && daysLeft! <= 3) ...[
               _expiryBanner(),
               const SizedBox(height: 12),
@@ -1049,6 +1149,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (trialExpiresAt <= 0) return null;
     final seconds = trialExpiresAt - DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return (seconds / 86400).ceil();
+  }
+
+  Widget _maintenanceBanner() {
+    final text = maintenanceMessage.trim().isEmpty
+        ? 'Идут технические работы. Подключение может быть недоступно.'
+        : maintenanceMessage.trim();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFA4B8).withOpacity(.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFA4B8).withOpacity(.45)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.construction_rounded, color: Color(0xFFFFA4B8), size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+      ]),
+    );
   }
 
   Widget _expiryBanner() {
@@ -1821,7 +1941,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       _surface(Row(children: [
         Icon(Icons.info_outline_rounded, color: muted, size: 21),
         const SizedBox(width: 11),
-        Expanded(child: Text('Версия приложения 3.5.0', style: TextStyle(color: muted, fontSize: 14))),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Версия приложения ${appVersionLabel.isEmpty ? '3.5.0' : appVersionLabel}',
+            style: TextStyle(color: muted, fontSize: 14)),
+          if (appVersionCode > 0)
+            Text('Сборка $appVersionCode${updateAvailable ? ' · доступна ${latestVersionCode}' : ''}',
+              style: TextStyle(color: muted, fontSize: 12)),
+        ])),
+        if (updateAvailable)
+          TextButton(onPressed: showUpdateDialog, child: const Text('ОБНОВИТЬ'))
+        else
+          TextButton(
+            onPressed: () async {
+              await syncRemoteConfig();
+              if (!mounted) return;
+              if (!updateAvailable) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У вас последняя версия')));
+              }
+            },
+            child: const Text('ПРОВЕРИТЬ'),
+          ),
       ])),
       const SizedBox(height: 16),
       _surface(

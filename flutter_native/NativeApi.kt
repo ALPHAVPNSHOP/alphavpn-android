@@ -212,6 +212,22 @@ object NativeApi {
         context.startService(intent)
     }
 
+    fun dnsServers(context: Context): String = prefs(context).getString("dns_servers", "") ?: ""
+
+    fun setDnsServers(context: Context, value: String) {
+        prefs(context).edit().putString("dns_servers", value.take(120)).apply()
+    }
+
+    fun appVersion(context: Context): Map<String, Any> {
+        return try {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+            mapOf("code" to code, "name" to (info.versionName ?: ""), "package" to context.packageName)
+        } catch (_: Exception) {
+            mapOf("code" to 0, "name" to "", "package" to context.packageName)
+        }
+    }
+
     fun ipv6Enabled(context: Context): Boolean = prefs(context).getBoolean("ipv6_enabled", false)
 
     fun setIpv6(context: Context, enabled: Boolean) {

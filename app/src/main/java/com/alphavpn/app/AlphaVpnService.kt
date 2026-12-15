@@ -93,12 +93,20 @@ class AlphaVpnService : VpnService() {
                 .setMtu(8500)
                 .addAddress("198.18.0.1", 30)
                 .addRoute("0.0.0.0", 0)
-                .addDnsServer("1.1.1.1")
-                .addDnsServer("8.8.8.8")
                 // Kill Switch: блокировать весь трафик при обрыве туннеля
                 .setBlocking(true)
             // Трафик самого приложения (включая сокеты Xray к серверу) идёт мимо туннеля.
             builder.addDisallowedApplication(packageName)
+            // DNS is managed from the admin panel; fall back to public resolvers.
+            val dnsServers = getSharedPreferences("alphavpn", MODE_PRIVATE)
+                .getString("dns_servers", null)
+                ?.split(',')
+                ?.map { it.trim() }
+                ?.filter { it.isNotEmpty() }
+                ?.take(4)
+                ?.ifEmpty { null }
+                ?: listOf("1.1.1.1", "8.8.8.8")
+            dnsServers.forEach { builder.addDnsServer(it) }
             // IPv6 only when the operator's servers route it; otherwise v6 stays blocked.
             val ipv6 = getSharedPreferences("alphavpn", MODE_PRIVATE).getBoolean("ipv6_enabled", false)
             if (ipv6) builder.addAddress("fd00::1", 128).addRoute("::", 0)

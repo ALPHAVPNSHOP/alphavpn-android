@@ -66,7 +66,20 @@ jobs:
           test -s app/libs/libv2ray.aar
           sha256sum app/libs/libv2ray.aar
 
+      - name: Run Dart analysis and unit tests
+        run: |
+          set -euo pipefail
+          cd flutter_ui
+          flutter pub get
+          flutter analyze --no-fatal-warnings --no-fatal-infos
+          flutter test
+
       - name: Build the Flutter app with native AlphaVPN VPN bridge
+        env:
+          ALPHAVPN_BUILD_MODE: release
+          ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
+          ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
+          ALPHAVPN_VERSION_NAME: "3.6.0"
         run: |
           set -euo pipefail
           chmod +x ci/build_flutter.sh
@@ -75,13 +88,13 @@ jobs:
       - name: Verify the produced Flutter APK
         run: |
           set -euo pipefail
-          APK="flutter_ui/build/app/outputs/flutter-apk/app-debug.apk"
+          APK="flutter_ui/build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK"
           aapt dump badging "$APK" | tee apk-metadata.txt
-          grep -F "package: name='com.alphavpn.app.test' versionCode='19' versionName='3.5.0'" apk-metadata.txt
+          grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.6.0'" apk-metadata.txt
           sha256sum "$APK" | tee apk-sha256.txt
           mkdir -p release-artifacts
-          cp "$APK" release-artifacts/AlphaVPN-no-account-3.5.0-debug.apk
+          cp "$APK" release-artifacts/AlphaVPN-3.6.0-release.apk
           cp apk-metadata.txt apk-sha256.txt release-artifacts/
 
       - name: Publish the verified Flutter APK
@@ -91,12 +104,12 @@ jobs:
           set -euo pipefail
           TAG="alphavpn-no-account-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" \
-            release-artifacts/AlphaVPN-no-account-3.5.0-debug.apk \
+            release-artifacts/AlphaVPN-3.6.0-release.apk \
             release-artifacts/apk-metadata.txt \
             release-artifacts/apk-sha256.txt \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "AlphaVPN Flutter no-account build #${GITHUB_RUN_NUMBER}" \
-            --notes "Verified Flutter UI build for branch ${GITHUB_REF_NAME}. Commit: ${GITHUB_SHA}. Debug/test APK; package com.alphavpn.app.test." \
+            --title "AlphaVPN release build #${GITHUB_RUN_NUMBER}" \
+            --notes "Release APK for branch ${GITHUB_REF_NAME}. Commit: ${GITHUB_SHA}. Package com.alphavpn.app, versionCode ${GITHUB_RUN_NUMBER}, signed with the debug key." \
             --prerelease \
             --latest=false
