@@ -157,6 +157,9 @@ if kts:
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = ' + _vc, g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "' + _vn + '"', g)
     g = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 29', g)
+    # libv2ray.aar ships every ABI; keep the one the Flutter engine is built for.
+    if not re.search(r'(?m)^\s*ndk\s*\{', g):
+        g = add_inside(g, "defaultConfig", 'ndk { abiFilters += listOf("arm64-v8a") }')
     g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\"https://alphavpnshop.ru\\"")\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
     if "applicationIdSuffix" not in g:
         g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\s*debug\s*\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
@@ -178,6 +181,9 @@ else:
     g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode ' + _vc, g)
     g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "' + _vn + '"', g)
     g = re.sub(r'minSdk\s+[^\n]+|minSdk\s*=\s*[^\n]+', 'minSdk 29', g)
+    # libv2ray.aar ships every ABI; keep the one the Flutter engine is built for.
+    if not re.search(r'(?m)^\s*ndk\s*\{', g):
+        g = add_inside(g, "defaultConfig", 'ndk { abiFilters "arm64-v8a" }')
     g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
     if "applicationIdSuffix" not in g:
         g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
