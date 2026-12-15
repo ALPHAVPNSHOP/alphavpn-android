@@ -234,6 +234,17 @@ class _AccountCenterState extends State<AccountCenter> {
         const SizedBox(height: 15),
         if (!_authorized) ...[
           _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(Icons.phone_iphone_rounded, color: _accountAccent, size: 18),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Уже есть подписка?', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13))),
+            ]),
+            const SizedBox(height: 6),
+            Text('Откройте кабинет на сайте, выберите AlphaVPN и нажмите «Добавить в AlphaVPN» — приложение войдёт в аккаунт само, пароль вводить не нужно. Эту форму используйте, только если входите вручную.',
+                style: TextStyle(color: _accountText, fontSize: 11, height: 1.35)),
+          ])),
+          const SizedBox(height: 12),
+          _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_registerMode ? 'Создать аккаунт' : 'Войти в аккаунт', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
             Text(_registerMode ? 'Регистрация AlphaVPN — один раз, чтобы управлять подпиской и платежами.' : 'Войдите, чтобы покупать и управлять подпиской.', style: TextStyle(color: _accountText, fontSize: 11)),
