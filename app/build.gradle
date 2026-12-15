@@ -25,8 +25,13 @@ android {
         versionName "2.0.7"
         buildConfigField "String", "BASE_URL", "\"https://alphavpnshop.ru\""
         buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"
-        // Start.io App ID comes from -PSTARTAPP_APP_ID / ORG_GRADLE_PROJECT_STARTAPP_APP_ID.
-        manifestPlaceholders = [startappAppId: (project.findProperty("STARTAPP_APP_ID") ?: System.getenv("STARTAPP_APP_ID") ?: "0")]
+        // Start.io App ID (public value, shipped inside the manifest). Override with
+        // -PSTARTAPP_APP_ID / ORG_GRADLE_PROJECT_STARTAPP_APP_ID for other builds.
+        // An empty override must not win over the default: an empty App ID disables ads.
+        def startAppId = (project.findProperty("STARTAPP_APP_ID") ?: "").toString().trim()
+        if (startAppId.isEmpty()) startAppId = (System.getenv("STARTAPP_APP_ID") ?: "").toString().trim()
+        if (startAppId.isEmpty()) startAppId = "211383286"
+        manifestPlaceholders = [startappAppId: startAppId]
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
     }
 
