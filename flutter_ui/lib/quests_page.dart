@@ -54,6 +54,10 @@ class _QuestsPageState extends State<QuestsPage> {
   int _bonusToday = 0;
   int _bonusTotal = 0;
   int _dayCap = 0;
+  int _streak = 0;
+  int _streakBonus = 0;
+  int _resetIn = 0;
+  Map<String, dynamic> _referral = const {};
   List<Map<String, dynamic>> _quests = const [];
 
   @override
@@ -73,12 +77,67 @@ class _QuestsPageState extends State<QuestsPage> {
         _bonusToday = (data?['bonus_seconds_today'] as num?)?.toInt() ?? 0;
         _bonusTotal = (data?['bonus_seconds_total'] as num?)?.toInt() ?? 0;
         _dayCap = (data?['day_cap_seconds'] as num?)?.toInt() ?? 0;
+        _streak = (data?['streak'] as num?)?.toInt() ?? 0;
+        _streakBonus = (data?['streak_bonus_seconds'] as num?)?.toInt() ?? 0;
+        _resetIn = (data?['day_resets_in_seconds'] as num?)?.toInt() ?? 0;
+        _referral = (data?['referral'] as Map?)?.cast<String, dynamic>() ?? const {};
         _quests = raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _loading = false;
       });
+      await _consumePendingInvite();
     } catch (e) {
       if (mounted) setState(() { _loading = false; _error = _errorText(e); });
     }
+  }
+
+  /// A shared alphavpn://ref link leaves its code in prefs; offer to apply it once.
+  Future<void> _consumePendingInvite() async {
+    String code = '';
+    try {
+      code = await _questsChannel.invokeMethod<String>('take_ref_code') ?? '';
+    } catch (_) {}
+    if (code.isEmpty || !mounted) return;
+    await _showInviteDialog(prefill: code);
+  }
+
+  Future<void> _showInviteDialog({String prefill = ''}) async {
+    final controller = TextEditingController(text: prefill);
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Код приглашения'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textCapitalization: TextCapitalization.none,
+          decoration: const InputDecoration(hintText: 'например wtpev8uy'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('Применить')),
+        ],
+      ),
+    );
+    if (code == null || code.isEmpty || !mounted) return;
+    try {
+      final result = await _questsChannel.invokeMapMethod<String, dynamic>('referral_apply', {'code': code});
+      final label = result?['invitee_label']?.toString() ?? '';
+      _notify(label.isEmpty ? 'Код применён' : 'Вам начислено $label за приглашение');
+      await widget.onGranted();
+      await _load();
+    } catch (e) {
+      _notify(_errorText(e), bad: true);
+    }
+  }
+
+  Future<void> _shareInvite() async {
+    final code = _referral['code']?.toString() ?? '';
+    if (code.isEmpty) return;
+    final link = _referral['link']?.toString() ?? 'alphavpn://ref?code=$code';
+    await _questsChannel.invokeMethod('share_text', {
+      'text': 'AlphaVPN — быстрый VPN без рекламы и логов. Скачай https://alphavpnshop.ru/download/ '
+          'и введи мой код $code в разделе «Квесты» — друг получит день бесплатно.\n$link',
+    });
   }
 
   void _notify(String message, {bool bad = false}) {
@@ -164,6 +223,8 @@ class _QuestsPageState extends State<QuestsPage> {
           const SizedBox(height: 15),
           _summary(),
           const SizedBox(height: 12),
+          _referralCard(),
+          if (_referral.isNotEmpty) const SizedBox(height: 12),
           if (_error.isNotEmpty) _errorCard(),
           if (_loading)
             Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator(color: _accent)))
@@ -212,6 +273,65 @@ class _QuestsPageState extends State<QuestsPage> {
           _signedIn ? 'Лимит дня: ${_hours(_dayCap)}. Все квесты доступны.' : 'Гостевой режим: ролик и ежедневный вход. Войдите в аккаунт, чтобы открыть остальные квесты.',
           style: TextStyle(color: _text, fontSize: 11, height: 1.35),
         ),
+        if (_streak > 0 || _streakBonus > 0) ...[
+          const SizedBox(height: 6),
+          Row(children: [
+            Icon(Icons.local_fire_department_rounded, color: _accent, size: 15),
+            const SizedBox(width: 6),
+            Expanded(child: Text(
+              _streakBonus > 0
+                  ? 'Серия: $_streak дн. подряд, сегодня бонус +${_hours(_streakBonus)}'
+                  : 'Серия: $_streak дн. подряд. На 3-й день — бонус к ежедневному входу.',
+              style: TextStyle(color: _text, fontSize: 11, height: 1.35),
+            )),
+          ]),
+        ],
+        if (_resetIn > 0) ...[
+          const SizedBox(height: 4),
+          Text('Лимиты обнулятся через ${_hours(_resetIn)} (в 00:00 по Москве)',
+              style: TextStyle(color: _text.withOpacity(.75), fontSize: 11)),
+        ],
+      ]),
+    );
+  }
+
+  Widget _referralCard() {
+    final code = _referral['code']?.toString() ?? '';
+    if (code.isEmpty) return const SizedBox.shrink();
+    final invited = (_referral['invited'] as num?)?.toInt() ?? 0;
+    final inviter = _hours((_referral['inviter_seconds'] as num?)?.toInt() ?? 0);
+    final invitee = _hours((_referral['invitee_seconds'] as num?)?.toInt() ?? 0);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
+      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _accent.withOpacity(.28))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.group_add_rounded, color: _accent, size: 19),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('ПРИГЛАСИТЕ ДРУГА', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.0))),
+          Text(invited > 0 ? 'приглашено: $invited' : '', style: TextStyle(color: _text, fontSize: 11)),
+        ]),
+        const SizedBox(height: 8),
+        Text('Вы получаете $inviter, друг — $invitee после активации пробного доступа.',
+            style: TextStyle(color: _text, fontSize: 11, height: 1.35)),
+        const SizedBox(height: 10),
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(color: _accent.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
+            child: Text(code, style: TextStyle(color: _accent, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+          ),
+          const Spacer(),
+          TextButton.icon(
+            onPressed: _shareInvite,
+            icon: const Icon(Icons.ios_share_rounded, size: 16),
+            label: const Text('Пригласить', style: TextStyle(fontSize: 12)),
+          ),
+          TextButton(
+            onPressed: () => _showInviteDialog(),
+            child: const Text('Ввести код', style: TextStyle(fontSize: 12)),
+          ),
+        ]),
       ]),
     );
   }

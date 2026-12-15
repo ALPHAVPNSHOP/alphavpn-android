@@ -99,6 +99,18 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.success(value) }
                     } catch (e: Exception) { runOnUiThread { result.error("QUEST_CLAIM", e.message, null) } }
                 }.start()
+                "referral_apply" -> Thread {
+                    try {
+                        val value = NativeApi.applyReferral(this, call.argument<String>("code") ?: "")
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("REFERRAL", e.message, null) } }
+                }.start()
+                "take_ref_code" -> {
+                    val prefs = getSharedPreferences("alphavpn", MODE_PRIVATE)
+                    val code = prefs.getString("pending_ref_code", "").orEmpty()
+                    if (code.isNotEmpty()) prefs.edit().remove("pending_ref_code").apply()
+                    result.success(code)
+                }
                 "share_text" -> {
                     try {
                         val text = call.argument<String>("text") ?: ""
@@ -254,7 +266,19 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         // Cold start from a link: remember the subscription before Flutter reads prefs.
         importSubscription(intent?.data)
+        captureInviteCode(intent?.data)
+        QuestReminder.markOpenedToday(this)
+        QuestReminder.schedule(this)
         initAds()
+    }
+
+    /** A shared invite link carries the friend's referral code; the quests page applies it. */
+    private fun captureInviteCode(uri: android.net.Uri?): Boolean {
+        if (uri?.scheme != "alphavpn" || uri.host != "ref") return false
+        val code = uri.getQueryParameter("code")?.trim().orEmpty()
+        if (!code.matches(Regex("[A-Za-z0-9]{4,16}"))) return false
+        getSharedPreferences("alphavpn", MODE_PRIVATE).edit().putString("pending_ref_code", code.lowercase()).apply()
+        return true
     }
 
     private fun importSubscription(uri: android.net.Uri?): Boolean {
@@ -296,6 +320,11 @@ class MainActivity : FlutterActivity() {
             events?.success(mapOf("emailVerified" to true))
         }
         if (importSubscription(data)) intent.data = null
+        if (captureInviteCode(data)) {
+            intent.data = null
+            events?.success(mapOf("inviteCode" to true))
+        }
+        QuestReminder.markOpenedToday(this)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

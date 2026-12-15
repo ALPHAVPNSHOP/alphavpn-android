@@ -11,7 +11,7 @@ mkdir -p "$FLUTTER_DIR/android"
 cp -a "$TMP/app/android/." "$FLUTTER_DIR/android/"
 KOTLIN="$FLUTTER_DIR/android/app/src/main/kotlin/com/alphavpn/app"
 mkdir -p "$KOTLIN"
-for f in Api.kt GuestIdentity.kt CrashLog.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt; do
+for f in Api.kt GuestIdentity.kt CrashLog.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt; do
   cp "$ROOT/app/src/main/java/com/alphavpn/app/$f" "$KOTLIN/$f"
 done
 cp "$ROOT/flutter_native/MainActivity.kt" "$KOTLIN/MainActivity.kt"
@@ -44,6 +44,11 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
+    </application>''')
+if 'com.alphavpn.app.QuestReminderReceiver' not in s:
+    s = s.replace('</application>', '''<receiver
+            android:name="com.alphavpn.app.QuestReminderReceiver"
+            android:exported="false" />
     </application>''')
 if 'com.alphavpn.app.AutoConnectReceiver' not in s:
     s = s.replace('</application>', '''<receiver
@@ -89,6 +94,9 @@ if 'android:scheme="alphavpn"' not in s:
 elif 'android:host="add"' not in s:
     s = s.replace('<data android:scheme="alphavpn" android:host="email-verified" />',
                   '<data android:scheme="alphavpn" android:host="email-verified" />\n                <data android:scheme="alphavpn" android:host="add" />', 1)
+if 'android:host="add"' in s and 'android:host="ref"' not in s:
+    s = s.replace('<data android:scheme="alphavpn" android:host="add" />',
+                  '<data android:scheme="alphavpn" android:host="add" />\n                <data android:scheme="alphavpn" android:host="ref" />', 1)
 # Start.io publisher App ID. Keep automatic splash and return ads disabled;
 # only the user-initiated Rewarded Video flow is used by the Flutter UI.
 startio_ads = """<meta-data

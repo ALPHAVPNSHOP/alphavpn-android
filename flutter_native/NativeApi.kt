@@ -51,6 +51,9 @@ object NativeApi {
     fun claimQuest(context: Context, questId: String): Map<String, Any?> =
         jsonMap(Api.claimQuest(prefs(context).getString("token", null), questHeaders(context), questId))
 
+    fun applyReferral(context: Context, code: String): Map<String, Any?> =
+        jsonMap(Api.applyReferral(prefs(context).getString("token", null), questHeaders(context), code))
+
     /** Guests are identified by their trial pair, which the backend hashes into guest_trials. */
     private fun questHeaders(context: Context): Map<String, String> {
         val identity = GuestIdentity.getOrCreate(context)

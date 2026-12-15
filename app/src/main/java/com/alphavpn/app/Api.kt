@@ -145,6 +145,21 @@ object Api {
         return JSONObject(text)
     }
 
+    /** POST /api/quests/referral/apply -> pay the invite bonus to both sides. */
+    fun applyReferral(token: String?, headers: Map<String, String>, code: String): JSONObject {
+        require(code.matches(Regex("[A-Za-z0-9]{4,16}"))) { "Код приглашения состоит из букв и цифр" }
+        val c = open(BuildConfig.BASE_URL + "/api/quests/referral/apply", "POST", token, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("code", code.lowercase()).toString().toByteArray()) }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось применить код (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
     /** GET /api/auth/me -> authenticated user profile. */
     fun currentUserEmail(token: String): String {
         val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)
