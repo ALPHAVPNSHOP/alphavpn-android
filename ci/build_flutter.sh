@@ -16,6 +16,7 @@ for f in Api.kt GuestIdentity.kt CrashLog.kt XrayConfig.kt XrayCore.kt AlphaVpnS
 done
 cp "$ROOT/flutter_native/MainActivity.kt" "$KOTLIN/MainActivity.kt"
 cp "$ROOT/flutter_native/NativeApi.kt" "$KOTLIN/NativeApi.kt"
+cp "$ROOT/flutter_native/AutoConnectReceiver.kt" "$KOTLIN/AutoConnectReceiver.kt"
 mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
@@ -30,6 +31,7 @@ for permission in (
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED",
     "android.permission.POST_NOTIFICATIONS",
+    "android.permission.RECEIVE_BOOT_COMPLETED",
 ):
     if permission not in s:
         s = s.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
@@ -41,6 +43,17 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
+    </application>''')
+if 'com.alphavpn.app.AutoConnectReceiver' not in s:
+    s = s.replace('</application>', '''<receiver
+            android:name="com.alphavpn.app.AutoConnectReceiver"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>''')
 app_label = "ALPHAVPN" if os.environ.get("ALPHAVPN_BUILD_MODE") == "release" else "ALPHAVPN TEST"
 s = s.replace('android:label="app"', f'android:label="{app_label}"')

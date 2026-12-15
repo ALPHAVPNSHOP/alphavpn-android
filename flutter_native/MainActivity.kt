@@ -137,6 +137,11 @@ class MainActivity : FlutterActivity() {
                     NativeApi.saveFavorites(this, values)
                     result.success(true)
                 }
+                "auto_connect_get" -> result.success(NativeApi.autoConnectEnabled(this))
+                "auto_connect_set" -> {
+                    NativeApi.setAutoConnect(this, call.argument<Boolean>("enabled") == true)
+                    result.success(true)
+                }
                 "logout" -> { NativeApi.logout(this); result.success(true) }
                 "disconnect" -> { AppEventLog.record(this, "VPN", "Запрошено отключение"); NativeApi.disconnect(this); result.success(true) }
                 "connect" -> {

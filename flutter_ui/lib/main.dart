@@ -127,6 +127,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Set<String> favorites = {};
   bool showFavoritesOnly = false;
   bool killAlwaysOn = false, killLockdown = false;
+  bool autoConnect = false;
   String logs = 'Загрузка журнала…';
   Stopwatch? sessionClock;
   Timer? sessionTicker;
@@ -145,6 +146,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     _loadRewardedAd();
+    _loadAutoConnect();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
@@ -619,6 +621,23 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         NavigationDestination(icon: Icon(Icons.tune_rounded), label: 'Настройки'),
       ]),
   );
+
+  Future<void> _loadAutoConnect() async {
+    try {
+      final value = await native.invokeMethod<bool>('auto_connect_get') ?? false;
+      if (mounted) setState(() => autoConnect = value);
+    } catch (_) {}
+  }
+
+  Future<void> setAutoConnect(bool value) async {
+    final previous = autoConnect;
+    setState(() => autoConnect = value);
+    try {
+      await native.invokeMethod('auto_connect_set', {'enabled': value});
+    } catch (e) {
+      if (mounted) setState(() { autoConnect = previous; error = 'Не удалось сохранить автоподключение: $e'; });
+    }
+  }
 
   Future<void> openServerPicker() async {
     if (servers.isEmpty) {
@@ -1587,6 +1606,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             );
           },
         ),
+      ])),
+      const SizedBox(height: 16),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.restart_alt_rounded, color: autoConnect ? const Color(0xFF48D6A0) : muted, size: 23),
+          const SizedBox(width: 11),
+          const Expanded(child: Text('Автоподключение', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Switch(value: autoConnect, onChanged: setAutoConnect),
+        ]),
+        const SizedBox(height: 8),
+        Text('Поднимать VPN сразу после перезагрузки телефона. Работает, пока в Android выдано разрешение VPN.',
+          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
       ])),
       const SizedBox(height: 16),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

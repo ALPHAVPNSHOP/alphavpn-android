@@ -204,11 +204,21 @@ object NativeApi {
     }
 
     fun connect(context: Context, config: String) {
+        // Remember the last working config so the boot receiver can restore the tunnel.
+        prefs(context).edit().putString("last_config", config).apply()
         val intent = android.content.Intent(context, AlphaVpnService::class.java)
             .setAction(AlphaVpnService.ACTION_START)
             .putExtra(AlphaVpnService.EXTRA_CONFIG, config)
         context.startService(intent)
     }
+
+    fun autoConnectEnabled(context: Context): Boolean = prefs(context).getBoolean("auto_connect", false)
+
+    fun setAutoConnect(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("auto_connect", enabled).apply()
+    }
+
+    fun lastConfig(context: Context): String? = prefs(context).getString("last_config", null)
 
     fun disconnect(context: Context) {
         context.startService(android.content.Intent(context, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
