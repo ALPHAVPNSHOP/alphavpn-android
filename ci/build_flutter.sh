@@ -249,7 +249,11 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
     [[ "${ALPHAVPN_ALLOW_DEBUG_RELEASE:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
     echo "WARNING: release APK is signed with the debug key" >&2
   fi
-  flutter build apk --release --no-shrink
+  flutter build apk --release --no-shrink \
+    --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
+    --build-number="${ALPHAVPN_VERSION_CODE:-19}"
 else
-  flutter build apk --debug
+  flutter build apk --debug \
+    --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
+    --build-number="${ALPHAVPN_VERSION_CODE:-19}"
 fi
