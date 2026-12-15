@@ -148,6 +148,8 @@ if kts:
         g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\s*debug\s*\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
     if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig = true }')
+    if "com.startapp:inapp-sdk" not in g:
+        g = add_inside(g, "dependencies", 'implementation("com.startapp:inapp-sdk:5.5.2")')
     if 'fileTree(mapOf("dir" to "libs"' not in g:
         dep = 'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))'
         if re.search(r'(?m)^\s*dependencies\s*\{', g):
@@ -165,6 +167,8 @@ else:
         g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
     if not re.search(r'(?m)^\s*buildFeatures\s*\{', g):
         g = add_inside(g, "android", 'buildFeatures { buildConfig true }')
+    if "com.startapp:inapp-sdk" not in g:
+        g = add_inside(g, "dependencies", "implementation 'com.startapp:inapp-sdk:5.5.2'")
     if 'fileTree(dir: "libs"' not in g:
         dep = 'implementation fileTree(dir: "libs", include: ["*.aar"])'
         if re.search(r'(?m)^\s*dependencies\s*\{', g):

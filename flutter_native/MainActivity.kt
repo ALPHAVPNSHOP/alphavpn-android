@@ -20,11 +20,6 @@ class MainActivity : FlutterActivity() {
     private var events: EventChannel.EventSink? = null
     private var pendingConfig: String? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        initAds()
-    }
-
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         methods = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "alphavpn/native")
@@ -259,6 +254,7 @@ class MainActivity : FlutterActivity() {
         super.onCreate(savedInstanceState)
         // Cold start from a link: remember the subscription before Flutter reads prefs.
         importSubscription(intent?.data)
+        initAds()
     }
 
     private fun importSubscription(uri: android.net.Uri?): Boolean {
