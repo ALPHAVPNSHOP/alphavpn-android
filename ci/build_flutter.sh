@@ -32,6 +32,7 @@ for permission in (
     "android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
+    "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
 ):
     if permission not in s:
         s = s.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
@@ -64,6 +65,12 @@ if not icon_source.is_file():
     raise SystemExit("Custom AlphaVPN launcher icon is missing")
 icon_target.parent.mkdir(parents=True, exist_ok=True)
 icon_target.write_text(icon_source.read_text())
+status_icon_source = Path(os.environ["GITHUB_WORKSPACE"]) / "app/src/main/res/drawable/ic_stat_alphavpn.xml"
+status_icon_target = Path(sys.argv[2]) / "src/main/res/drawable/ic_stat_alphavpn.xml"
+if not status_icon_source.is_file():
+    raise SystemExit("Notification status icon is missing")
+status_icon_target.parent.mkdir(parents=True, exist_ok=True)
+status_icon_target.write_text(status_icon_source.read_text())
 s = s.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/ic_launcher"')
 if 'android:icon="@drawable/ic_launcher"' not in s:
     s = s.replace("<application", '<application android:icon="@drawable/ic_launcher"', 1)

@@ -18,3 +18,7 @@ api-probe.txt
 # Не коммитить собранные APK
 apk/
 !app/libs/hev-socks5-tunnel.aar
+
+# Local Flutter tooling artifacts
+flutter_ui/.dart_tool/
+flutter_ui/pubspec.lock

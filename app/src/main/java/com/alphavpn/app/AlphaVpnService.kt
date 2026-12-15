@@ -8,6 +8,10 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.net.TrafficStats
 import android.os.Build
@@ -24,6 +28,9 @@ class AlphaVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
     private var tunInterfaceName: String? = null
+    private var activeConfig: String? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var networkWatchStartedAt = 0L
     private var lastTrafficSource: String? = null
     private val trafficHandler = Handler(Looper.getMainLooper())
     private var trafficMonitoring = false
@@ -53,19 +60,28 @@ class AlphaVpnService : VpnService() {
                     ensureNotificationChannel()
                     startForeground(NOTIFICATION_ID, buildNotification("Подключаемся…", "Запуск VPN-туннеля"))
                     foregroundStarted = true
-                    intent.getStringExtra(EXTRA_CONFIG)?.let { startVpn(it) }
-                        ?: stopVpn("Отсутствует конфигурация")
+                    val config = intent.getStringExtra(EXTRA_CONFIG)
+                    if (config == null) {
+                        stopVpn("Отсутствует конфигурация")
+                    } else {
+                        // Xray start-up blocks; keeping it off the main thread avoids an ANR.
+                        Thread {
+                            try { startVpn(config) } catch (e: Throwable) { stopVpn(e.javaClass.simpleName) }
+                        }.start()
+                    }
                 } catch (e: Throwable) {
                     AppEventLog.record(this, "ОШИБКА", "Не удалось запустить уведомление VPN: ${e.javaClass.simpleName}")
                     stopVpn(e.javaClass.simpleName)
                 }
             }
+            ACTION_RESTART -> restartTunnel()
         }
         return START_NOT_STICKY
     }
 
     private fun startVpn(config: String) {
         if (running) return
+        activeConfig = config
         AppEventLog.record(this, "VPN", "Начато подключение")
         try {
             CrashLog.step("xray-start")
@@ -82,6 +98,9 @@ class AlphaVpnService : VpnService() {
                 .setBlocking(true)
             // Трафик самого приложения (включая сокеты Xray к серверу) идёт мимо туннеля.
             builder.addDisallowedApplication(packageName)
+            // IPv6 only when the operator's servers route it; otherwise v6 stays blocked.
+            val ipv6 = getSharedPreferences("alphavpn", MODE_PRIVATE).getBoolean("ipv6_enabled", false)
+            if (ipv6) builder.addAddress("fd00::1", 128).addRoute("::", 0)
 
             CrashLog.step("establish")
             val pfd = builder.establish() ?: throw IllegalStateException("VPN не разрешён системой")
@@ -91,6 +110,7 @@ class AlphaVpnService : VpnService() {
             val yml = File(filesDir, "hev.yml")
             yml.writeText(
                 "tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\n" +
+                (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +
                 "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
                 "misc:\n  log-level: warn\n"
             )
@@ -98,6 +118,7 @@ class AlphaVpnService : VpnService() {
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
             running = true
             beginTrafficMonitoring()
+            watchNetwork()
             publish(true, null)
             AppEventLog.record(this, "VPN", "Туннель успешно подключён")
             CrashLog.step("ok")
@@ -283,8 +304,12 @@ class AlphaVpnService : VpnService() {
         val stopPendingIntent = PendingIntent.getService(
             this, 1, stopIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val restartIntent = Intent(this, AlphaVpnService::class.java).setAction(ACTION_RESTART)
+        val restartPendingIntent = PendingIntent.getService(
+            this, 2, restartIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         return Notification.Builder(this, NOTIFICATION_CHANNEL)
-            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setSmallIcon(R.drawable.ic_stat_alphavpn)
             .setContentTitle("AlphaVPN · VPN подключён")
             .setContentText(line)
             .setStyle(Notification.BigTextStyle().bigText("$line\n$detail"))
@@ -295,6 +320,7 @@ class AlphaVpnService : VpnService() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(contentPendingIntent)
+            .addAction(android.R.drawable.ic_menu_rotate, "Переподключить", restartPendingIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Отключить", stopPendingIntent)
             .build()
     }
@@ -333,6 +359,7 @@ class AlphaVpnService : VpnService() {
     }
 
     private fun stopVpn(error: String?) {
+        stopNetworkWatch()
         if (running) AppEventLog.record(this, "VPN", if (error == null) "VPN отключён" else "VPN остановлен с ошибкой: $error")
         stopTrafficMonitoring()
         try { TProxyService.TProxyStopService() } catch (_: Throwable) { }
@@ -351,6 +378,64 @@ class AlphaVpnService : VpnService() {
         stopSelf()
     }
 
+    /** Restarts Xray and the TUN after a network switch, keeping the same server config. */
+    private fun restartTunnel() {
+        val config = activeConfig
+        if (config == null) {
+            stopVpn("Нет конфигурации для переподключения")
+            return
+        }
+        AppEventLog.record(this, "СЕТЬ", "Перезапуск туннеля после смены сети")
+        try { TProxyService.TProxyStopService() } catch (_: Throwable) { }
+        XrayCore.stop()
+        try { tun?.close() } catch (_: Exception) { }
+        tun = null
+        tunInterfaceName = null
+        lastTrafficSource = null
+        running = false
+        Thread {
+            try { startVpn(config) } catch (e: Throwable) { stopVpn(e.javaClass.simpleName) }
+        }.start()
+    }
+
+    /**
+     * Re-establishes the tunnel when Android hands over to another network.
+     * The callback fires for the current network right after registration, so
+     * the first seconds are ignored.
+     */
+    private fun watchNetwork() {
+        stopNetworkWatch()
+        val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            private var lastRestartAt = 0L
+            override fun onAvailable(network: Network) {
+                val now = SystemClock.elapsedRealtime()
+                if (now - networkWatchStartedAt < 4000L) return
+                if (!running || starting) return
+                if (now - lastRestartAt < 8000L) return
+                lastRestartAt = now
+                restartTunnel()
+            }
+        }
+        try {
+            manager.registerNetworkCallback(request, callback)
+            networkCallback = callback
+            networkWatchStartedAt = SystemClock.elapsedRealtime()
+        } catch (_: Exception) { }
+    }
+
+    private fun stopNetworkWatch() {
+        val callback = networkCallback ?: return
+        networkCallback = null
+        try {
+            (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)
+                ?.unregisterNetworkCallback(callback)
+        } catch (_: Exception) { }
+    }
+
     override fun onRevoke() { stopVpn(null) }
     override fun onDestroy() { if (running || foregroundStarted) stopVpn(null); super.onDestroy() }
 
@@ -363,6 +448,7 @@ class AlphaVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.alphavpn.app.START"
         const val ACTION_STOP = "com.alphavpn.app.STOP"
+        const val ACTION_RESTART = "com.alphavpn.app.RESTART"
         const val EXTRA_CONFIG = "config"
         private const val NOTIFICATION_CHANNEL = "alphavpn_vpn_session"
         private const val NOTIFICATION_ID = 3301

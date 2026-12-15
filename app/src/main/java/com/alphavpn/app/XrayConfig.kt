@@ -1,23 +1,155 @@
 package com.alphavpn.app
 
 import android.net.Uri
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 
 object XrayConfig {
     const val SOCKS_PORT = 10808
 
-    /** vless://uuid@host:port?type=..&security=..#name  ->  JSON-конфиг Xray */
+    /** vless://, vmess://, trojan://, ss:// -> JSON-конфиг Xray */
     fun build(link: String): String {
+        val proxy = when (link.substringBefore("://", "").lowercase()) {
+            "vless" -> vlessProxy(link)
+            "vmess" -> vmessProxy(link)
+            "trojan" -> trojanProxy(link)
+            "ss" -> shadowsocksProxy(link)
+            else -> throw ApiException("Этот протокол пока не поддерживается")
+        }
+        val socksIn = JSONObject()
+            .put("tag", "socks-in")
+            .put("listen", "127.0.0.1")
+            .put("port", SOCKS_PORT)
+            .put("protocol", "socks")
+            .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
+            .put("sniffing", JSONObject().put("enabled", true)
+                .put("destOverride", JSONArray().put("http").put("tls")).put("routeOnly", true))
+
+        return JSONObject()
+            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("inbounds", JSONArray().put(socksIn))
+            .put("outbounds", JSONArray()
+                .put(proxy)
+                .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
+                .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
+            .toString()
+    }
+
+    private fun vlessProxy(link: String): JSONObject {
         val u = Uri.parse(link)
         val uuid = u.userInfo ?: throw ApiException("Некорректная ссылка сервера")
         val host = u.host ?: throw ApiException("Некорректная ссылка сервера")
         val port = if (u.port > 0) u.port else 443
-        fun q(k: String): String = u.getQueryParameter(k) ?: ""
+        val q: (String) -> String = { key -> u.getQueryParameter(key) ?: "" }
 
-        val net = when (val t = q("type").ifEmpty { "tcp" }) { "raw" -> "tcp"; else -> t }
+        val net = networkName(q("type"))
         val sec = q("security").ifEmpty { "none" }
+        val user = JSONObject().put("id", uuid).put("encryption", "none").put("level", 8)
+        if (q("flow").isNotEmpty()) user.put("flow", q("flow"))
 
+        return JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "vless")
+            .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject()
+                .put("address", host).put("port", port)
+                .put("users", JSONArray().put(user)))))
+            .put("streamSettings", streamSettings(net, sec, q, host))
+    }
+
+    /** vmess://base64({"add":..,"port":..,"id":..,"net":..}) */
+    private fun vmessProxy(link: String): JSONObject {
+        val raw = link.substringAfter("://", "").substringBefore("#").trim()
+        val json = try {
+            JSONObject(decodeBase64(raw).toString(Charsets.UTF_8).trim())
+        } catch (_: Exception) {
+            throw ApiException("Некорректная vmess-ссылка")
+        }
+        val host = json.optString("add")
+        val uuid = json.optString("id")
+        if (host.isEmpty() || uuid.isEmpty()) throw ApiException("Некорректная vmess-ссылка")
+        val port = json.optString("port").toIntOrNull() ?: 443
+        val net = networkName(json.optString("net"))
+        val sec = if (json.optString("tls").equals("tls", true)) "tls" else "none"
+        val q: (String) -> String = { key ->
+            when (key) {
+                "sni" -> json.optString("sni").ifEmpty { json.optString("host") }
+                "host" -> json.optString("host")
+                "path" -> json.optString("path")
+                "alpn" -> json.optString("alpn")
+                "fp" -> json.optString("fp")
+                "serviceName" -> json.optString("path")
+                else -> ""
+            }
+        }
+        val user = JSONObject()
+            .put("id", uuid)
+            .put("alterId", json.optString("aid").toIntOrNull() ?: 0)
+            .put("security", json.optString("scy").ifEmpty { "auto" })
+            .put("level", 8)
+
+        return JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "vmess")
+            .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject()
+                .put("address", host).put("port", port)
+                .put("users", JSONArray().put(user)))))
+            .put("streamSettings", streamSettings(net, sec, q, host))
+    }
+
+    /** trojan://password@host:port?security=tls&sni=..&type=ws&path=.. */
+    private fun trojanProxy(link: String): JSONObject {
+        val u = Uri.parse(link)
+        val password = u.userInfo ?: throw ApiException("Некорректная trojan-ссылка")
+        val host = u.host ?: throw ApiException("Некорректная trojan-ссылка")
+        val port = if (u.port > 0) u.port else 443
+        val q: (String) -> String = { key -> u.getQueryParameter(key) ?: "" }
+        val net = networkName(q("type"))
+        val sec = q("security").ifEmpty { "tls" }
+        val server = JSONObject()
+            .put("address", host).put("port", port)
+            .put("password", password).put("level", 8)
+
+        return JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "trojan")
+            .put("settings", JSONObject().put("servers", JSONArray().put(server)))
+            .put("streamSettings", streamSettings(net, sec, q, host))
+    }
+
+    /** ss://base64(method:password)@host:port или ss://base64(method:password@host:port) */
+    private fun shadowsocksProxy(link: String): JSONObject {
+        val body = link.substringAfter("://", "").substringBefore("#").substringBefore("?").trim()
+        val at = body.lastIndexOf('@')
+        val credentials: String
+        val hostPort: String
+        if (at > 0) {
+            val decoded = decodeBase64(body.substring(0, at)).toString(Charsets.UTF_8)
+            credentials = if (decoded.contains(':')) decoded else body.substring(0, at)
+            hostPort = body.substring(at + 1)
+        } else {
+            val decoded = decodeBase64(body).toString(Charsets.UTF_8)
+            if (!decoded.contains('@')) throw ApiException("Некорректная ss-ссылка")
+            credentials = decoded.substringBeforeLast('@')
+            hostPort = decoded.substringAfterLast('@')
+        }
+        val method = credentials.substringBefore(':')
+        val password = credentials.substringAfter(':', "")
+        val host = hostPort.substringBeforeLast(':')
+        if (method.isEmpty() || host.isEmpty()) throw ApiException("Некорректная ss-ссылка")
+        val port = hostPort.substringAfterLast(':').toIntOrNull() ?: 8388
+        val server = JSONObject()
+            .put("address", host).put("port", port)
+            .put("method", method).put("password", password).put("level", 8)
+
+        return JSONObject()
+            .put("tag", "proxy")
+            .put("protocol", "shadowsocks")
+            .put("settings", JSONObject().put("servers", JSONArray().put(server)))
+            .put("streamSettings", JSONObject().put("network", "tcp"))
+    }
+
+    private fun streamSettings(net: String, sec: String, q: (String) -> String, host: String): JSONObject {
         val stream = JSONObject().put("network", net).put("security", sec)
 
         when (sec) {
@@ -31,9 +163,7 @@ object XrayConfig {
                 val tls = JSONObject()
                     .put("serverName", q("sni").ifEmpty { host })
                     .put("fingerprint", q("fp").ifEmpty { "chrome" })
-                if (q("alpn").isNotEmpty()) {
-                    tls.put("alpn", JSONArray(q("alpn").split(",")))
-                }
+                if (q("alpn").isNotEmpty()) tls.put("alpn", JSONArray(q("alpn").split(",")))
                 stream.put("tlsSettings", tls)
             }
         }
@@ -61,34 +191,24 @@ object XrayConfig {
                 stream.put("xhttpSettings", x)
             }
         }
+        return stream
+    }
 
-        val user = JSONObject().put("id", uuid).put("encryption", "none").put("level", 8)
-        if (q("flow").isNotEmpty()) user.put("flow", q("flow"))
+    private fun networkName(raw: String): String = when (val t = raw.ifEmpty { "tcp" }) {
+        "raw" -> "tcp"
+        else -> t
+    }
 
-        val proxy = JSONObject()
-            .put("tag", "proxy")
-            .put("protocol", "vless")
-            .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject()
-                .put("address", host).put("port", port)
-                .put("users", JSONArray().put(user)))))
-            .put("streamSettings", stream)
-
-        val socksIn = JSONObject()
-            .put("tag", "socks-in")
-            .put("listen", "127.0.0.1")
-            .put("port", SOCKS_PORT)
-            .put("protocol", "socks")
-            .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
-            .put("sniffing", JSONObject().put("enabled", true)
-                .put("destOverride", JSONArray().put("http").put("tls")).put("routeOnly", true))
-
-        return JSONObject()
-            .put("log", JSONObject().put("loglevel", "warning"))
-            .put("inbounds", JSONArray().put(socksIn))
-            .put("outbounds", JSONArray()
-                .put(proxy)
-                .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
-                .put(JSONObject().put("tag", "block").put("protocol", "blackhole")))
-            .toString()
+    private fun decodeBase64(value: String): ByteArray {
+        val clean = value.trim()
+        return try {
+            Base64.decode(clean, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        } catch (_: Exception) {
+            try {
+                Base64.decode(clean, Base64.DEFAULT)
+            } catch (_: Exception) {
+                clean.toByteArray()
+            }
+        }
     }
 }

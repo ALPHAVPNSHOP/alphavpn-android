@@ -212,6 +212,18 @@ object NativeApi {
         context.startService(intent)
     }
 
+    fun ipv6Enabled(context: Context): Boolean = prefs(context).getBoolean("ipv6_enabled", false)
+
+    fun setIpv6(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean("ipv6_enabled", enabled).apply()
+    }
+
+    /** False when Android may still freeze the tunnel in the background. */
+    fun batteryOptimizationIgnored(context: Context): Boolean {
+        val manager = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager ?: return true
+        return manager.isIgnoringBatteryOptimizations(context.packageName)
+    }
+
     fun autoConnectEnabled(context: Context): Boolean = prefs(context).getBoolean("auto_connect", false)
 
     fun setAutoConnect(context: Context, enabled: Boolean) {

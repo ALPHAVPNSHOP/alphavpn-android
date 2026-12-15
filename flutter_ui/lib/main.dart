@@ -12,6 +12,24 @@ Future<void> main() async {
 }
 
 const native = MethodChannel('alphavpn/native');
+
+/// Turns transport exceptions into text a customer can act on.
+String humanizeError(Object error) {
+  final text = error.toString();
+  if (text.contains('SocketTimeoutException') || text.contains('TimeoutException') || text.contains('timed out')) {
+    return 'сервер не ответил, попробуйте ещё раз';
+  }
+  if (text.contains('UnknownHostException') || text.contains('Failed host lookup')) {
+    return 'нет связи с сервером, проверьте интернет';
+  }
+  if (text.contains('SocketException') || text.contains('Connection reset')) {
+    return 'соединение прервано, проверьте интернет';
+  }
+  if (text.contains('HandshakeException') || text.contains('SSL')) {
+    return 'не удалось установить защищённое соединение';
+  }
+  return text.replaceFirst('PlatformException(', '').replaceFirst('Exception: ', '');
+}
 const _alphaPalettes = alphaPalettes;
 AlphaPalette get _palette => alphaPalette;
 Color get bg => _palette.background;
@@ -128,6 +146,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool showFavoritesOnly = false;
   bool killAlwaysOn = false, killLockdown = false;
   bool autoConnect = false;
+  bool ipv6Enabled = false;
+  bool batteryExempt = true;
+  bool pingingAll = false;
+  final Map<String, int> latencyByServer = {};
+  final ValueNotifier<int> latencyRevision = ValueNotifier<int>(0);
   String logs = 'Загрузка журнала…';
   Stopwatch? sessionClock;
   Timer? sessionTicker;
@@ -147,6 +170,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     super.initState();
     _loadRewardedAd();
     _loadAutoConnect();
+    _loadTunnelSettings();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
@@ -168,7 +192,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (e['error'] != null) error = e['error'].toString();
       });
     }, onError: (Object e) {
-      if (mounted) setState(() { connected = false; connecting = false; error = 'Ошибка связи с VPN-службой: $e'; });
+      if (mounted) setState(() { connected = false; connecting = false; error = 'Ошибка связи с VPN-службой: ${humanizeError(e)}'; });
     });
     loadTheme();
     loadFavorites();
@@ -192,7 +216,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (active) { startSessionClock(); } else if (!pending) { stopSessionClock(); }
       if (mounted) setState(() { connected = active; connecting = pending; });
     } catch (e) {
-      if (mounted) setState(() => error = 'Не удалось проверить состояние VPN: $e');
+      if (mounted) setState(() => error = 'Не удалось проверить состояние VPN: ${humanizeError(e)}');
     }
   }
 
@@ -339,7 +363,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       await native.invokeMethod('open_kill_switch_settings');
     } catch (e) {
-      if (mounted) setState(() => error = 'Не удалось открыть настройки Android: $e');
+      if (mounted) setState(() => error = 'Не удалось открыть настройки Android: ${humanizeError(e)}');
     }
   }
 
@@ -348,7 +372,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final value = await native.invokeMethod<String>('logs_get');
       if (mounted) setState(() => logs = value ?? 'Журнал пуст.');
     } catch (e) {
-      if (mounted) setState(() => logs = 'Не удалось загрузить журнал: $e');
+      if (mounted) setState(() => logs = 'Не удалось загрузить журнал: ${humanizeError(e)}');
     }
   }
 
@@ -370,7 +394,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       await native.invokeMethod('theme_set', {'theme': safeValue});
     } catch (e) {
-      if (mounted) setState(() => error = 'Не удалось сохранить тему: $e');
+      if (mounted) setState(() => error = 'Не удалось сохранить тему: ${humanizeError(e)}');
     }
   }
 
@@ -386,7 +410,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (!next.add(name)) next.remove(name);
     setState(() => favorites = next);
     try { await native.invokeMethod('favorites_set', {'values': next.toList()}); }
-    catch (e) { if (mounted) setState(() => error = 'Не удалось сохранить избранное: $e'); }
+    catch (e) { if (mounted) setState(() => error = 'Не удалось сохранить избранное: ${humanizeError(e)}'); }
   }
 
   void startSessionClock() {
@@ -588,18 +612,43 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   });
   bool pinging = false;
 
+  Future<void> pingAll() async {
+    if (pingingAll || servers.isEmpty) return;
+    setState(() { pingingAll = true; error = null; });
+    try {
+      for (final server in servers.take(12)) {
+        final link = server['link']?.toString() ?? '';
+        if (link.isEmpty) continue;
+        try {
+          final ms = await native.invokeMethod<int>('ping_server', {'link': link});
+          if (ms != null && mounted) {
+            setState(() => latencyByServer[link] = ms);
+            latencyRevision.value++;
+          }
+        } catch (_) {}
+      }
+    } finally {
+      if (mounted) setState(() => pingingAll = false);
+    }
+  }
+
   Future<void> ping() async {
     if (pinging || servers.isEmpty || selected >= servers.length) return;
     setState(() { pinging = true; error = null; });
     try {
-      final ms = await native.invokeMethod<int>('ping_server', {
-        'link': servers[selected]['link'],
+      final link = servers[selected]['link']?.toString() ?? '';
+      final ms = await native.invokeMethod<int>('ping_server', {'link': link});
+      if (mounted) setState(() {
+        latency = ms;
+        if (ms != null && link.isNotEmpty) {
+          latencyByServer[link] = ms;
+          latencyRevision.value++;
+        }
       });
-      if (mounted) setState(() => latency = ms);
     } catch (e) {
       if (mounted) setState(() {
         latency = null;
-        error = 'Пинг сервера не выполнен: $e';
+        error = 'Пинг сервера не выполнен: ${humanizeError(e)}';
       });
     } finally {
       if (mounted) setState(() => pinging = false);
@@ -635,8 +684,51 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     try {
       await native.invokeMethod('auto_connect_set', {'enabled': value});
     } catch (e) {
-      if (mounted) setState(() { autoConnect = previous; error = 'Не удалось сохранить автоподключение: $e'; });
+      if (mounted) setState(() { autoConnect = previous; error = 'Не удалось сохранить автоподключение: ${humanizeError(e)}'; });
     }
+  }
+
+  Future<void> _loadTunnelSettings() async {
+    try {
+      final ipv6 = await native.invokeMethod<bool>('ipv6_get') ?? false;
+      final exempt = await native.invokeMethod<bool>('battery_status') ?? true;
+      if (mounted) setState(() { ipv6Enabled = ipv6; batteryExempt = exempt; });
+    } catch (_) {}
+  }
+
+  Future<void> setIpv6(bool value) async {
+    final previous = ipv6Enabled;
+    setState(() => ipv6Enabled = value);
+    try {
+      await native.invokeMethod('ipv6_set', {'enabled': value});
+    } catch (e) {
+      if (mounted) setState(() { ipv6Enabled = previous; error = 'Не удалось сохранить настройку IPv6: ${humanizeError(e)}'; });
+    }
+  }
+
+  Future<void> requestBatteryExemption() async {
+    try {
+      await native.invokeMethod('request_battery_exemption');
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      final exempt = await native.invokeMethod<bool>('battery_status') ?? batteryExempt;
+      if (mounted) setState(() => batteryExempt = exempt);
+    } catch (e) {
+      if (mounted) setState(() => error = 'Не удалось открыть настройки батареи: ${humanizeError(e)}');
+    }
+  }
+
+  /// Measured endpoints first, the rest keep the subscription order.
+  List<int> _sortedServerOrder() {
+    final order = List<int>.generate(servers.length, (i) => i);
+    order.sort((a, b) {
+      final la = latencyByServer[servers[a]['link']?.toString() ?? ''];
+      final lb = latencyByServer[servers[b]['link']?.toString() ?? ''];
+      if (la == null && lb == null) return a.compareTo(b);
+      if (la == null) return 1;
+      if (lb == null) return -1;
+      return la.compareTo(lb);
+    });
+    return order;
   }
 
   Future<void> openServerPicker() async {
@@ -656,29 +748,43 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
             child: Row(children: [
               const Expanded(child: Text('Выберите локацию', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
+              TextButton(
+                onPressed: pingingAll ? null : pingAll,
+                child: Text(pingingAll ? 'ПИНГ…' : 'ПИНГ ВСЕХ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
             ]),
           ),
-          Expanded(child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-            itemCount: servers.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              final name = servers[index]['name']?.toString() ?? 'Сервер';
-              final chosen = selected == index;
-              return ListTile(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: chosen ? cyan : line)),
-                tileColor: chosen ? cyan.withOpacity(.10) : bg,
-                leading: Icon(Icons.public_rounded, color: chosen ? cyan : muted, size: 25),
-                title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                subtitle: Text(chosen ? 'Выбрана' : 'Нажмите, чтобы выбрать', style: TextStyle(fontSize: 12, color: muted)),
-                trailing: chosen ? Icon(Icons.check_circle_rounded, color: cyan) : null,
-                onTap: connected ? null : () {
-                  setState(() { selected = index; latency = null; });
-                  Navigator.pop(sheetContext);
-                  Future.delayed(const Duration(milliseconds: 250), () {
-                    if (mounted && !connected) ping();
-                  });
+          Expanded(child: ValueListenableBuilder<int>(
+            valueListenable: latencyRevision,
+            builder: (context, _, __) {
+              final order = _sortedServerOrder();
+              return ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                itemCount: order.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (context, position) {
+                  final index = order[position];
+                  final name = servers[index]['name']?.toString() ?? 'Сервер';
+                  final chosen = selected == index;
+                  final ms = latencyByServer[servers[index]['link']?.toString() ?? ''];
+                  return ListTile(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: chosen ? cyan : line)),
+                    tileColor: chosen ? cyan.withOpacity(.10) : bg,
+                    leading: Icon(Icons.public_rounded, color: chosen ? cyan : muted, size: 25),
+                    title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    subtitle: Text(chosen ? 'Выбрана' : 'Нажмите, чтобы выбрать', style: TextStyle(fontSize: 12, color: muted)),
+                    trailing: chosen
+                        ? Icon(Icons.check_circle_rounded, color: cyan)
+                        : (ms == null ? null : Text('$ms мс', style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w700))),
+                    onTap: connected ? null : () {
+                      setState(() { selected = index; latency = null; });
+                      Navigator.pop(sheetContext);
+                      Future.delayed(const Duration(milliseconds: 250), () {
+                        if (mounted && !connected) ping();
+                      });
+                    },
+                  );
                 },
               );
             },
@@ -723,8 +829,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           colors: [bg, Color.lerp(bg, panel, .42)!],
         ),
       ),
-      child: SingleChildScrollView(
-        physics: const BouncingScrollPhysics(),
+      child: RefreshIndicator(
+        onRefresh: refresh,
+        color: cyan,
+        backgroundColor: panel,
+        child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: constraints.maxHeight - 40),
@@ -732,6 +842,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(height: constraints.maxHeight < 680 ? 8 : 24),
+            if (daysLeft != null && daysLeft! <= 3) ...[
+              _expiryBanner(),
+              const SizedBox(height: 12),
+            ],
             Material(
               color: Colors.transparent,
               child: InkWell(
@@ -873,7 +987,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         if (connecting)
-                          SizedBox(width: 46, height: 46, child: CircularProgressIndicator(strokeWidth: 3.2, color: activeColor))
+                          _Pulse(child: SizedBox(width: 46, height: 46, child: CircularProgressIndicator(strokeWidth: 3.2, color: activeColor)))
                         else
                           Icon(
                             connected ? Icons.shield_rounded : Icons.power_settings_new_rounded,
@@ -926,9 +1040,36 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           ],
         ),
         ),
+        ),
       ),
     );
   });
+
+  int? get daysLeft {
+    if (trialExpiresAt <= 0) return null;
+    final seconds = trialExpiresAt - DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return (seconds / 86400).ceil();
+  }
+
+  Widget _expiryBanner() {
+    final days = daysLeft ?? 0;
+    final text = days <= 0 ? 'Срок доступа истёк' : 'Доступ заканчивается через $days дн.';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFC56E).withOpacity(.12),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFC56E).withOpacity(.45)),
+      ),
+      child: Row(children: [
+        const Icon(Icons.schedule_rounded, color: Color(0xFFFFC56E), size: 20),
+        const SizedBox(width: 10),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+        TextButton(onPressed: () => setState(() => tab = 1), child: const Text('ПРОДЛИТЬ')),
+      ]),
+    );
+  }
 
   Widget _statusBadge() => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -973,7 +1114,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     Text(label, style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),
     const SizedBox(height: 5),
     Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
   ]);
 
   Widget serverPage() {
@@ -1120,7 +1261,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       setState(() {
         _rewardAdLoading = false;
         _rewardAdReady = false;
-        _rewardAdError = 'Start.io: $e';
+        _rewardAdError = 'Start.io: ${humanizeError(e)}';
         _rewardAdResponse = 'Проверьте App ID, доступность рекламы и подключение к интернету.';
       });
     }
@@ -1148,7 +1289,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         setState(() => _rewardAdError = 'Start.io не подтвердил показ ролика.');
       }
     } catch (e) {
-      if (mounted) setState(() => _rewardAdError = 'Ошибка показа Start.io: $e');
+      if (mounted) setState(() => _rewardAdError = 'Ошибка показа Start.io: ${humanizeError(e)}');
     } finally {
       ad.dispose();
       if (mounted) _loadRewardedAd();
@@ -1610,6 +1751,43 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       const SizedBox(height: 16),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
+          Icon(batteryExempt ? Icons.battery_charging_full_rounded : Icons.battery_alert_rounded,
+            color: batteryExempt ? const Color(0xFF48D6A0) : const Color(0xFFFFC56E), size: 23),
+          const SizedBox(width: 11),
+          const Expanded(child: Text('Работа в фоне', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Text(batteryExempt ? 'РАЗРЕШЕНО' : 'ОГРАНИЧЕНО',
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900,
+              color: batteryExempt ? const Color(0xFF48D6A0) : const Color(0xFFFFC56E))),
+        ]),
+        const SizedBox(height: 8),
+        Text(batteryExempt
+            ? 'Android не ограничивает работу VPN в фоне.'
+            : 'Система может отключать VPN для экономии заряда. Разрешите работу без ограничений.',
+          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
+        if (!batteryExempt) ...[
+          const SizedBox(height: 14),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: requestBatteryExemption,
+            icon: const Icon(Icons.battery_saver_rounded),
+            label: const Text('РАЗРЕШИТЬ РАБОТУ В ФОНЕ'),
+          )),
+        ],
+      ])),
+      const SizedBox(height: 16),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.alt_route_rounded, color: ipv6Enabled ? const Color(0xFF48D6A0) : muted, size: 23),
+          const SizedBox(width: 11),
+          const Expanded(child: Text('IPv6 в туннеле', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          Switch(value: ipv6Enabled, onChanged: setIpv6),
+        ]),
+        const SizedBox(height: 8),
+        Text('Включайте, только если ваши серверы поддерживают IPv6. Иначе часть сайтов может не открываться.',
+          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
+      ])),
+      const SizedBox(height: 16),
+      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
           Icon(Icons.restart_alt_rounded, color: autoConnect ? const Color(0xFF48D6A0) : muted, size: 23),
           const SizedBox(width: 11),
           const Expanded(child: Text('Автоподключение', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
@@ -1652,7 +1830,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             try {
               await native.invokeMethod('open_support_email');
             } catch (e) {
-              if (mounted) setState(() => error = 'Не удалось открыть почту: $e');
+              if (mounted) setState(() => error = 'Не удалось открыть почту: ${humanizeError(e)}');
             }
           },
           borderRadius: BorderRadius.circular(14),
@@ -1730,4 +1908,30 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         onPressed: busy ? null : retryGuest, icon: Icon(Icons.refresh_rounded), label: Text('ПОВТОРИТЬ')),
       ),
     ])));
+}
+
+/// Gentle pulse for the connect button while the tunnel is coming up.
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1000))..repeat(reverse: true);
+  late final Animation<double> _scale =
+      Tween<double>(begin: .92, end: 1.06).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScaleTransition(scale: _scale, child: widget.child);
 }

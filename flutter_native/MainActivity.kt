@@ -137,6 +137,31 @@ class MainActivity : FlutterActivity() {
                     NativeApi.saveFavorites(this, values)
                     result.success(true)
                 }
+                "ipv6_get" -> result.success(NativeApi.ipv6Enabled(this))
+                "ipv6_set" -> {
+                    NativeApi.setIpv6(this, call.argument<Boolean>("enabled") == true)
+                    result.success(true)
+                }
+                "battery_status" -> result.success(NativeApi.batteryOptimizationIgnored(this))
+                "request_battery_exemption" -> {
+                    if (NativeApi.batteryOptimizationIgnored(this)) {
+                        result.success(true)
+                    } else {
+                        try {
+                            startActivity(Intent(
+                                android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                                android.net.Uri.parse("package:$packageName")
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            try {
+                                startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (_: Exception) { }
+                            result.success(false)
+                        }
+                    }
+                }
                 "auto_connect_get" -> result.success(NativeApi.autoConnectEnabled(this))
                 "auto_connect_set" -> {
                     NativeApi.setAutoConnect(this, call.argument<Boolean>("enabled") == true)
