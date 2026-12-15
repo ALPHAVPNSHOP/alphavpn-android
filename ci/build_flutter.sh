@@ -21,6 +21,15 @@ mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
 
+# libv2ray.aar carries arm64-v8a, armeabi-v7a and x86_64 (about 35 MB each). A release APK targets
+# arm64 only, so drop the other two before Gradle packages the AAR: abiFilters in defaultConfig is
+# ignored for local AARs. Debug builds keep every ABI so emulators still work.
+if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
+  for aar in libv2ray hev-socks5-tunnel; do
+    python3 "$ROOT/ci/trim_aar.py" "$FLUTTER_DIR/android/app/libs/$aar.aar"
+  done
+fi
+
 python3 - "$FLUTTER_DIR/android/app/src/main/AndroidManifest.xml" "$FLUTTER_DIR/android/app" <<'PY'
 import os, re, sys
 from pathlib import Path
@@ -157,9 +166,6 @@ if kts:
     g = re.sub(r'versionCode\s*=\s*[^\n]+', 'versionCode = ' + _vc, g)
     g = re.sub(r'versionName\s*=\s*"[^"]+"', 'versionName = "' + _vn + '"', g)
     g = re.sub(r'minSdk\s*=\s*[^\n]+', 'minSdk = 29', g)
-    # libv2ray.aar ships every ABI; keep the one the Flutter engine is built for.
-    if not re.search(r'(?m)^\s*ndk\s*\{', g):
-        g = add_inside(g, "defaultConfig", 'ndk { abiFilters += listOf("arm64-v8a") }')
     g = add_inside(g, "defaultConfig", 'buildConfigField("String", "BASE_URL", "\\"https://alphavpnshop.ru\\"")\n        buildConfigField("boolean", "GUEST_TRIAL_ENABLED", "true")')
     if "applicationIdSuffix" not in g:
         g = add_inside(g, "debug", 'applicationIdSuffix = ".test"') if re.search(r'(?m)^\s*debug\s*\{', g) else add_inside(g, "buildTypes", 'debug { applicationIdSuffix = ".test" }')
@@ -181,9 +187,6 @@ else:
     g = re.sub(r'versionCode\s+[^\n]+|versionCode\s*=\s*[^\n]+', 'versionCode ' + _vc, g)
     g = re.sub(r'versionName\s+"[^"]+"|versionName\s*=\s*"[^"]+"', 'versionName "' + _vn + '"', g)
     g = re.sub(r'minSdk\s+[^\n]+|minSdk\s*=\s*[^\n]+', 'minSdk 29', g)
-    # libv2ray.aar ships every ABI; keep the one the Flutter engine is built for.
-    if not re.search(r'(?m)^\s*ndk\s*\{', g):
-        g = add_inside(g, "defaultConfig", 'ndk { abiFilters "arm64-v8a" }')
     g = add_inside(g, "defaultConfig", 'buildConfigField "String", "BASE_URL", "\\"https://alphavpnshop.ru\\""\n        buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"')
     if "applicationIdSuffix" not in g:
         g = add_inside(g, "buildTypes", 'debug { applicationIdSuffix ".test" }')
