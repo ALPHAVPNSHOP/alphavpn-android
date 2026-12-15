@@ -7,7 +7,9 @@ import android.os.Build
 import android.os.Bundle
 import android.content.Intent
 import android.net.VpnService
+import android.util.Log
 import androidx.annotation.NonNull
+import com.startapp.sdk.adsbase.StartAppSDK
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -17,6 +19,11 @@ class MainActivity : FlutterActivity() {
     private var methods: MethodChannel? = null
     private var events: EventChannel.EventSink? = null
     private var pendingConfig: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        initAds()
+    }
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -312,11 +319,34 @@ class MainActivity : FlutterActivity() {
     }
 
     /** Start.io App ID from the manifest placeholder; empty when the build has none. */
+    /**
+     * aapt stores a numeric android:value as an int, so getString alone returns null and the SDK
+     * never initializes. Read whatever type the manifest ended up with.
+     */
     private fun startAppAppId(): String = try {
         val info = packageManager.getApplicationInfo(packageName, PackageManager.GET_META_DATA)
-        val value = info.metaData?.getString("com.startapp.sdk.APPLICATION_ID").orEmpty().trim()
+        val value = when (val raw = info.metaData?.get("com.startapp.sdk.APPLICATION_ID")) {
+            is Int -> raw.toString()
+            is Long -> raw.toString()
+            is String -> raw
+            else -> ""
+        }.trim()
         if (value == "0") "" else value
     } catch (e: Exception) { "" }
+
+    /** Initialize Start.io explicitly: the SDK's auto-init reads the manifest value itself. */
+    private fun initAds() {
+        val appId = startAppAppId()
+        if (appId.isEmpty()) {
+            Log.w("AlphaVPN", "Start.io App ID is missing, ads stay disabled")
+            return
+        }
+        try {
+            StartAppSDK.init(applicationContext, appId, false)
+        } catch (e: Throwable) {
+            Log.w("AlphaVPN", "Start.io init failed: " + e.message)
+        }
+    }
 
     companion object {
         private const val REQUEST_VPN = 7412
