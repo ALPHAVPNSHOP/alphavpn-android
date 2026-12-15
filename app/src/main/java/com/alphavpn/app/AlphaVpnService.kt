@@ -68,6 +68,7 @@ class AlphaVpnService : VpnService() {
                         Thread {
                             try { startVpn(config) } catch (e: Throwable) { stopVpn(e.javaClass.simpleName) }
                         }.start()
+                        trafficHandler.postDelayed(tunnelWatchdog, TUNNEL_TIMEOUT_MS)
                     }
                 } catch (e: Throwable) {
                     AppEventLog.record(this, "ОШИБКА", "Не удалось запустить уведомление VPN: ${e.javaClass.simpleName}")
@@ -117,6 +118,7 @@ class AlphaVpnService : VpnService() {
             CrashLog.step("hev-start")
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
             running = true
+            trafficHandler.removeCallbacks(tunnelWatchdog)
             beginTrafficMonitoring()
             watchNetwork()
             publish(true, null)
@@ -148,6 +150,14 @@ class AlphaVpnService : VpnService() {
         trafficMonitoring = true
         trafficHandler.removeCallbacks(trafficTick)
         trafficHandler.post(trafficTick)
+    }
+
+    /** Fails the session instead of leaving the UI stuck on "Подключаемся…". */
+    private val tunnelWatchdog = Runnable {
+        if (starting && !running) {
+            AppEventLog.record(this, "ОШИБКА", "Туннель не поднялся за 20 секунд")
+            stopVpn("Не удалось подключиться за 20 секунд")
+        }
     }
 
     private val trafficTick = object : Runnable {
@@ -360,6 +370,7 @@ class AlphaVpnService : VpnService() {
 
     private fun stopVpn(error: String?) {
         stopNetworkWatch()
+        trafficHandler.removeCallbacks(tunnelWatchdog)
         if (running) AppEventLog.record(this, "VPN", if (error == null) "VPN отключён" else "VPN остановлен с ошибкой: $error")
         stopTrafficMonitoring()
         try { TProxyService.TProxyStopService() } catch (_: Throwable) { }
@@ -393,9 +404,11 @@ class AlphaVpnService : VpnService() {
         tunInterfaceName = null
         lastTrafficSource = null
         running = false
+        starting = true
         Thread {
             try { startVpn(config) } catch (e: Throwable) { stopVpn(e.javaClass.simpleName) }
         }.start()
+        trafficHandler.postDelayed(tunnelWatchdog, TUNNEL_TIMEOUT_MS)
     }
 
     /**
@@ -452,6 +465,7 @@ class AlphaVpnService : VpnService() {
         const val EXTRA_CONFIG = "config"
         private const val NOTIFICATION_CHANNEL = "alphavpn_vpn_session"
         private const val NOTIFICATION_ID = 3301
+        private const val TUNNEL_TIMEOUT_MS = 20_000L
         @Volatile var running = false
         @Volatile var starting = false
         var listener: ((Boolean, String?) -> Unit)? = null
