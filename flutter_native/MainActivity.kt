@@ -236,12 +236,30 @@ class MainActivity : FlutterActivity() {
     private fun importSubscription(uri: android.net.Uri?): Boolean {
         if (uri?.scheme != "alphavpn" || uri.host != "add") return false
         val url = uri.getQueryParameter("url")?.trim().orEmpty()
-        if (!url.startsWith("https://") && !url.startsWith("http://")) return false
-        getSharedPreferences("alphavpn", MODE_PRIVATE).edit()
-            .putString("imported_sub_url", url).apply()
-        AppEventLog.record(this, "ПОДПИСКА", "Подписка добавлена из личного кабинета")
-        events?.success(mapOf("importedSubscription" to url))
+        val code = uri.getQueryParameter("code")?.trim().orEmpty()
+        val hasUrl = url.startsWith("https://") || url.startsWith("http://")
+        if (!hasUrl && code.isEmpty()) return false
+        if (hasUrl) {
+            getSharedPreferences("alphavpn", MODE_PRIVATE).edit()
+                .putString("imported_sub_url", url).apply()
+            AppEventLog.record(this, "ПОДПИСКА", "Подписка добавлена из личного кабинета")
+            events?.success(mapOf("importedSubscription" to url))
+        }
+        if (code.isNotEmpty()) linkAccount(code)
         return true
+    }
+
+    /** Exchange the cabinet's one-time code for a real session so the app shows the account. */
+    private fun linkAccount(code: String) {
+        Thread {
+            try {
+                NativeApi.loginWithCode(this, code)
+                AppEventLog.record(this, "ВХОД", "Вход в аккаунт по кнопке из личного кабинета")
+                runOnUiThread { events?.success(mapOf("accountLinked" to true)) }
+            } catch (e: Exception) {
+                runOnUiThread { events?.success(mapOf("importError" to (e.message ?: "Не удалось войти в аккаунт"))) }
+            }
+        }.start()
     }
 
     override fun onNewIntent(intent: Intent) {

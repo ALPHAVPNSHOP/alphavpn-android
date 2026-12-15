@@ -189,6 +189,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final active = e['connected'] == true;
       final pending = e['connecting'] == true;
       final imported = e['importedSubscription'] != null;
+      final linked = e['accountLinked'] == true;
+      final importError = e['importError']?.toString() ?? '';
       if (active) {
         startSessionClock();
         // Measure the selected endpoint after Android confirms the tunnel is active.
@@ -210,6 +212,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           await refresh();
           if (mounted) setState(() => tab = 0);
         });
+      }
+      if (linked) {
+        // The cabinet button also signs the app in, so show the account instead of a login form.
+        run(() async {
+          await refresh();
+          if (!mounted) return;
+          final who = accountEmail.isNotEmpty ? accountEmail : 'аккаунт AlphaVPN';
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Вход выполнен: $who')));
+        });
+      }
+      if (importError.isNotEmpty) {
+        setState(() => error = importError);
       }
     }, onError: (Object e) {
       if (mounted) setState(() { connected = false; connecting = false; error = 'Ошибка связи с VPN-службой: ${humanizeError(e)}'; });

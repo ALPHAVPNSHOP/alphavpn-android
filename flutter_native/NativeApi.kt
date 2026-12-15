@@ -32,6 +32,18 @@ object NativeApi {
             .apply()
     }
 
+    fun loginWithCode(context: Context, code: String) {
+        // The cabinet button carries a single-use code: it signs the app in, so the imported
+        // subscription is no longer needed and the app switches to normal account mode.
+        val (token, email) = Api.loginWithCode(code)
+        prefs(context).edit()
+            .putString("token", token)
+            .putString("email", email)
+            .putBoolean("guest_mode", false)
+            .remove("imported_sub_url")
+            .apply()
+    }
+
     fun onboardingSeen(context: Context): Boolean = prefs(context).getBoolean("onboarding_seen_v1", false)
 
     fun trialIdentifier(context: Context): String = GuestIdentity.getOrCreate(context).installId

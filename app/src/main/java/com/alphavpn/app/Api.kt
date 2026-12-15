@@ -48,6 +48,23 @@ object Api {
         return JSONObject(text).getString("access_token")
     }
 
+    /** POST /api/auth/app-login -> access_token for the one-time code from the site cabinet. */
+    fun loginWithCode(code: String): Pair<String, String> {
+        val c = open(BuildConfig.BASE_URL + "/api/auth/app-login", "POST", null, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use {
+            it.write(JSONObject().put("code", code).toString().toByteArray(Charsets.UTF_8))
+        }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось войти по ссылке (" + c.responseCode + ")")
+        }
+        val body = JSONObject(text)
+        return body.getString("access_token") to (body.optJSONObject("user")?.optString("email") ?: "")
+    }
+
     /** POST /api/auth/register -> create a user account. */
     fun register(email: String, password: String) {
         val c = open(BuildConfig.BASE_URL + "/api/auth/register", "POST", null, null)
