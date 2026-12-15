@@ -19,6 +19,11 @@
             android:name="com.startapp.sdk.APPLICATION_ID"
             android:value="${startappAppId}" />
 
+        <!-- Return ads would pop a full-screen ad every time the user comes back to a VPN client. -->
+        <meta-data
+            android:name="com.startapp.sdk.RETURN_ADS_ENABLED"
+            android:value="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
