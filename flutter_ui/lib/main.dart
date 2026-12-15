@@ -1368,6 +1368,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
     if (mounted) setState(() => _rewardAdError = '');
     try {
+      // Diagnostic build: Start.io serves test ads even before the app is approved.
+      await _startAppSdk.setTestAdsEnabled(true);
       final ad = await _startAppSdk.loadRewardedVideoAd(
         onAdNotDisplayed: () {
           _completeAd(false);
