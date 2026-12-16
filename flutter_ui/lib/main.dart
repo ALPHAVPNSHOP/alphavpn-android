@@ -942,7 +942,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
     final activeColor = connected ? const Color(0xFF48D6A0) : connecting ? const Color(0xFFFFC56E) : cyan;
     final serverName = servers.isEmpty ? 'Выбрать сервер' : (servers[selected]['name']?.toString() ?? 'Сервер');
-    final buttonDiameter = (constraints.maxHeight * .43).clamp(148.0, 252.0).toDouble();
+    final buttonDiameter = (constraints.maxHeight * .38).clamp(140.0, 236.0).toDouble();
     return Container(
       width: double.infinity,
       height: double.infinity,
@@ -953,16 +953,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           colors: [bg, Color.lerp(bg, panel, .42)!],
         ),
       ),
-      child: RefreshIndicator(
+      child: Column(children: [
+        Expanded(child: RefreshIndicator(
         onRefresh: refresh,
         color: cyan,
         backgroundColor: panel,
         child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-        padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight - 40),
-          child: Column(
+        padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(height: constraints.maxHeight < 680 ? 8 : 24),
@@ -1137,41 +1136,47 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            SizedBox(height: constraints.maxHeight < 680 ? 14 : 26),
-            _surface(
-              InkWell(
-                onTap: pinging ? null : ping,
-                borderRadius: BorderRadius.circular(18),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
-                  child: Row(children: [
-                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Row(children: [
-                        Text('ПИНГ', style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),
-                        const SizedBox(width: 5),
-                        if (pinging) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: cyan))
-                        else Icon(Icons.refresh_rounded, size: 13, color: muted),
-                      ]),
-                      const SizedBox(height: 5),
-                      Text(latency == null ? 'Проверить' : '$latency мс', maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
-                    ])),
-                    Container(width: 1, height: 34, color: line),
-                    const SizedBox(width: 18),
-                    Expanded(child: _miniStat('ТРАФИК', usage)),
-                  ]),
-                ),
-              ),
-            ),
+            const SizedBox(height: 12),
             if (error != null && !trialExpired) _errorPanel(),
             const SizedBox(height: 8),
           ],
         ),
         ),
+        )),
+        // Pinned above the tab bar: on a phone the row used to end up under it.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
+          child: _statsRow(),
         ),
-      ),
+      ]),
     );
   });
+
+  Widget _statsRow() => _surface(
+          InkWell(
+            onTap: pinging ? null : ping,
+            borderRadius: BorderRadius.circular(18),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+              child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text('ПИНГ', style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),
+                    const SizedBox(width: 5),
+                    if (pinging) SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: cyan))
+                    else Icon(Icons.refresh_rounded, size: 13, color: muted),
+                  ]),
+                  const SizedBox(height: 5),
+                  Text(latency == null ? 'Проверить' : '$latency мс', maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                ])),
+                Container(width: 1, height: 34, color: line),
+                const SizedBox(width: 18),
+                Expanded(child: _miniStat('ТРАФИК', usage)),
+              ]),
+            ),
+          ),
+        );
 
   int? get daysLeft {
     if (trialExpiresAt <= 0) return null;
