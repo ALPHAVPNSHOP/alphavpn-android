@@ -271,6 +271,62 @@ object Api {
         return JSONObject(text)
     }
 
+    /** GET /api/support/tickets -> тикеты текущего аккаунта. */
+    fun supportList(token: String, headers: Map<String, String>): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/support/tickets", "GET", token, headers)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("Войдите в аккаунт, чтобы видеть историю обращений")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить обращения (${c.responseCode})")
+        return JSONObject(text)
+    }
+
+    /** POST /api/support/tickets -> {id, token, status}; token нужен гостю для переписки. */
+    fun supportCreate(token: String?, headers: Map<String, String>, subject: String, message: String, email: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/support/tickets", "POST", token, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        val payload = JSONObject().put("subject", subject).put("message", message)
+        if (email.isNotBlank()) payload.put("email", email)
+        c.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось отправить обращение (${c.responseCode})")
+        }
+        return JSONObject(text)
+    }
+
+    /** GET /api/support/tickets/{id}?token= -> тикет и переписка. */
+    fun supportTicket(token: String?, headers: Map<String, String>, ticketId: String, guestToken: String?): JSONObject {
+        val query = if (guestToken.isNullOrBlank()) "" else "?token=" + URLEncoder.encode(guestToken, "UTF-8")
+        val c = open(
+            BuildConfig.BASE_URL + "/api/support/tickets/" + URLEncoder.encode(ticketId, "UTF-8") + query,
+            "GET", token, headers,
+        )
+        val text = readBody(c)
+        if (c.responseCode == 404) throw ApiException("Обращение не найдено")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось открыть обращение (${c.responseCode})")
+        return JSONObject(text)
+    }
+
+    /** POST /api/support/tickets/{id}/messages?token= */
+    fun supportReply(token: String?, headers: Map<String, String>, ticketId: String, message: String, guestToken: String?): JSONObject {
+        val query = if (guestToken.isNullOrBlank()) "" else "?token=" + URLEncoder.encode(guestToken, "UTF-8")
+        val c = open(
+            BuildConfig.BASE_URL + "/api/support/tickets/" + URLEncoder.encode(ticketId, "UTF-8") + "/messages" + query,
+            "POST", token, headers,
+        )
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("message", message).toString().toByteArray(Charsets.UTF_8)) }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось отправить сообщение (${c.responseCode})")
+        }
+        return JSONObject(text)
+    }
+
     /** GET /api/auth/me -> authenticated user profile. */
     fun currentUserEmail(token: String): String {
         val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)

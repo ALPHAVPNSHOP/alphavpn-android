@@ -98,6 +98,14 @@ class AlphaVpnService : VpnService() {
                 .setBlocking(true)
             // Трафик самого приложения (включая сокеты Xray к серверу) идёт мимо туннеля.
             builder.addDisallowedApplication(packageName)
+            // Apps excluded in split tunneling keep using the plain connection.
+            SplitTunnel.selected(this).forEach { pkg ->
+                try {
+                    builder.addDisallowedApplication(pkg)
+                } catch (_: Exception) {
+                    // The package may have been uninstalled since it was selected.
+                }
+            }
             // DNS is managed from the admin panel; fall back to public resolvers.
             val dnsServers = getSharedPreferences("alphavpn", MODE_PRIVATE)
                 .getString("dns_servers", null)

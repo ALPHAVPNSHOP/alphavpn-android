@@ -292,6 +292,65 @@ class MainActivity : FlutterActivity() {
                         }.start()
                     }
                 }
+                "split_apps" -> Thread {
+                    try {
+                        val value = SplitTunnel.apps(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("SPLIT_APPS", e.message, null) } }
+                }.start()
+                "split_icon" -> Thread {
+                    val pkg = call.argument<String>("package") ?: ""
+                    val bytes = try { SplitTunnel.icon(this, pkg) } catch (e: Exception) { null }
+                    runOnUiThread { result.success(bytes) }
+                }.start()
+                "split_selected" -> result.success(SplitTunnel.selected(this).toList())
+                "split_set" -> {
+                    val packages = call.argument<List<String>>("packages") ?: emptyList()
+                    result.success(SplitTunnel.save(this, packages).toList())
+                }
+                "vpn_reconnect" -> Thread {
+                    try {
+                        val link = getSharedPreferences("alphavpn", MODE_PRIVATE).getString("last_config", null)
+                            ?: throw IllegalStateException("Нет сохранённого сервера")
+                        NativeApi.disconnect(this)
+                        Thread.sleep(900)
+                        NativeApi.connect(this, link)
+                        runOnUiThread { result.success(true) }
+                    } catch (e: Exception) { runOnUiThread { result.error("RECONNECT", e.message, null) } }
+                }.start()
+                "support_list" -> Thread {
+                    try {
+                        val value = NativeApi.supportTickets(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("SUPPORT_LIST", e.message, null) } }
+                }.start()
+                "support_create" -> Thread {
+                    try {
+                        val value = NativeApi.supportCreate(
+                            this,
+                            call.argument<String>("subject") ?: "",
+                            call.argument<String>("message") ?: "",
+                            call.argument<String>("email") ?: "",
+                        )
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("SUPPORT_CREATE", e.message, null) } }
+                }.start()
+                "support_ticket" -> Thread {
+                    try {
+                        val value = NativeApi.supportTicket(this, call.argument<String>("id") ?: "")
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("SUPPORT_TICKET", e.message, null) } }
+                }.start()
+                "support_reply" -> Thread {
+                    try {
+                        val value = NativeApi.supportReply(
+                            this,
+                            call.argument<String>("id") ?: "",
+                            call.argument<String>("message") ?: "",
+                        )
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("SUPPORT_REPLY", e.message, null) } }
+                }.start()
                 "ipv6_get" -> result.success(NativeApi.ipv6Enabled(this))
                 "ipv6_set" -> {
                     NativeApi.setIpv6(this, call.argument<Boolean>("enabled") == true)

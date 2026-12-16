@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:startapp_sdk/startapp.dart';
 import 'account_center.dart'; // 3.5.0 in-app account
 import 'quests_page.dart';
+import 'split_tunnel_page.dart';
+import 'support_page.dart';
 import 'brand.dart';
 import 'alpha_theme.dart';
 
@@ -2031,6 +2033,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget questsPage() => QuestsPage(showRewardedAd: _showRewardedAd, onGranted: refresh);
 
+  Widget splitTunnelPage() => SplitTunnelPage(header: _moreHeader('Раздельное туннелирование'), connected: connected);
+
+  Widget supportPage() => SupportPage(header: _moreHeader('Поддержка'), signedIn: !guest, accountEmail: accountEmail);
+
 
   Widget morePagePage() {
     switch (morePage) {
@@ -2040,6 +2046,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       case 4: return securityPage();
       case 5: return helpPage();
       case 6: return aboutPage();
+      case 7: return splitTunnelPage();
+      case 8: return supportPage();
       default: return toolsHubPage();
     }
   }
@@ -2094,6 +2102,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       _eyebrow('ПРИЛОЖЕНИЕ'),
       const SizedBox(height: 9),
       _toolTile('Настройки', 'Темы оформления и параметры интерфейса.', Icons.tune_rounded, 1),
+      _toolTile('Раздельное туннелирование', 'Приложения, которые работают мимо VPN.', Icons.call_split_rounded, 7),
+      _toolTile('Поддержка', 'Обращения и переписка — та же очередь, что и на сайте.', Icons.support_agent_rounded, 8),
       _toolTile('Помощь и FAQ', 'Ответы на частые вопросы о подключении и доступе.', Icons.help_outline_rounded, 5),
       _toolTile('О приложении', 'Версия клиента, сведения о сборке и конфиденциальности.', Icons.info_outline_rounded, 6),
     ],
@@ -2268,13 +2278,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       const SizedBox(height: 16),
       _surface(
         InkWell(
-          onTap: () async {
-            try {
-              await native.invokeMethod('open_support_email');
-            } catch (e) {
-              if (mounted) setState(() => error = 'Не удалось открыть почту: ${humanizeError(e)}');
-            }
-          },
+          onTap: () => setState(() => morePage = 8),
           borderRadius: BorderRadius.circular(14),
           child: Row(children: [
             Icon(Icons.support_agent_rounded, color: cyan, size: 24),
@@ -2282,9 +2286,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Поддержка', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
               const SizedBox(height: 3),
-              Text('alphavpn@bk.ru', style: TextStyle(color: muted, fontSize: 13)),
+              Text('Обращения и переписка', style: TextStyle(color: muted, fontSize: 13)),
             ])),
-            Icon(Icons.mail_outline_rounded, color: cyan),
+            Icon(Icons.chevron_right_rounded, color: cyan),
           ]),
         ),
       ),

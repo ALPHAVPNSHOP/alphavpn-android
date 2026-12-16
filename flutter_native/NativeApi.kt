@@ -11,6 +11,8 @@ import java.util.Date
 import java.util.Locale
 
 object NativeApi {
+    private const val GUEST_TICKETS = "guest_tickets"
+
     private fun prefs(context: Context) = context.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
 
     fun bootstrap(context: Context): Map<String, Any?> {
@@ -53,6 +55,59 @@ object NativeApi {
 
     fun applyReferral(context: Context, code: String): Map<String, Any?> =
         jsonMap(Api.applyReferral(TokenStore.get(context), questHeaders(context), code))
+
+    fun supportTickets(context: Context): Map<String, Any?> {
+        val token = TokenStore.get(context)
+        if (token == null) return mapOf("guest" to true, "tickets" to guestTickets(context))
+        val response = jsonMap(Api.supportList(token, questHeaders(context)))
+        return mapOf("guest" to false, "tickets" to (response["tickets"] ?: emptyList<Any?>()))
+    }
+
+    fun supportCreate(context: Context, subject: String, message: String, email: String): Map<String, Any?> {
+        val cleanSubject = subject.trim().take(200)
+        val cleanMessage = message.trim().take(4000)
+        require(cleanSubject.isNotBlank()) { "Укажите тему обращения" }
+        require(cleanMessage.isNotBlank()) { "Опишите проблему" }
+        val token = TokenStore.get(context)
+        val address = email.trim().ifBlank { prefs(context).getString("email", "") ?: "" }
+        if (token == null) require(address.isNotBlank()) { "Укажите email для ответа" }
+        val response = Api.supportCreate(token, questHeaders(context), cleanSubject, cleanMessage, address)
+        val id = response.optString("id")
+        val guestToken = response.optString("token")
+        if (id.isNotBlank() && guestToken.isNotBlank()) rememberGuestTicket(context, id, guestToken, cleanSubject)
+        return jsonMap(response)
+    }
+
+    fun supportTicket(context: Context, ticketId: String): Map<String, Any?> =
+        jsonMap(Api.supportTicket(TokenStore.get(context), questHeaders(context), ticketId, guestToken(context, ticketId)))
+
+    fun supportReply(context: Context, ticketId: String, message: String): Map<String, Any?> {
+        val clean = message.trim().take(4000)
+        require(clean.isNotBlank()) { "Введите сообщение" }
+        return jsonMap(Api.supportReply(TokenStore.get(context), questHeaders(context), ticketId, clean, guestToken(context, ticketId)))
+    }
+
+    /** Guest tickets live only on the device: the backend hands out a per-ticket token instead of an account. */
+    private fun guestTickets(context: Context): List<Map<String, Any?>> {
+        val raw = prefs(context).getString(GUEST_TICKETS, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { jsonMap(arr.getJSONObject(it)) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun guestToken(context: Context, ticketId: String): String? =
+        guestTickets(context).firstOrNull { it["id"] == ticketId }?.get("token")?.toString()
+
+    private fun rememberGuestTicket(context: Context, id: String, token: String, subject: String) {
+        val kept = guestTickets(context).filter { it["id"] != id }
+        val entry = mapOf<String, Any?>("id" to id, "token" to token, "subject" to subject, "status" to "open")
+        val arr = JSONArray()
+        (listOf(entry) + kept).take(50).forEach { arr.put(JSONObject(it)) }
+        prefs(context).edit().putString(GUEST_TICKETS, arr.toString()).apply()
+    }
 
     /** Guests are identified by their trial pair, which the backend hashes into guest_trials. */
     private fun questHeaders(context: Context): Map<String, String> {
