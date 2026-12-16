@@ -1270,9 +1270,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ? '—'
         : (days <= 0 ? 'истекает сегодня' : 'осталось $days ${_pluralDays(days)}');
     final warning = days != null && days <= 3;
-    return _surface(Padding(
-      padding: const EdgeInsets.fromLTRB(15, 13, 8, 11),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    // _surface already pads the card, so the row keeps the full inner width.
+    return _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(Icons.workspace_premium_rounded, color: cyan, size: 19),
           const SizedBox(width: 9),
@@ -1309,13 +1308,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             Text(expiry == '—' ? access : 'действует до $expiry', maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: muted)),
           ])),
-          TextButton(
+          Flexible(child: TextButton(
             onPressed: () => setState(() => tab = 1),
-            child: const Text('ПРОДЛИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-          ),
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('ПРОДЛИТЬ', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+          )),
         ]),
-      ]),
-    ));
+      ]));
   }
 
   Widget _stateTile(String label, String value, String hint) => Padding(

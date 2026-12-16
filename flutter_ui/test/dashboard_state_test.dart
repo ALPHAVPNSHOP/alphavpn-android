@@ -117,6 +117,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the subscription card fits a 320 dp screen', (tester) async {
+    final expiresAt = DateTime.now().add(const Duration(days: 14)).millisecondsSinceEpoch ~/ 1000;
+    mockNative(refresh: {
+      'guest': false,
+      'connected': false,
+      'servers': [
+        {'name': 'Германия', 'link': 'vless://de'},
+        {'name': 'Нидерланды', 'link': 'vless://nl'},
+      ],
+      'access': 'Подписка активна • до 30.12.2026',
+      'expireEpoch': expiresAt,
+      'traffic': '12.4 ГБ из 50 ГБ',
+      'usage': '25%',
+      'expiry': '30.12.2026',
+      'email': 'buyer@example.com',
+      'plan': '1 месяц',
+    });
+
+    await pumpDashboard(tester, const Size(320, 640));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('1 месяц'), findsOneWidget);
+    expect(find.text('осталось 14 дней'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('guest keeps the trial card and gets no extra block', (tester) async {
     final expiresAt = DateTime.now().add(const Duration(days: 2)).millisecondsSinceEpoch ~/ 1000;
     mockNative(refresh: {
