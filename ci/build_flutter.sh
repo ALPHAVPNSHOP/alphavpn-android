@@ -11,7 +11,7 @@ mkdir -p "$FLUTTER_DIR/android"
 cp -a "$TMP/app/android/." "$FLUTTER_DIR/android/"
 KOTLIN="$FLUTTER_DIR/android/app/src/main/kotlin/com/alphavpn/app"
 mkdir -p "$KOTLIN"
-for f in Api.kt GuestIdentity.kt CrashLog.kt CrashReporter.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt PushClient.kt PushWorker.kt; do
+for f in Api.kt GuestIdentity.kt CrashLog.kt CrashReporter.kt AlphaVpnApplication.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt PushClient.kt PushWorker.kt; do
   cp "$ROOT/app/src/main/java/com/alphavpn/app/$f" "$KOTLIN/$f"
 done
 cp "$ROOT/flutter_native/MainActivity.kt" "$KOTLIN/MainActivity.kt"
@@ -70,6 +70,12 @@ if 'com.alphavpn.app.AutoConnectReceiver' not in s:
             </intent-filter>
         </receiver>
     </application>''')
+if "com.alphavpn.app.AlphaVpnApplication" not in s:
+    if 'android:name="${applicationName}"' in s:
+        s = s.replace('android:name="${applicationName}"',
+                      'android:name="com.alphavpn.app.AlphaVpnApplication"', 1)
+    else:
+        s = s.replace("<application", '<application android:name="com.alphavpn.app.AlphaVpnApplication"', 1)
 app_label = "ALPHAVPN" if os.environ.get("ALPHAVPN_BUILD_MODE") == "release" else "ALPHAVPN TEST"
 s = s.replace('android:label="app"', f'android:label="{app_label}"')
 # Carry the project's custom AlphaVPN shield into the generated Flutter host.
