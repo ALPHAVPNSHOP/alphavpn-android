@@ -192,6 +192,12 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.success(value) }
                     } catch (e: Exception) { runOnUiThread { result.error("PROMO", e.message, null) } }
                 }.start()
+                "open_web_cabinet" -> Thread {
+                    try {
+                        val value = NativeApi.openWebCabinet(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("WEB_CABINET", e.message, null) } }
+                }.start()
                 "account_orders" -> Thread {
                     try {
                         val value = NativeApi.accountOrders(this)

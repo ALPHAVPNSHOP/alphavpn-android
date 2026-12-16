@@ -201,6 +201,18 @@ object NativeApi {
         }
     }
 
+    /** Opens the web cabinet in the browser already signed in to the same account. */
+    fun openWebCabinet(context: Context): Boolean {
+        val token = TokenStore.get(context) ?: throw ApiException("Войдите в аккаунт")
+        val url = Api.webCode(token).optString("url")
+        val uri = android.net.Uri.parse(url)
+        if (uri.scheme != "https" || uri.host != "alphavpnshop.ru") throw ApiException("Сервер вернул недопустимую ссылку")
+        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        return true
+    }
+
     fun accountOrders(context: Context): List<Map<String, Any?>> {
         val token = TokenStore.get(context) ?: throw ApiException("Войдите в аккаунт, чтобы увидеть заказы")
         return try {

@@ -1940,6 +1940,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     traffic: trafficUsed,
     usage: usage,
     limit: trafficLimit,
+    devicesText: devicesText,
     onAccountChanged: refresh,
   );
 

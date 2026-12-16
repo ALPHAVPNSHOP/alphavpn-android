@@ -176,6 +176,15 @@ object Api {
         return JSONObject(text)
     }
 
+    /** POST /api/account/web-code -> one-time link that opens the web cabinet signed in. */
+    fun webCode(token: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/account/web-code", "POST", token, emptyMap())
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось открыть кабинет (" + c.responseCode + ")")
+        return JSONObject(text)
+    }
+
     /** GET /api/account/summary -> plan name and device limit for the signed-in account. */
     fun accountSummary(token: String): JSONObject {
         val c = open(BuildConfig.BASE_URL + "/api/account/summary", "GET", token, null)

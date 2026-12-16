@@ -25,6 +25,7 @@ class AccountCenter extends StatefulWidget {
     this.traffic = '—',
     this.usage = '—',
     this.limit = '—',
+    this.devicesText = '',
   });
   final String email;
   final bool guest;
@@ -36,6 +37,7 @@ class AccountCenter extends StatefulWidget {
   final String traffic;
   final String usage;
   final String limit;
+  final String devicesText;
 
   @override
   State<AccountCenter> createState() => _AccountCenterState();
@@ -586,16 +588,33 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
       Expanded(child: _summaryCell('ТРАФИК', widget.traffic)),
       Expanded(child: _summaryCell('ЛИМИТ', widget.limit)),
     ]),
-    if (_devices != null) ...[
+    if (_devices != null || widget.devicesText.isNotEmpty) ...[
       const SizedBox(height: 10),
       Row(children: [
         Icon(Icons.devices_rounded, color: _accountText, size: 15),
         const SizedBox(width: 6),
-        Text('Устройства: ${_devices!['total'] ?? 0} из ${_devices!['limit'] ?? 0}',
+        Text('Устройства: ${widget.devicesText.isNotEmpty ? widget.devicesText : '${_devices!['total'] ?? 0} из ${_devices!['limit'] ?? 0}'}',
           style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w700)),
       ]),
     ],
+    if (_authorized && !widget.guest) ...[
+      const SizedBox(height: 6),
+      Align(alignment: Alignment.centerLeft, child: TextButton.icon(
+        onPressed: _openWebCabinet,
+        style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 4)),
+        icon: Icon(Icons.open_in_new_rounded, size: 15, color: _accountAccent),
+        label: Text('Кабинет на сайте', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: _accountAccent)),
+      )),
+    ],
   ]));
+
+  Future<void> _openWebCabinet() async {
+    try {
+      await _accountChannel.invokeMethod('open_web_cabinet');
+    } catch (e) {
+      setState(() => _error = 'Не удалось открыть кабинет: $e');
+    }
+  }
 
   Widget _summaryCell(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(label, style: TextStyle(fontSize: 9.5, color: _accountText, fontWeight: FontWeight.w800, letterSpacing: .6)),
