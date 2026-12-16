@@ -15,7 +15,7 @@ object NativeApi {
 
     fun bootstrap(context: Context): Map<String, Any?> {
         val p = prefs(context)
-        if (p.getString("token", null) == null && BuildConfig.GUEST_TRIAL_ENABLED) {
+        if (!TokenStore.has(context) && BuildConfig.GUEST_TRIAL_ENABLED) {
             p.edit().putBoolean("guest_mode", true).apply()
         }
         return mapOf("connected" to AlphaVpnService.running)
@@ -26,8 +26,8 @@ object NativeApi {
         require(address.isNotBlank() && password.isNotBlank()) { "Введите email и пароль" }
         // The API rejects unverified accounts; persist a session only after a successful login.
         val token = Api.login(address, password)
+        TokenStore.put(context, token)
         prefs(context).edit()
-            .putString("token", token)
             .putString("email", address)
             .putBoolean("guest_mode", false)
             .apply()
@@ -37,8 +37,8 @@ object NativeApi {
         // The cabinet button carries a single-use code: it signs the app in, so the imported
         // subscription is no longer needed and the app switches to normal account mode.
         val (token, email) = Api.loginWithCode(code)
+        TokenStore.put(context, token)
         prefs(context).edit()
-            .putString("token", token)
             .putString("email", email)
             .putBoolean("guest_mode", false)
             .remove("imported_sub_url")
@@ -46,13 +46,13 @@ object NativeApi {
     }
 
     fun quests(context: Context): Map<String, Any?> =
-        jsonMap(Api.quests(prefs(context).getString("token", null), questHeaders(context)))
+        jsonMap(Api.quests(TokenStore.get(context), questHeaders(context)))
 
     fun claimQuest(context: Context, questId: String): Map<String, Any?> =
-        jsonMap(Api.claimQuest(prefs(context).getString("token", null), questHeaders(context), questId))
+        jsonMap(Api.claimQuest(TokenStore.get(context), questHeaders(context), questId))
 
     fun applyReferral(context: Context, code: String): Map<String, Any?> =
-        jsonMap(Api.applyReferral(prefs(context).getString("token", null), questHeaders(context), code))
+        jsonMap(Api.applyReferral(TokenStore.get(context), questHeaders(context), code))
 
     /** Guests are identified by their trial pair, which the backend hashes into guest_trials. */
     private fun questHeaders(context: Context): Map<String, String> {
@@ -78,7 +78,7 @@ object NativeApi {
 
     fun accountIdentity(context: Context): Map<String, Any?> {
         val p = prefs(context)
-        val token = p.getString("token", null)
+        val token = TokenStore.get(context)
         return mapOf("authenticated" to (token != null), "email" to if (token != null) (p.getString("email", "") ?: "") else "")
     }
 
@@ -90,7 +90,7 @@ object NativeApi {
     }
 
     fun createOrder(context: Context, planId: String, promo: String = ""): Map<String, Any?> {
-        val token = prefs(context).getString("token", null) ?: throw ApiException("Войдите в аккаунт для покупки подписки")
+        val token = TokenStore.get(context) ?: throw ApiException("Войдите в аккаунт для покупки подписки")
         val order = Api.createOrder(token, planId, promo)
         return orderMap(order)
     }
@@ -119,8 +119,70 @@ object NativeApi {
         )
     }
 
+    fun payOrder(context: Context, orderId: String): Map<String, Any?> {
+        val token = TokenStore.get(context) ?: throw ApiException("Сессия завершена. Войдите снова.")
+        return try {
+            val body = Api.payOrder(token, orderId)
+            mapOf("order_id" to body.optString("order_id"), "payment_url" to body.optString("payment_url"),
+                "reused" to body.optBoolean("reused"))
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            throw e
+        }
+    }
+
+    fun devices(context: Context): Map<String, Any?> {
+        val token = TokenStore.get(context) ?: throw ApiException("Войдите в аккаунт, чтобы увидеть устройства")
+        return try {
+            val body = Api.devices(token)
+            val list = body.optJSONArray("devices") ?: org.json.JSONArray()
+            mapOf(
+                "total" to body.optInt("total"),
+                "limit" to body.optInt("limit"),
+                "remaining" to body.optInt("remaining"),
+                "devices" to (0 until list.length()).map { index ->
+                    val d = list.getJSONObject(index)
+                    mapOf(
+                        "hwid" to d.optString("hwid"),
+                        "platform" to d.optString("platform"),
+                        "os_version" to d.optString("osVersion"),
+                        "model" to d.optString("deviceModel"),
+                        "updated_at" to d.optString("updatedAt"),
+                    )
+                },
+            )
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            throw e
+        }
+    }
+
+    fun deleteDevice(context: Context, hwid: String) {
+        val token = TokenStore.get(context) ?: throw ApiException("Сессия завершена. Войдите снова.")
+        try {
+            Api.deleteDevice(token, hwid)
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            throw e
+        }
+    }
+
+    fun forgotPassword(email: String) {
+        require(email.trim().contains("@")) { "Введите email аккаунта" }
+        Api.forgotPassword(email)
+    }
+
     fun checkOrder(context: Context, orderId: String): Map<String, Any?> {
-        val token = prefs(context).getString("token", null) ?: throw ApiException("Сессия завершена. Войдите снова.")
+        val token = TokenStore.get(context) ?: throw ApiException("Сессия завершена. Войдите снова.")
         return try {
             orderMap(Api.getOrder(token, orderId))
         } catch (e: ApiException) {
@@ -133,7 +195,7 @@ object NativeApi {
     }
 
     fun accountOrders(context: Context): List<Map<String, Any?>> {
-        val token = prefs(context).getString("token", null) ?: throw ApiException("Войдите в аккаунт, чтобы увидеть заказы")
+        val token = TokenStore.get(context) ?: throw ApiException("Войдите в аккаунт, чтобы увидеть заказы")
         return try {
             val orders = Api.accountOrders(token)
             (0 until orders.length()).map { index -> orderMap(orders.getJSONObject(index)) }
@@ -175,7 +237,8 @@ object NativeApi {
             val trial = Api.guestTrial(identity.installId, identity.accessKey)
             GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
         }
-        prefs(context).edit().remove("token").putBoolean("guest_mode", true).apply()
+        TokenStore.clear(context)
+        prefs(context).edit().putBoolean("guest_mode", true).apply()
     }
 
     private fun fetchGuestSubscription(url: String, headers: Map<String, String>): SubInfo {
@@ -198,7 +261,7 @@ object NativeApi {
 
     fun refresh(context: Context): Map<String, Any?> {
         val p = prefs(context)
-        val token = p.getString("token", null)
+        val token = TokenStore.get(context)
         val imported = p.getString("imported_sub_url", null)
         val guest = token == null && imported == null && p.getBoolean("guest_mode", false)
         if (token == null && !guest && imported == null) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
@@ -270,7 +333,8 @@ object NativeApi {
 
     fun logout(context: Context) {
         disconnect(context)
-        prefs(context).edit().remove("token").remove("email").remove("imported_sub_url")
+        TokenStore.clear(context)
+        prefs(context).edit().remove("email").remove("imported_sub_url")
             .putBoolean("guest_mode", BuildConfig.GUEST_TRIAL_ENABLED).apply()
     }
 

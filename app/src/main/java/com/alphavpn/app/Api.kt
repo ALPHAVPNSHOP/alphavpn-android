@@ -143,6 +143,61 @@ object Api {
         return JSONObject(text).optJSONArray("orders") ?: JSONArray()
     }
 
+    /** POST /api/orders/{id}/pay -> payment link again for an order that is still pending. */
+    fun payOrder(token: String, orderId: String): JSONObject {
+        require(orderId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Некорректный номер заказа" }
+        val c = open(BuildConfig.BASE_URL + "/api/orders/" + orderId + "/pay", "POST", token, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось открыть оплату (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
+    /** GET /api/account/devices -> devices bound to the subscription plus the device limit. */
+    fun devices(token: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/account/devices", "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить устройства (" + c.responseCode + ")")
+        return JSONObject(text)
+    }
+
+    /** POST /api/account/devices/delete -> unbind one device. */
+    fun deleteDevice(token: String, hwid: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/account/devices/delete", "POST", token, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("hwid", hwid).toString().toByteArray(Charsets.UTF_8)) }
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось отвязать устройство (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
+    /** POST /api/auth/forgot-password -> sends the reset link to the account email. */
+    fun forgotPassword(email: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/auth/forgot-password", "POST", null, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("email", email.trim()).toString().toByteArray(Charsets.UTF_8)) }
+        val text = readBody(c)
+        if (c.responseCode == 429) throw ApiException("Слишком много запросов. Попробуйте позже.")
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось отправить письмо (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
     /** GET /api/quests -> quest list with bonus usage for the current account or install. */
     fun quests(token: String?, headers: Map<String, String>): JSONObject {
         val c = open(BuildConfig.BASE_URL + "/api/quests", "GET", token, headers)

@@ -11,12 +11,27 @@ Color get _accountText => alphaPalette.muted;
 Color get _accountAccent => alphaPalette.accent;
 
 class AccountCenter extends StatefulWidget {
-  const AccountCenter({super.key, required this.email, required this.guest, required this.onAccountChanged, required this.connected, required this.hasSubscription});
+  const AccountCenter({
+    super.key,
+    required this.email,
+    required this.guest,
+    required this.onAccountChanged,
+    required this.connected,
+    required this.hasSubscription,
+    this.access = '',
+    this.expiry = '—',
+    this.traffic = '—',
+    this.usage = '—',
+  });
   final String email;
   final bool guest;
   final VoidCallback onAccountChanged;
   final bool connected;
   final bool hasSubscription;
+  final String access;
+  final String expiry;
+  final String traffic;
+  final String usage;
 
   @override
   State<AccountCenter> createState() => _AccountCenterState();
@@ -34,6 +49,8 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
   String _signedInEmail = '';
   String? _error, _notice;
   List<Map<String, dynamic>> _orders = [];
+  Map<String, dynamic>? _devices;
+  bool _loadingDevices = false;
   List<Map<String, dynamic>> _plans = _fallbackPlans;
   StreamSubscription<dynamic>? _verificationSubscription;
 
@@ -55,6 +72,7 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
     WidgetsBinding.instance.addObserver(this);
     _restoreIdentity();
     _loadPlans();
+    _loadDevices();
     _checkVerificationReturn();
     _verificationSubscription = _accountEvents.receiveBroadcastStream().listen((event) {
       if (event is Map && event['emailVerified'] == true) _checkVerificationReturn();
@@ -69,6 +87,7 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
       _signedInEmail = widget.email;
       if (_authorized) {
         _loadOrders();
+        _loadDevices();
       } else {
         _orders = [];
       }
@@ -236,6 +255,80 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
     await _loadOrders();
   });
 
+  Future<void> _loadDevices() async {
+    if (_loadingDevices || !_authorized) return;
+    setState(() => _loadingDevices = true);
+    try {
+      final value = await _accountChannel.invokeMapMethod<String, dynamic>('devices');
+      if (mounted) setState(() => _devices = value);
+    } on PlatformException {
+      // A subscription without Remnawave access has no device list; keep the section hidden.
+      if (mounted) setState(() => _devices = null);
+    } catch (e) {
+      if (mounted) setState(() => _devices = null);
+    } finally {
+      if (mounted) setState(() => _loadingDevices = false);
+    }
+  }
+
+  Future<void> _unbindDevice(String hwid) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Отвязать устройство?'),
+        content: const Text('Устройство потеряет доступ, пока не подключится снова. Освободится один слот из лимита.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('ОТМЕНА')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('ОТВЯЗАТЬ')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await _perform(() async {
+      await _accountChannel.invokeMethod('device_delete', {'hwid': hwid});
+      setState(() => _notice = 'Устройство отвязано');
+      await _loadDevices();
+    });
+  }
+
+  Future<void> _payAgain(String orderId) => _perform(() async {
+    final result = await _accountChannel.invokeMapMethod<String, dynamic>('pay_order', {'order_id': orderId}) ?? {};
+    final url = result['payment_url']?.toString() ?? '';
+    if (url.isEmpty) throw Exception('Сервер не вернул ссылку на оплату');
+    await _accountChannel.invokeMethod('open_payment', {'url': url});
+    if (mounted) setState(() => _notice = 'Открыли оплату заказа #$orderId. После платежа нажмите «Проверить оплату».');
+  });
+
+  Future<void> _copyPaymentLink(String url) async {
+    await Clipboard.setData(ClipboardData(text: url));
+    if (mounted) setState(() => _notice = 'Ссылка на оплату скопирована');
+  }
+
+  Future<void> _forgotPassword() async {
+    final controller = TextEditingController(text: _email.text.trim());
+    final address = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Восстановление пароля'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Пришлём ссылку для смены пароля на email аккаунта.', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 12),
+          TextField(controller: controller, keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.alternate_email_rounded))),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('ОТМЕНА')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim()), child: const Text('ОТПРАВИТЬ')),
+        ],
+      ),
+    );
+    if (address == null || address.isEmpty) return;
+    await _perform(() async {
+      await _accountChannel.invokeMethod('forgot_password', {'email': address});
+      setState(() => _notice = 'Если аккаунт существует, письмо со ссылкой уже отправлено на $address');
+    });
+  }
+
   Future<void> _loadOrders() async {
     if (!_authorized || _loadingOrders) return;
     setState(() => _loadingOrders = true);
@@ -327,6 +420,10 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
           IconButton(onPressed: _authorized ? _loadOrders : null, icon: Icon(Icons.refresh_rounded, color: _accountText)),
         ]),
         const SizedBox(height: 15),
+        if (_hasSummary) ...[
+          _subscriptionCard(),
+          const SizedBox(height: 12),
+        ],
         if (!_authorized) ...[
           _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
@@ -364,6 +461,8 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _busy ? null : _authenticate, style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_registerMode ? 'СОЗДАТЬ АККАУНТ' : 'ВОЙТИ', style: const TextStyle(fontWeight: FontWeight.w900)))),
             Center(child: TextButton(onPressed: _busy ? null : () => setState(() { _registerMode = !_registerMode; _error = null; _notice = null; }), child: Text(_registerMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться', style: TextStyle(color: _accountAccent, fontSize: 12)))),
+            if (!_registerMode) Center(child: TextButton(onPressed: _busy ? null : _forgotPassword,
+              child: Text('Забыли пароль?', style: TextStyle(color: _accountText, fontSize: 12)))),
           ])),
         ] else ...[
           _card(Row(children: [
@@ -407,12 +506,94 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
           if (!_loadingOrders && _orders.isEmpty) _card(Text('Заказов пока нет. Выберите тариф выше, чтобы оформить подписку.', style: TextStyle(color: _accountText, fontSize: 12))),
           for (final order in _orders.take(10)) _orderCard(order),
         ],
+        if (_authorized && (_devices != null || _loadingDevices)) ...[
+          const SizedBox(height: 17),
+          Row(children: [
+            Expanded(child: Text('УСТРОЙСТВА', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
+            if (_loadingDevices)
+              SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _accountAccent))
+            else
+              IconButton(onPressed: _loadDevices, icon: Icon(Icons.refresh_rounded, size: 19, color: _accountText)),
+          ]),
+          _devicesCard(),
+        ],
         if (_authorized && _notice != null) _message(_notice!, false),
         if (_authorized && _error != null) _message(_error!, true),
         const SizedBox(height: 16),
       ],
       ),
     );
+  }
+
+  bool get _hasSummary => widget.access.isNotEmpty || widget.expiry != '—' || widget.traffic != '—';
+
+  Widget _subscriptionCard() => _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Row(children: [
+      Icon(widget.guest ? Icons.card_giftcard_rounded : Icons.workspace_premium_rounded, color: _accountAccent, size: 19),
+      const SizedBox(width: 8),
+      Expanded(child: Text(widget.guest ? 'ПРОБНЫЙ ДОСТУП' : 'МОЯ ПОДПИСКА',
+        style: TextStyle(fontSize: 11, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+      if (widget.connected)
+        Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: const Color(0xFF8EB9A5).withOpacity(.16), borderRadius: BorderRadius.circular(9)),
+          child: const Text('VPN АКТИВЕН', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF8EB9A5)))),
+    ]),
+    const SizedBox(height: 10),
+    Text(widget.access.isEmpty ? '—' : widget.access, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 10),
+    Row(children: [
+      Expanded(child: _summaryCell('ДЕЙСТВУЕТ ДО', widget.expiry)),
+      Expanded(child: _summaryCell('ТРАФИК', widget.traffic)),
+      Expanded(child: _summaryCell('ИЗРАСХОДОВАНО', widget.usage)),
+    ]),
+    if (_devices != null) ...[
+      const SizedBox(height: 10),
+      Row(children: [
+        Icon(Icons.devices_rounded, color: _accountText, size: 15),
+        const SizedBox(width: 6),
+        Text('Устройства: ${_devices!['total'] ?? 0} из ${_devices!['limit'] ?? 0}',
+          style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w700)),
+      ]),
+    ],
+  ]));
+
+  Widget _summaryCell(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    Text(label, style: TextStyle(fontSize: 9.5, color: _accountText, fontWeight: FontWeight.w800, letterSpacing: .6)),
+    const SizedBox(height: 3),
+    Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
+  ]);
+
+  Widget _devicesCard() {
+    final devices = (_devices?['devices'] as List?)?.cast<Map>() ?? const [];
+    if (_loadingDevices && devices.isEmpty) {
+      return _card(const Center(child: Padding(padding: EdgeInsets.all(10), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))));
+    }
+    if (devices.isEmpty) {
+      return _card(Text('Активных устройств нет. Устройство появится здесь после первого подключения.',
+        style: TextStyle(fontSize: 12, color: _accountText)));
+    }
+    return _card(Column(children: [
+      for (final device in devices) Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Row(children: [
+          Icon(Icons.smartphone_rounded, color: _accountAccent, size: 18),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((device['model']?.toString().isNotEmpty ?? false) ? device['model'].toString() : 'Устройство',
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 2),
+            Text([device['platform']?.toString() ?? '', device['os_version']?.toString() ?? '']
+                .where((part) => part.isNotEmpty).join(' · '),
+              style: TextStyle(fontSize: 11, color: _accountText)),
+          ])),
+          IconButton(
+            onPressed: _busy ? null : () => _unbindDevice(device['hwid']?.toString() ?? ''),
+            icon: const Icon(Icons.link_off_rounded, size: 19),
+            tooltip: 'Отвязать',
+          ),
+        ]),
+      ),
+    ]));
   }
 
   Widget _promoCard() {
@@ -525,6 +706,9 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
     final title = (order['plan_name'] ?? order['plan_id'] ?? 'Подписка').toString();
     final amount = order['amount']?.toString() ?? '—';
     final created = _date(order['created_at']);
+    final paymentUrl = order['payment_url']?.toString() ?? '';
+    final promoCode = order['promo_code']?.toString() ?? '';
+    final promoPercent = int.tryParse(order['promo_percent']?.toString() ?? '') ?? 0;
     final hasSubscription = (order['subscription_url']?.toString() ?? '').isNotEmpty;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -535,12 +719,29 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
         ]),
         const SizedBox(height: 5),
         Text('$amount ₽ • $created • Заказ $id', style: TextStyle(fontSize: 13, color: _accountText)),
+        if (promoCode.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 5), child: Row(children: [
+            Icon(Icons.local_offer_rounded, size: 14, color: _accountAccent),
+            const SizedBox(width: 5),
+            Text('Промокод $promoCode${promoPercent > 0 ? ' · −$promoPercent%' : ''}', style: TextStyle(fontSize: 12, color: _accountAccent, fontWeight: FontWeight.w700)),
+          ])),
         if (hasSubscription) const Padding(padding: EdgeInsets.only(top: 7), child: Row(children: [Icon(Icons.check_circle_outline_rounded, size: 15, color: Color(0xFF8EB9A5)), SizedBox(width: 6), Text('Подписка активирована', style: TextStyle(fontSize: 12, color: Color(0xFF8EB9A5), fontWeight: FontWeight.w700))])),
-        if (!paid && id.isNotEmpty) Align(alignment: Alignment.centerRight, child: TextButton.icon(
-          onPressed: _busy ? null : () => _checkOrder(id),
-          icon: const Icon(Icons.refresh_rounded, size: 16),
-          label: const Text('ПРОВЕРИТЬ ОПЛАТУ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
-        )),
+        if (!paid && id.isNotEmpty) Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            if (paymentUrl.isNotEmpty) ...[
+              TextButton.icon(onPressed: _busy ? null : () => _copyPaymentLink(paymentUrl),
+                icon: const Icon(Icons.link_rounded, size: 16), label: const Text('ССЫЛКА', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+              const SizedBox(width: 4),
+            ],
+            if (paymentUrl.isNotEmpty)
+              FilledButton.icon(onPressed: _busy ? null : () => _payAgain(id),
+                icon: const Icon(Icons.credit_card_rounded, size: 16), label: const Text('ОПЛАТИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900))),
+            TextButton.icon(onPressed: _busy ? null : () => _checkOrder(id),
+              icon: const Icon(Icons.refresh_rounded, size: 16),
+              label: const Text('ПРОВЕРИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+          ]),
+        ),
       ])),
     );
   }

@@ -75,6 +75,10 @@ class MainActivity : FlutterActivity() {
                 }
                 "logs_get" -> result.success(AppEventLog.read(this))
                 "logs_clear" -> { AppEventLog.clear(this); result.success(true) }
+                "log_event" -> {
+                    AppEventLog.record(this, "UI", call.argument<String>("text") ?: "")
+                    result.success(true)
+                }
                 "refresh" -> Thread {
                     try { val value = NativeApi.refresh(this); runOnUiThread { result.success(value) } }
                     catch (e: Exception) { runOnUiThread { result.error("API", e.message, null) } }
@@ -145,6 +149,31 @@ class MainActivity : FlutterActivity() {
                         )
                         runOnUiThread { result.success(value) }
                     } catch (e: Exception) { runOnUiThread { result.error("ORDER", e.message, null) } }
+                }.start()
+                "pay_order" -> Thread {
+                    try {
+                        val orderId = call.argument<String>("order_id") ?: throw IllegalArgumentException("Не указан заказ")
+                        val value = NativeApi.payOrder(this, orderId)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("PAY_ORDER", e.message, null) } }
+                }.start()
+                "devices" -> Thread {
+                    try {
+                        val value = NativeApi.devices(this)
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("DEVICES", e.message, null) } }
+                }.start()
+                "device_delete" -> Thread {
+                    try {
+                        NativeApi.deleteDevice(this, call.argument<String>("hwid") ?: "")
+                        runOnUiThread { result.success(true) }
+                    } catch (e: Exception) { runOnUiThread { result.error("DEVICE_DELETE", e.message, null) } }
+                }.start()
+                "forgot_password" -> Thread {
+                    try {
+                        NativeApi.forgotPassword(call.argument<String>("email") ?: "")
+                        runOnUiThread { result.success(true) }
+                    } catch (e: Exception) { runOnUiThread { result.error("FORGOT_PASSWORD", e.message, null) } }
                 }.start()
                 "plans" -> Thread {
                     try {

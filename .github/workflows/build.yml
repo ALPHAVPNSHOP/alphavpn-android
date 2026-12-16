@@ -79,7 +79,7 @@ jobs:
           ALPHAVPN_BUILD_MODE: release
           ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
           ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
-          ALPHAVPN_VERSION_NAME: "3.8.2"
+          ALPHAVPN_VERSION_NAME: "3.9.0"
           ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
         run: |
           set -euo pipefail
@@ -92,10 +92,10 @@ jobs:
           APK="flutter_ui/build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK"
           aapt dump badging "$APK" | tee apk-metadata.txt
-          grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.8.2'" apk-metadata.txt
+          grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.9.0'" apk-metadata.txt
           sha256sum "$APK" | tee apk-sha256.txt
           mkdir -p release-artifacts
-          cp "$APK" release-artifacts/AlphaVPN-3.8.2-release.apk
+          cp "$APK" release-artifacts/AlphaVPN-3.9.0-release.apk
           cp apk-metadata.txt apk-sha256.txt release-artifacts/
 
       - name: Publish the verified Flutter APK
@@ -105,7 +105,7 @@ jobs:
           set -euo pipefail
           TAG="alphavpn-no-account-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" \
-            release-artifacts/AlphaVPN-3.8.2-release.apk \
+            release-artifacts/AlphaVPN-3.9.0-release.apk \
             release-artifacts/apk-metadata.txt \
             release-artifacts/apk-sha256.txt \
             --repo "$GITHUB_REPOSITORY" \

@@ -60,6 +60,7 @@ class AlphaVpnService : VpnService() {
                     ensureNotificationChannel()
                     startForeground(NOTIFICATION_ID, buildNotification("Подключаемся…", "Запуск VPN-туннеля"))
                     foregroundStarted = true
+                    VpnWidget.refresh(this)
                     val config = intent.getStringExtra(EXTRA_CONFIG)
                     if (config == null) {
                         stopVpn("Отсутствует конфигурация")
@@ -390,6 +391,7 @@ class AlphaVpnService : VpnService() {
         running = false
         starting = false
         publish(false, error)
+        VpnWidget.refresh(this)
         if (foregroundStarted) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             foregroundStarted = false

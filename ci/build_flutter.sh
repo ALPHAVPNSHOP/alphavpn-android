@@ -17,6 +17,9 @@ done
 cp "$ROOT/flutter_native/MainActivity.kt" "$KOTLIN/MainActivity.kt"
 cp "$ROOT/flutter_native/NativeApi.kt" "$KOTLIN/NativeApi.kt"
 cp "$ROOT/flutter_native/AutoConnectReceiver.kt" "$KOTLIN/AutoConnectReceiver.kt"
+cp "$ROOT/flutter_native/TokenStore.kt" "$KOTLIN/TokenStore.kt"
+cp "$ROOT/flutter_native/VpnTileService.kt" "$KOTLIN/VpnTileService.kt"
+cp "$ROOT/flutter_native/VpnWidget.kt" "$KOTLIN/VpnWidget.kt"
 mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
@@ -50,6 +53,32 @@ if 'com.alphavpn.app.QuestReminderReceiver' not in s:
             android:name="com.alphavpn.app.QuestReminderReceiver"
             android:exported="false" />
     </application>''')
+if 'com.alphavpn.app.VpnWidget' not in s:
+    s = s.replace('</application>', '''<receiver
+            android:name="com.alphavpn.app.VpnWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.alphavpn.app.WIDGET_TOGGLE" />
+                <action android:name="com.alphavpn.app.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/vpn_widget_info" />
+        </receiver>
+    </application>''')
+if 'com.alphavpn.app.VpnTileService' not in s:
+    s = s.replace('</application>', '''<service
+            android:name="com.alphavpn.app.VpnTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_alphavpn"
+            android:label="AlphaVPN"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>''')
 if 'com.alphavpn.app.AutoConnectReceiver' not in s:
     s = s.replace('</application>', '''<receiver
             android:name="com.alphavpn.app.AutoConnectReceiver"
@@ -70,6 +99,13 @@ if not icon_source.is_file():
     raise SystemExit("Custom AlphaVPN launcher icon is missing")
 icon_target.parent.mkdir(parents=True, exist_ok=True)
 icon_target.write_text(icon_source.read_text())
+for widget_res, widget_dir in (("layout/widget_vpn.xml", "layout"), ("xml/vpn_widget_info.xml", "xml")):
+    source = Path(os.environ["GITHUB_WORKSPACE"]) / "app/src/main/res" / widget_res
+    if not source.is_file():
+        raise SystemExit("Widget resource is missing: " + widget_res)
+    target = Path(sys.argv[2]) / "src/main/res" / widget_dir / Path(widget_res).name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(source.read_text())
 status_icon_source = Path(os.environ["GITHUB_WORKSPACE"]) / "app/src/main/res/drawable/ic_stat_alphavpn.xml"
 status_icon_target = Path(sys.argv[2]) / "src/main/res/drawable/ic_stat_alphavpn.xml"
 if not status_icon_source.is_file():
@@ -170,6 +206,8 @@ if kts:
             g += "\ndependencies {\n    " + dep + "\n}\n"
     if "com.startapp:inapp-sdk" not in g:
         g = add_dependency(g, 'implementation("com.startapp:inapp-sdk:5.5.2")')
+    if "androidx.security:security-crypto" not in g:
+        g = add_dependency(g, 'implementation("androidx.security:security-crypto:1.1.0-alpha06")')
 else:
     g = re.sub(r'namespace\s+"[^"]+"|namespace\s*=\s*"[^"]+"', 'namespace "com.alphavpn.app"', g)
     g = re.sub(r'applicationId\s+"[^"]+"|applicationId\s*=\s*"[^"]+"', 'applicationId "com.alphavpn.app"', g)
@@ -189,6 +227,8 @@ else:
             g += "\ndependencies {\n    " + dep + "\n}\n"
     if "com.startapp:inapp-sdk" not in g:
         g = add_dependency(g, "implementation 'com.startapp:inapp-sdk:5.5.2'")
+    if "androidx.security:security-crypto" not in g:
+        g = add_dependency(g, "implementation 'androidx.security:security-crypto:1.1.0-alpha06'")
 if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     if kts:
         signing = """
