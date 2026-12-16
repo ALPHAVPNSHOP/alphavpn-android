@@ -245,6 +245,53 @@ class MainActivity : FlutterActivity() {
                         result.error("OPEN_URL", "Не удалось открыть ссылку", null)
                     }
                 }
+                "update_state" -> result.success(mapOf(
+                    "canInstall" to UpdateInstaller.canInstall(this),
+                    "silent" to UpdateInstaller.isSilentInstallAllowed(this),
+                ))
+                "update_request_permission" -> {
+                    UpdateInstaller.openInstallPermission(this)
+                    result.success(true)
+                }
+                "update_cancel" -> {
+                    UpdateInstaller.cancelled = true
+                    result.success(true)
+                }
+                "update_prefetch" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    val sha = call.argument<String>("sha256") ?: ""
+                    result.success(true)
+                    if (url.isNotBlank() && UpdateInstaller.isOnWifi(this)) Thread {
+                        try {
+                            UpdateInstaller.download(this, url, sha) { _, _ -> }
+                        } catch (e: Exception) { Log.w("AlphaVPN-Update", "prefetch failed", e) }
+                    }.start()
+                }
+                "update_install" -> {
+                    val url = call.argument<String>("url") ?: ""
+                    val sha = call.argument<String>("sha256") ?: ""
+                    if (url.isBlank()) {
+                        result.error("UPDATE_URL", "Нет ссылки на обновление", null)
+                    } else {
+                        result.success(true)
+                        Thread {
+                            try {
+                                UpdateInstaller.installCachedOrDownloaded(this, url, sha) { done, total ->
+                                    runOnUiThread {
+                                        methods?.invokeMethod("update_progress", mapOf("done" to done, "total" to total))
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    methods?.invokeMethod(
+                                        "update_error",
+                                        mapOf("message" to (e.message ?: "Не удалось скачать обновление")),
+                                    )
+                                }
+                            }
+                        }.start()
+                    }
+                }
                 "ipv6_get" -> result.success(NativeApi.ipv6Enabled(this))
                 "ipv6_set" -> {
                     NativeApi.setIpv6(this, call.argument<Boolean>("enabled") == true)
