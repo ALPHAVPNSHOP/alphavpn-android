@@ -314,9 +314,31 @@ object NativeApi {
             }
         }
         val gb = 1024.0 * 1024 * 1024
-        val used = String.format(Locale.US, "%.1f ГБ", info.usedBytes / gb)
-        val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
-        val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
+        var used = String.format(Locale.US, "%.1f ГБ", info.usedBytes / gb)
+        var total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
+        var expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
+        var daysText = ""
+        var trafficLine = ""
+        var devicesText = ""
+        var percent = if (info.totalBytes > 0) (info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%" else "∞"
+
+        // The server formats the numbers so the app, the site and the mini-app agree.
+        if (token != null) {
+            try {
+                val sub = Api.me(token).optJSONObject("subscription") ?: JSONObject()
+                val traffic = sub.optJSONObject("traffic") ?: JSONObject()
+                val devices = sub.optJSONObject("devices") ?: JSONObject()
+                if (traffic.optString("used_text").isNotEmpty()) used = traffic.optString("used_text")
+                if (traffic.optString("limit_text").isNotEmpty()) total = traffic.optString("limit_text")
+                if (sub.optString("expires_text").isNotEmpty()) expiry = sub.optString("expires_text")
+                trafficLine = traffic.optString("line")
+                daysText = sub.optString("days_left_text")
+                devicesText = devices.optString("text")
+                percent = if (traffic.isNull("percent")) "∞" else traffic.optDouble("percent").toString()
+            } catch (_: Exception) {
+                // Keep the locally derived strings when /api/me is unavailable.
+            }
+        }
         val remaining = remaining(info.expireEpoch)
 
         return mapOf(
@@ -326,7 +348,10 @@ object NativeApi {
             "traffic" to used + " из " + total,
             "used" to used,
             "limit" to total,
-            "usage" to if (info.totalBytes > 0) ((info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%") else "∞",
+            "trafficLine" to trafficLine,
+            "daysText" to daysText,
+            "devicesText" to devicesText,
+            "usage" to percent,
             "expiry" to expiry,
             "guest" to guest,
             "email" to accountEmail,

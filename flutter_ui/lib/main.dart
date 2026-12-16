@@ -231,6 +231,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   int sessionRx = 0, sessionTx = 0, sessionRxRate = 0, sessionTxRate = 0;
   String exitIp = '';
   String trafficUsed = '—', trafficLimit = '—';
+  String trafficLine = '', daysText = '', devicesText = '';
   int _trafficPolls = 0, _ipAttempts = 0;
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
@@ -609,6 +610,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         access = expiredTrial ? 'Пробный период завершён' : (d['access']?.toString() ?? 'Доступ не загружен');
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
         trafficUsed = d['used']?.toString() ?? '—'; trafficLimit = d['limit']?.toString() ?? '—';
+        trafficLine = d['trafficLine']?.toString() ?? '';
+        daysText = d['daysText']?.toString() ?? '';
+        devicesText = d['devicesText']?.toString() ?? '';
         expiry = d['expiry']?.toString() ?? '—';
         accountEmail = d['email']?.toString() ?? '';
         guest = isGuest;
@@ -1269,16 +1273,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget _subscriptionCard() {
     final days = daysLeft;
     final percent = usagePercent;
-    final left = days == null
-        ? '—'
-        : (days <= 0 ? 'истекает сегодня' : 'осталось $days ${_pluralDays(days)}');
+    final left = daysText.isNotEmpty
+        ? daysText
+        : (days == null
+            ? '—'
+            : (days <= 0 ? 'истекает сегодня' : 'осталось $days ${_pluralDays(days)}'));
     final warning = days != null && days <= 3;
     final limit = trafficLimit.trim();
-    final trafficLine = limit.isEmpty || limit == '—'
-        ? trafficUsed
-        : (limit.toLowerCase().startsWith('безлимит')
-            ? '$trafficUsed · безлимит'
-            : '$trafficUsed из $limit');
+    final trafficText = trafficLine.isNotEmpty
+        ? trafficLine
+        : (limit.isEmpty || limit == '—'
+            ? trafficUsed
+            : (limit.toLowerCase().startsWith('безлимит')
+                ? '$trafficUsed · безлимит'
+                : '$trafficUsed из $limit'));
     return _surface(InkWell(
       onTap: () => setState(() => tab = 1),
       borderRadius: BorderRadius.circular(18),
@@ -1310,7 +1318,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         const SizedBox(height: 9),
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(trafficLine, maxLines: 1, overflow: TextOverflow.ellipsis,
+            Text(trafficText, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(expiry == '—' ? access : 'действует до $expiry', maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -1611,45 +1619,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ]),
     );
   }
-
-  Widget _statusBadge() => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: connected ? const Color(0xFF1D302B) : panel,
-      borderRadius: BorderRadius.circular(30),
-      border: Border.all(color: connected ? const Color(0xFF638B79) : line),
-    ),
-    child: Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.circle, size: 7, color: connected ? const Color(0xFF8EB9A5) : connecting ? const Color(0xFFE0B36A) : muted),
-      const SizedBox(width: 6),
-      Text(connected ? 'ПОДКЛЮЧЕНО' : connecting ? 'ПОДКЛЮЧЕНИЕ' : 'ОТКЛЮЧЕНО',
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .65,
-          color: connected ? const Color(0xFF9FC7B3) : connecting ? const Color(0xFFE0B36A) : muted)),
-    ]),
-  );
-
-  Widget _metricTile(String label, String value, IconData icon, VoidCallback action, {String? foot}) => _surface(
-    InkWell(
-      onTap: action,
-      borderRadius: BorderRadius.circular(16),
-      child: Row(children: [
-        Container(
-          width: 38, height: 38,
-          decoration: BoxDecoration(color: cyan.withOpacity(.10), borderRadius: BorderRadius.circular(12)),
-          child: Icon(icon, color: cyan, size: 19),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w900, letterSpacing: .8)),
-          const SizedBox(height: 5),
-          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
-          if (foot != null) Padding(padding: const EdgeInsets.only(top: 3), child: Text(foot, style: TextStyle(fontSize: 12, color: cyan))),
-        ])),
-      ]),
-    ),
-  );
 
   Widget _miniStat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(label, style: TextStyle(fontSize: 13, color: muted, fontWeight: FontWeight.w800, letterSpacing: .8)),

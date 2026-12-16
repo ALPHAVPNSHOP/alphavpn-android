@@ -88,6 +88,37 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('the dashboard prints the strings the server formatted', (tester) async {
+    // /api/me returns ready-made text; the app must not re-derive it, otherwise
+    // the site and the app drift apart again ("113.2 ГБ из Бе…").
+    final expiresAt = DateTime.now().add(const Duration(days: 399)).millisecondsSinceEpoch ~/ 1000;
+    mockNative(refresh: {
+      'guest': false,
+      'connected': false,
+      'servers': [
+        {'name': 'Германия', 'link': 'vless://de'},
+      ],
+      'access': 'Подписка активна • до 19.01.2028',
+      'expireEpoch': expiresAt,
+      'traffic': '113.5 ГБ из Безлимит',
+      'used': '113.5 ГБ',
+      'limit': 'Безлимит',
+      'trafficLine': '113.5 ГБ · безлимит',
+      'daysText': 'осталось 399 дней',
+      'usage': '∞',
+      'expiry': '19.01.2028',
+      'email': 'buyer@example.com',
+    });
+
+    await pumpDashboard(tester, const Size(393, 851));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('осталось 399 дней'), findsOneWidget);
+    expect(find.text('113.5 ГБ · безлимит'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('connected session shows the timer, session traffic and exit address', (tester) async {
     final expiresAt = DateTime.now().add(const Duration(days: 9)).millisecondsSinceEpoch ~/ 1000;
     mockNative(refresh: {

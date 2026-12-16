@@ -167,6 +167,15 @@ object Api {
         return JSONObject(text).optString("ip")
     }
 
+    /** GET /api/me -> the single account response every client prints from. */
+    fun me(token: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/me", "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить аккаунт (" + c.responseCode + ")")
+        return JSONObject(text)
+    }
+
     /** GET /api/account/summary -> plan name and device limit for the signed-in account. */
     fun accountSummary(token: String): JSONObject {
         val c = open(BuildConfig.BASE_URL + "/api/account/summary", "GET", token, null)
