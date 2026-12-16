@@ -21,15 +21,6 @@ mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
 
-# libv2ray.aar carries arm64-v8a, armeabi-v7a and x86_64 (about 35 MB each). A release APK ships the
-# two phone ABIs, so drop x86_64 before Gradle packages the AAR: abiFilters in defaultConfig is
-# ignored for local AARs. Debug builds keep every ABI so emulators still work.
-if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
-  for aar in libv2ray hev-socks5-tunnel; do
-    python3 "$ROOT/ci/trim_aar.py" "$FLUTTER_DIR/android/app/libs/$aar.aar" "${ALPHAVPN_AAR_ABIS:-arm64-v8a,armeabi-v7a}"
-  done
-fi
-
 python3 - "$FLUTTER_DIR/android/app/src/main/AndroidManifest.xml" "$FLUTTER_DIR/android/app" <<'PY'
 import os, re, sys
 from pathlib import Path
@@ -290,8 +281,8 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
     [[ "${ALPHAVPN_ALLOW_DEBUG_RELEASE:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
     echo "WARNING: release APK is signed with the debug key" >&2
   fi
+  # Every ABI stays in the release APK: trimming the AARs made 3.7.3 uninstallable on some phones.
   flutter build apk --release --no-shrink \
-    --target-platform "${ALPHAVPN_TARGET_PLATFORMS:-android-arm,android-arm64}" \
     --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
     --build-number="${ALPHAVPN_VERSION_CODE:-19}"
 else

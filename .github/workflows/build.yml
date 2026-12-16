@@ -107,7 +107,7 @@ jobs:
         working-directory: flutter_ui
         run: |
           set -euo pipefail
-          flutter build appbundle --release --no-shrink --target-platform android-arm,android-arm64 \
+          flutter build appbundle --release --no-shrink \
             --build-name="3.7.5" --build-number="${GITHUB_RUN_NUMBER}"
           AAB="build/app/outputs/bundle/release/app-release.aab"
           test -s "$AAB"
