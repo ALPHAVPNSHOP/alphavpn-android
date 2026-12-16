@@ -230,8 +230,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Duration sessionDuration = Duration.zero;
   int sessionRx = 0, sessionTx = 0, sessionRxRate = 0, sessionTxRate = 0;
   String exitIp = '';
-  String planName = '';
-  int _trafficPolls = 0;
+  String trafficUsed = '—', trafficLimit = '—';
+  int _trafficPolls = 0, _ipAttempts = 0;
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
@@ -520,6 +520,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (sessionClock != null) return;
     sessionClock = Stopwatch()..start();
     _trafficPolls = 0;
+    _ipAttempts = 0;
     _pollSessionTraffic();
     sessionTicker = Timer.periodic(Duration(seconds: 1), (_) {
       if (!mounted || sessionClock == null) return;
@@ -539,14 +540,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         sessionRxRate = (value['rxRate'] as num?)?.toInt() ?? 0;
         sessionTxRate = (value['txRate'] as num?)?.toInt() ?? 0;
       });
-      if (exitIp.isEmpty) await _loadExitIp();
+      // The first request often leaves before the tunnel carries traffic, so retry for a while.
+      if (exitIp.isEmpty && _ipAttempts < 24) {
+        _ipAttempts++;
+        await _loadExitIp();
+      }
     } catch (e) { logUiError('ui', e); }
   }
 
   Future<void> _loadExitIp() async {
     try {
       final value = await native.invokeMethod<String>('exit_ip');
-      if (mounted && (value ?? '').isNotEmpty) setState(() => exitIp = value!);
+      if (mounted && (value ?? '').isNotEmpty) setState(() { exitIp = value!; _ipAttempts = 0; });
     } catch (e) { logUiError('ui', e); }
   }
 
@@ -603,10 +608,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         if (selected >= servers.length) selected = 0;
         access = expiredTrial ? 'Пробный период завершён' : (d['access']?.toString() ?? 'Доступ не загружен');
         traffic = d['traffic']?.toString() ?? '—'; usage = d['usage']?.toString() ?? '—';
+        trafficUsed = d['used']?.toString() ?? '—'; trafficLimit = d['limit']?.toString() ?? '—';
         expiry = d['expiry']?.toString() ?? '—';
         accountEmail = d['email']?.toString() ?? '';
         guest = isGuest;
-        planName = d['plan']?.toString() ?? '';
         trialExpiresAt = expiresAt;
         trialExpired = expiredTrial;
         guestUnavailable = false;
@@ -1250,14 +1255,12 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _sessionCard() => _surface(Row(children: [
-    Expanded(child: _stateTile('СЕССИЯ', sessionLabel, 'таймер сессии')),
+    Expanded(child: _stateTile('СЕССИЯ', sessionLabel, 'с момента подключения')),
     _stateDivider(),
     Expanded(child: _stateTile(
-      'ТРАФИК',
+      'ЗА СЕССИЮ',
       _formatBytes(sessionRx + sessionTx),
-      sessionRxRate > 0 || sessionTxRate > 0
-          ? '↓ ${_formatBytes(sessionRxRate)}/с · ↑ ${_formatBytes(sessionTxRate)}/с'
-          : '↓ ${_formatBytes(sessionRx)} · ↑ ${_formatBytes(sessionTx)}',
+      '↓ ${_formatBytes(sessionRxRate)}/с',
     )),
     _stateDivider(),
     Expanded(child: _stateTile('IP-АДРЕС', exitIp.isEmpty ? '…' : exitIp, 'выход в сеть')),
@@ -1270,17 +1273,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ? '—'
         : (days <= 0 ? 'истекает сегодня' : 'осталось $days ${_pluralDays(days)}');
     final warning = days != null && days <= 3;
-    // _surface already pads the card, so the row keeps the full inner width.
-    return _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final limit = trafficLimit.trim();
+    final trafficLine = limit.isEmpty || limit == '—'
+        ? trafficUsed
+        : (limit.toLowerCase().startsWith('безлимит')
+            ? '$trafficUsed · безлимит'
+            : '$trafficUsed из $limit');
+    return _surface(InkWell(
+      onTap: () => setState(() => tab = 1),
+      borderRadius: BorderRadius.circular(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Icon(Icons.workspace_premium_rounded, color: cyan, size: 19),
           const SizedBox(width: 9),
-          Expanded(child: Text(
-            planName.trim().isEmpty ? 'Подписка активна' : planName.trim(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-          )),
+          const Expanded(child: Text('Подписка активна',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900))),
           Text(left, style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
@@ -1299,27 +1307,19 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
           ),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 9),
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('ТРАФИК · $traffic', maxLines: 1, overflow: TextOverflow.ellipsis,
+            Text(trafficLine, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(expiry == '—' ? access : 'действует до $expiry', maxLines: 1, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: muted)),
           ])),
-          Flexible(child: TextButton(
-            onPressed: () => setState(() => tab = 1),
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: const Text('ПРОДЛИТЬ', maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
-          )),
+          Icon(Icons.chevron_right_rounded, color: muted, size: 20),
         ]),
-      ]));
+      ]),
+    ));
   }
 
   Widget _stateTile(String label, String value, String hint) => Padding(
@@ -1347,6 +1347,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           height: 36,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.only(right: 10),
             itemCount: order.length,
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, position) {
@@ -1363,10 +1364,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 },
                 backgroundColor: chosen ? cyan.withOpacity(.14) : panel,
                 side: BorderSide(color: chosen ? cyan : line),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                visualDensity: VisualDensity.compact,
                 label: Text(
-                  ms == null ? name : '$name · $ms мс',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: chosen ? cyan : null),
+                  ms == null ? '$name' : '${flagFor(name)} $ms мс',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: chosen ? cyan : null),
                 ),
               );
             },
@@ -1964,8 +1968,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     hasSubscription: !guest && servers.isNotEmpty,
     access: access,
     expiry: expiry,
-    traffic: traffic,
+    traffic: trafficUsed,
     usage: usage,
+    limit: trafficLimit,
     onAccountChanged: refresh,
   );
 

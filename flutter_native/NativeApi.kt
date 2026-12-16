@@ -318,21 +318,18 @@ object NativeApi {
         val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
         val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
         val remaining = remaining(info.expireEpoch)
-        val planName = if (token == null) "" else try {
-            Api.accountSummary(token).optString("plan_name")
-        } catch (_: Exception) {
-            ""
-        }
+
         return mapOf(
             "servers" to info.servers.map { mapOf("name" to it.name, "link" to it.link) },
             "access" to if (guest) "Пробный доступ • 1 устройство • " + remaining else "Подписка активна • до " + expiry,
             "expireEpoch" to info.expireEpoch,
             "traffic" to used + " из " + total,
+            "used" to used,
+            "limit" to total,
             "usage" to if (info.totalBytes > 0) ((info.usedBytes.toDouble() / info.totalBytes * 100).toInt().toString() + "%") else "∞",
             "expiry" to expiry,
             "guest" to guest,
             "email" to accountEmail,
-            "plan" to planName,
             "connected" to AlphaVpnService.running
         )
     }

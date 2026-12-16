@@ -89,7 +89,7 @@ void main() {
   testWidgets('a valid promo code discounts every plan', (tester) async {
     await pumpPurchase(tester);
 
-    await tester.enterText(find.widgetWithText(TextField, 'Например, ALPHA10').first, 'alpha10');
+    await tester.enterText(find.byKey(const ValueKey('promo-field')), 'alpha10');
     await tester.tap(find.text('ПРИМЕНИТЬ'));
     await tester.pump(const Duration(milliseconds: 60));
 
@@ -104,7 +104,7 @@ void main() {
     promoValid = false;
     await pumpPurchase(tester);
 
-    await tester.enterText(find.widgetWithText(TextField, 'Например, ALPHA10').first, 'nope');
+    await tester.enterText(find.byKey(const ValueKey('promo-field')), 'nope');
     await tester.tap(find.text('ПРИМЕНИТЬ'));
     await tester.pump(const Duration(milliseconds: 60));
 
@@ -126,7 +126,7 @@ void main() {
     identityEmail = 'user@example.com';
     await pumpPurchase(tester);
 
-    await tester.enterText(find.widgetWithText(TextField, 'Например, ALPHA10').first, 'alpha10');
+    await tester.enterText(find.byKey(const ValueKey('promo-field')), 'alpha10');
     await tester.tap(find.text('ПРИМЕНИТЬ'));
     await tester.pump(const Duration(milliseconds: 60));
     await tester.tap(find.text('КУПИТЬ ЗА 159 ₽'));

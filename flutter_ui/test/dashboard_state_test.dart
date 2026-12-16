@@ -69,6 +69,8 @@ void main() {
       'access': 'Подписка активна • до 30.12.2026',
       'expireEpoch': expiresAt,
       'traffic': '12.4 ГБ из 50 ГБ',
+      'used': '12.4 ГБ',
+      'limit': '50 ГБ',
       'usage': '25%',
       'expiry': '30.12.2026',
       'email': 'buyer@example.com',
@@ -78,9 +80,9 @@ void main() {
     await pumpDashboard(tester, const Size(393, 851));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('1 месяц'), findsOneWidget);
+    expect(find.text('Подписка активна'), findsOneWidget);
     expect(find.text('осталось 14 дней'), findsOneWidget);
-    expect(find.text('ТРАФИК · 12.4 ГБ из 50 ГБ'), findsOneWidget);
+    expect(find.text('12.4 ГБ из 50 ГБ'), findsOneWidget);
     expect(find.text('действует до 30.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -97,6 +99,8 @@ void main() {
       'access': 'Подписка активна • до 25.12.2026',
       'expireEpoch': expiresAt,
       'traffic': '1.2 ГБ из 50 ГБ',
+      'used': '1.2 ГБ',
+      'limit': '50 ГБ',
       'usage': '2%',
       'expiry': '25.12.2026',
       'email': 'buyer@example.com',
@@ -129,6 +133,8 @@ void main() {
       'access': 'Подписка активна • до 30.12.2026',
       'expireEpoch': expiresAt,
       'traffic': '12.4 ГБ из 50 ГБ',
+      'used': '12.4 ГБ',
+      'limit': '50 ГБ',
       'usage': '25%',
       'expiry': '30.12.2026',
       'email': 'buyer@example.com',
@@ -138,7 +144,7 @@ void main() {
     await pumpDashboard(tester, const Size(320, 640));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('1 месяц'), findsOneWidget);
+    expect(find.text('Подписка активна'), findsOneWidget);
     expect(find.text('осталось 14 дней'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
@@ -155,6 +161,8 @@ void main() {
       'access': 'Пробный доступ • 1 устройство • 2 дня',
       'expireEpoch': expiresAt,
       'traffic': '0.1 ГБ из 1 ГБ',
+      'used': '0.1 ГБ',
+      'limit': '1 ГБ',
       'usage': '10%',
       'expiry': '18.12.2026',
       'email': '',

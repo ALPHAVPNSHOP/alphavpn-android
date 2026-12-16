@@ -24,6 +24,7 @@ class AccountCenter extends StatefulWidget {
     this.expiry = '—',
     this.traffic = '—',
     this.usage = '—',
+    this.limit = '—',
   });
   final String email;
   final bool guest;
@@ -34,6 +35,7 @@ class AccountCenter extends StatefulWidget {
   final String expiry;
   final String traffic;
   final String usage;
+  final String limit;
 
   @override
   State<AccountCenter> createState() => _AccountCenterState();
@@ -582,7 +584,7 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
     Row(children: [
       Expanded(child: _summaryCell('ДЕЙСТВУЕТ ДО', widget.expiry)),
       Expanded(child: _summaryCell('ТРАФИК', widget.traffic)),
-      Expanded(child: _summaryCell('ИЗРАСХОДОВАНО', widget.usage)),
+      Expanded(child: _summaryCell('ЛИМИТ', widget.limit)),
     ]),
     if (_devices != null) ...[
       const SizedBox(height: 10),
@@ -648,13 +650,14 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
       const SizedBox(height: 9),
       Row(children: [
         Expanded(child: TextField(
+          key: const ValueKey('promo-field'),
           controller: _promo,
           textCapitalization: TextCapitalization.characters,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _applyPromo(),
           decoration: const InputDecoration(
             isDense: true,
-            hintText: 'Например, ALPHA10',
+            hintText: 'ALPHA10',
             prefixIcon: Icon(Icons.confirmation_number_outlined),
           ),
         )),
