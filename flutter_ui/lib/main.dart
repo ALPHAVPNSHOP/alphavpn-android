@@ -145,6 +145,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String? error;
   int tab = 0, selected = 0, morePage = 0;
   bool _questsVisited = false;
+  bool _trialExpanded = false;
   int? latency;
   Set<String> favorites = {};
   bool showFavoritesOnly = false;
@@ -1009,73 +1010,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
             if (guest || trialExpired) ...[
               const SizedBox(height: 12),
-              _surface(Row(children: [
-                Icon(trialExpired ? Icons.lock_clock_rounded : Icons.card_giftcard_rounded,
-                  color: trialExpired ? const Color(0xFFFFB56B) : cyan, size: 25),
-                const SizedBox(width: 11),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(
-                    guestUnavailable ? 'ГОСТЕВОЙ ДОСТУП НЕДОСТУПЕН' : (trialExpired ? 'ПРОБНАЯ ПОДПИСКА ЗАВЕРШЕНА' : 'АКТИВНА ПРОБНАЯ ПОДПИСКА'),
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900,
-                      color: trialExpired ? const Color(0xFFFFB56B) : cyan, letterSpacing: .35),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    guestUnavailable
-                      ? 'Гостевой доступ отключён на сервере. Войдите в аккаунт или выберите тариф в разделе «Покупка».'
-                      : (trialExpired
-                        ? 'Бесплатный период закончился. Выберите тариф в разделе «Покупка».'
-                        : (trialExpiresAt > 0
-                            ? 'Бесплатный доступ действует до $expiry. $access'
-                            : '$access. После окончания пробного периода потребуется подписка.')),
-                    maxLines: 3, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: muted, height: 1.35),
-                  ),
-                  if (trialExpired) ...[
-                    const SizedBox(height: 11),
-                    Row(children: [
-                      Expanded(child: OutlinedButton.icon(
-                        onPressed: () => setState(() => tab = 1),
-                        icon: const Icon(Icons.login_rounded, size: 16),
-                        label: const Text('ВОЙТИ'),
-                      )),
-                      const SizedBox(width: 8),
-                      Expanded(child: FilledButton.icon(
-                        onPressed: () => setState(() => tab = 1),
-                        icon: const Icon(Icons.shopping_bag_outlined, size: 16),
-                        label: const Text('КУПИТЬ'),
-                      )),
-                    ]),
-                  ],
-                  if (trialIdentifier.isNotEmpty) ...[
-                    const SizedBox(height: 7),
-                    Row(children: [
-                      Expanded(child: SelectableText(
-                        'ID: $trialIdentifier',
-                        maxLines: 2,
-                        style: TextStyle(fontSize: 10, color: muted, height: 1.25, fontWeight: FontWeight.w600),
-                      )),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-                        padding: EdgeInsets.zero,
-                        tooltip: 'Скопировать ID пробного доступа',
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: trialIdentifier));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Идентификатор скопирован')),
-                          );
-                        },
-                        icon: Icon(Icons.copy_rounded, size: 16, color: cyan),
-                      ),
-                    ]),
-                  ],
-                ])),
-                const SizedBox(width: 4),
-                IconButton(onPressed: () => setState(() => tab = 1),
-                  tooltip: 'Выбрать подписку',
-                  icon: Icon(Icons.arrow_forward_rounded, color: cyan)),
-              ])),
+              _trialCard(),
             ],
             SizedBox(height: constraints.maxHeight < 680 ? 14 : 26),
             Semantics(
@@ -1182,6 +1117,85 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (trialExpiresAt <= 0) return null;
     final seconds = trialExpiresAt - DateTime.now().millisecondsSinceEpoch ~/ 1000;
     return (seconds / 86400).ceil();
+  }
+
+  Widget _trialCard() {
+    final unavailable = guestUnavailable;
+    final tint = trialExpired || unavailable ? const Color(0xFFFFB56B) : cyan;
+    final title = unavailable
+        ? 'ГОСТЕВОЙ ДОСТУП НЕДОСТУПЕН'
+        : (trialExpired ? 'ПРОБНАЯ ПОДПИСКА ЗАВЕРШЕНА' : 'ПРОБНАЯ ПОДПИСКА');
+    final summary = unavailable
+        ? 'Доступ отключён на сервере'
+        : (trialExpired
+            ? 'Период закончился — выберите тариф'
+            : (trialExpiresAt > 0 ? 'до $expiry · $access' : access));
+    final details = unavailable
+        ? 'Гостевой доступ отключён на сервере. Войдите в аккаунт или выберите тариф в разделе «Покупка».'
+        : (trialExpired
+            ? 'Бесплатный период закончился. Выберите тариф в разделе «Покупка».'
+            : (trialExpiresAt > 0
+                ? 'Бесплатный доступ действует до $expiry. $access'
+                : '$access. После окончания пробного периода потребуется подписка.'));
+    return _surface(InkWell(
+      onTap: () => setState(() => _trialExpanded = !_trialExpanded),
+      borderRadius: BorderRadius.circular(18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(trialExpired ? Icons.lock_clock_rounded : Icons.card_giftcard_rounded, color: tint, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: tint, letterSpacing: .35)),
+            const SizedBox(height: 3),
+            Text(summary, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: muted)),
+          ])),
+          Icon(_trialExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: muted),
+        ]),
+        if (_trialExpanded) ...[
+          const SizedBox(height: 10),
+          Text(details, style: TextStyle(fontSize: 11, color: muted, height: 1.35)),
+          if (trialIdentifier.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(child: SelectableText(
+                'ID: $trialIdentifier',
+                maxLines: 2,
+                style: TextStyle(fontSize: 10, color: muted, height: 1.25, fontWeight: FontWeight.w600),
+              )),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                padding: EdgeInsets.zero,
+                tooltip: 'Скопировать ID пробного доступа',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: trialIdentifier));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Идентификатор скопирован')),
+                  );
+                },
+                icon: Icon(Icons.copy_rounded, size: 16, color: cyan),
+              ),
+            ]),
+          ],
+          if (trialExpired) ...[
+            const SizedBox(height: 10),
+            Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () => setState(() => tab = 1),
+                icon: const Icon(Icons.login_rounded, size: 16),
+                label: const Text('ВОЙТИ'),
+              )),
+              const SizedBox(width: 8),
+              Expanded(child: FilledButton.icon(
+                onPressed: () => setState(() => tab = 1),
+                icon: const Icon(Icons.shopping_bag_outlined, size: 16),
+                label: const Text('КУПИТЬ'),
+              )),
+            ]),
+          ],
+        ],
+      ]),
+    ));
   }
 
   Widget _maintenanceBanner() {
@@ -1606,22 +1620,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       const SizedBox(height: 8),
       Text('Дополнительные разделы, диагностика и параметры приложения.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
       const SizedBox(height: 18),
-      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Icon(Icons.terminal_rounded, color: cyan, size: 18), const SizedBox(width: 8), Text('БЫСТРЫЕ ДЕЙСТВИЯ', style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.1))]),
-        const SizedBox(height: 12),
-        Row(children: [
-          Expanded(child: OutlinedButton.icon(onPressed: ping, icon: const Icon(Icons.speed_rounded, size: 17), label: const Text('Проверить сеть'))),
-          const SizedBox(width: 8),
-          Expanded(child: OutlinedButton.icon(onPressed: refresh, icon: const Icon(Icons.sync_rounded, size: 17), label: const Text('Обновить доступ'))),
-        ]),
-        if (latency != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Последний отклик: $latency мс', style: TextStyle(color: muted, fontSize: 10))),
-      ])),
       const SizedBox(height: 17),
       _eyebrow('МОНИТОРИНГ'),
       const SizedBox(height: 9),
       _toolTile('Статистика', 'Трафик, длительность сессии, срок доступа и пинг VPN-сервера.', Icons.query_stats_rounded, 2),
       _toolTile('Диагностика', 'Проверка состояния VPN и журнал событий с копированием.', Icons.monitor_heart_outlined, 3),
-      _toolTile('Kill Switch', 'Состояние и настройка Kill Switch Android.', Icons.power_settings_new_rounded, 4, value: killAlwaysOn && killLockdown ? 'ВКЛЮЧЁН' : 'ВЫКЛЮЧЕН'),
       const SizedBox(height: 8),
       _eyebrow('ПРИЛОЖЕНИЕ'),
       const SizedBox(height: 9),
@@ -1976,7 +1979,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         Icon(Icons.info_outline_rounded, color: muted, size: 21),
         const SizedBox(width: 11),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Версия приложения ${appVersionLabel.isEmpty ? '3.5.0' : appVersionLabel}',
+          Text('Версия приложения ${appVersionLabel.isEmpty ? '—' : appVersionLabel}',
             style: TextStyle(color: muted, fontSize: 14)),
           if (appVersionCode > 0)
             Text('Сборка $appVersionCode${updateAvailable ? ' · доступна ${latestVersionCode}' : ''}',
