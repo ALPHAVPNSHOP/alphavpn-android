@@ -11,7 +11,7 @@ mkdir -p "$FLUTTER_DIR/android"
 cp -a "$TMP/app/android/." "$FLUTTER_DIR/android/"
 KOTLIN="$FLUTTER_DIR/android/app/src/main/kotlin/com/alphavpn/app"
 mkdir -p "$KOTLIN"
-for f in Api.kt GuestIdentity.kt CrashLog.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt PushClient.kt PushWorker.kt; do
+for f in Api.kt GuestIdentity.kt CrashLog.kt CrashReporter.kt XrayConfig.kt XrayCore.kt AlphaVpnService.kt QuestReminder.kt PushClient.kt PushWorker.kt; do
   cp "$ROOT/app/src/main/java/com/alphavpn/app/$f" "$KOTLIN/$f"
 done
 cp "$ROOT/flutter_native/MainActivity.kt" "$KOTLIN/MainActivity.kt"
@@ -21,12 +21,12 @@ mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
 
-# libv2ray.aar carries arm64-v8a, armeabi-v7a and x86_64 (about 35 MB each). A release APK targets
-# arm64 only, so drop the other two before Gradle packages the AAR: abiFilters in defaultConfig is
+# libv2ray.aar carries arm64-v8a, armeabi-v7a and x86_64 (about 35 MB each). A release APK ships the
+# two phone ABIs, so drop x86_64 before Gradle packages the AAR: abiFilters in defaultConfig is
 # ignored for local AARs. Debug builds keep every ABI so emulators still work.
 if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
   for aar in libv2ray hev-socks5-tunnel; do
-    python3 "$ROOT/ci/trim_aar.py" "$FLUTTER_DIR/android/app/libs/$aar.aar"
+    python3 "$ROOT/ci/trim_aar.py" "$FLUTTER_DIR/android/app/libs/$aar.aar" "${ALPHAVPN_AAR_ABIS:-arm64-v8a,armeabi-v7a}"
   done
 fi
 
@@ -285,7 +285,7 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
     echo "WARNING: release APK is signed with the debug key" >&2
   fi
   flutter build apk --release --no-shrink \
-    --target-platform android-arm64 \
+    --target-platform "${ALPHAVPN_TARGET_PLATFORMS:-android-arm,android-arm64}" \
     --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
     --build-number="${ALPHAVPN_VERSION_CODE:-19}"
 else

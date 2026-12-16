@@ -121,7 +121,8 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
                 "push_sync" -> Thread {
-                    runOnUiThread { result.success(NativeApi.pushSync(this)) }
+                    val shown = NativeApi.pushSync(this)
+                    runOnUiThread { result.success(shown) }
                 }.start()
                 "take_ref_code" -> {
                     val prefs = getSharedPreferences("alphavpn", MODE_PRIVATE)
@@ -282,14 +283,16 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReporter.install(this)
         // Cold start from a link: remember the subscription before Flutter reads prefs.
         importSubscription(intent?.data)
         captureInviteCode(intent?.data)
         QuestReminder.markOpenedToday(this)
-        QuestReminder.schedule(this)
-        PushWorker.schedule(this)
-        PushWorker.syncNow(this)
-        initAds()
+        // Nothing here may abort startup: a failing alarm or worker must not stop the UI.
+        runCatching { QuestReminder.schedule(this) }
+        runCatching { PushWorker.schedule(this) }
+        runCatching { PushWorker.syncNow(this) }
+        runCatching { initAds() }
     }
 
     /** A shared invite link carries the friend's referral code; the quests page applies it. */
