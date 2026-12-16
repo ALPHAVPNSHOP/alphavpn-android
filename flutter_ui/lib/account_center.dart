@@ -6,6 +6,8 @@ import 'alpha_theme.dart';
 
 const _accountChannel = MethodChannel('alphavpn/native');
 const _accountEvents = EventChannel('alphavpn/events');
+const _offerUrl = 'https://alphavpnshop.ru/offer.html';
+const _privacyUrl = 'https://alphavpnshop.ru/privacy.html';
 Color get _accountLine => alphaPalette.line;
 Color get _accountText => alphaPalette.muted;
 Color get _accountAccent => alphaPalette.accent;
@@ -43,6 +45,7 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
   final _confirm = TextEditingController();
   final _promo = TextEditingController();
   bool _registerMode = false, _busy = false, _showPassword = false, _loadingOrders = false;
+  bool _acceptedTerms = false;
   bool _loadingPlans = true, _promoBusy = false;
   int _promoPercent = 0;
   String _promoApplied = '';
@@ -233,6 +236,7 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
     if (_registerMode) {
       if (password.length < 10) throw Exception('Пароль должен содержать не менее 10 символов');
       if (password != _confirm.text) throw Exception('Пароли не совпадают');
+      if (!_acceptedTerms) throw Exception('Подтвердите согласие с офертой и политикой конфиденциальности');
       await _accountChannel.invokeMethod('register', {'email': address, 'password': password});
       if (!mounted) return;
       setState(() {
@@ -254,6 +258,14 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
     widget.onAccountChanged();
     await _loadOrders();
   });
+
+  Future<void> _openDoc(String url) async {
+    try {
+      await _accountChannel.invokeMethod('open_url', {'url': url});
+    } on PlatformException catch (e) {
+      if (mounted) setState(() => _error = e.message ?? 'Не удалось открыть ссылку');
+    }
+  }
 
   Future<void> _loadDevices() async {
     if (_loadingDevices || !_authorized) return;
@@ -457,12 +469,38 @@ class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserv
               TextField(controller: _confirm, obscureText: !_showPassword, textInputAction: TextInputAction.done, onSubmitted: (_) => _authenticate(), decoration: const InputDecoration(labelText: 'Повторите пароль', prefixIcon: Icon(Icons.lock_reset_rounded))),
               const SizedBox(height: 6),
               Text('Минимум 10 символов.', style: TextStyle(color: _accountText, fontSize: 10)),
+              const SizedBox(height: 4),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                SizedBox(
+                  width: 34,
+                  height: 34,
+                  child: Checkbox(
+                    value: _acceptedTerms,
+                    onChanged: (value) => setState(() => _acceptedTerms = value ?? false),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ),
+                Expanded(child: Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Wrap(children: [
+                    Text('Принимаю ', style: TextStyle(fontSize: 12, color: _accountText)),
+                    InkWell(onTap: () => _openDoc(_offerUrl), child: Text('оферту', style: TextStyle(fontSize: 12, color: _accountAccent, decoration: TextDecoration.underline))),
+                    Text(' и ', style: TextStyle(fontSize: 12, color: _accountText)),
+                    InkWell(onTap: () => _openDoc(_privacyUrl), child: Text('политику конфиденциальности', style: TextStyle(fontSize: 12, color: _accountAccent, decoration: TextDecoration.underline))),
+                  ]),
+                )),
+              ]),
             ],
             const SizedBox(height: 14),
             SizedBox(width: double.infinity, height: 48, child: FilledButton(onPressed: _busy ? null : _authenticate, style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background), child: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_registerMode ? 'СОЗДАТЬ АККАУНТ' : 'ВОЙТИ', style: const TextStyle(fontWeight: FontWeight.w900)))),
             Center(child: TextButton(onPressed: _busy ? null : () => setState(() { _registerMode = !_registerMode; _error = null; _notice = null; }), child: Text(_registerMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться', style: TextStyle(color: _accountAccent, fontSize: 12)))),
             if (!_registerMode) Center(child: TextButton(onPressed: _busy ? null : _forgotPassword,
               child: Text('Забыли пароль?', style: TextStyle(color: _accountText, fontSize: 12)))),
+            const SizedBox(height: 4),
+            Wrap(alignment: WrapAlignment.center, children: [
+              TextButton(onPressed: () => _openDoc(_offerUrl), child: Text('Оферта', style: TextStyle(color: _accountText, fontSize: 11))),
+              TextButton(onPressed: () => _openDoc(_privacyUrl), child: Text('Политика конфиденциальности', style: TextStyle(color: _accountText, fontSize: 11))),
+            ]),
           ])),
         ] else ...[
           _card(Row(children: [

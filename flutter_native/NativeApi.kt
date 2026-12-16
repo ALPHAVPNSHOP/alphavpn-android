@@ -91,8 +91,15 @@ object NativeApi {
 
     fun createOrder(context: Context, planId: String, promo: String = ""): Map<String, Any?> {
         val token = TokenStore.get(context) ?: throw ApiException("Войдите в аккаунт для покупки подписки")
-        val order = Api.createOrder(token, planId, promo)
-        return orderMap(order)
+        return try {
+            orderMap(Api.createOrder(token, planId, promo))
+        } catch (e: ApiException) {
+            if (e.message == "SESSION") {
+                logout(context)
+                throw ApiException("Сессия завершена. Войдите снова.")
+            }
+            throw e
+        }
     }
 
     fun plans(): List<Map<String, Any?>> {

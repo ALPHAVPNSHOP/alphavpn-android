@@ -170,6 +170,19 @@ extension _SecondaryPages on _HomeState {
     )),
   );
 
+  Widget _docLink(String title, String url) => InkWell(
+    onTap: () => native.invokeMethod('open_url', {'url': url}),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        Icon(Icons.description_outlined, color: cyan, size: 18),
+        const SizedBox(width: 10),
+        Expanded(child: Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
+        Icon(Icons.open_in_new_rounded, color: muted, size: 17),
+      ]),
+    ),
+  );
+
   Widget aboutPage() => ListView(
     padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
     children: [
@@ -182,11 +195,17 @@ extension _SecondaryPages on _HomeState {
         const SizedBox(height: 5),
         Text('PRIVATE NETWORK CLIENT', style: TextStyle(color: muted, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 1.6)),
         const SizedBox(height: 16),
-        _detailLine('Версия приложения', '3.5.0'),
+        _detailLine('Версия приложения', appVersionLabel.isEmpty ? '—' : appVersionLabel),
         Divider(color: line, height: 20),
         _detailLine('Платформа', 'Android'),
         Divider(color: line, height: 20),
         _detailLine('Состояние VPN', connected ? 'Подключён' : 'Отключён'),
+      ])),
+      const SizedBox(height: 12),
+      _surface(Column(children: [
+        _docLink('Оферта', 'https://alphavpnshop.ru/offer.html'),
+        Divider(color: line, height: 20),
+        _docLink('Политика конфиденциальности', 'https://alphavpnshop.ru/privacy.html'),
       ])),
       const SizedBox(height: 12),
       _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
