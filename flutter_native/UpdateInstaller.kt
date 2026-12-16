@@ -1,0 +1,172 @@
+package com.alphavpn.app
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import android.util.Log
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+
+/**
+ * In-app update: download the APK, check its hash and hand it to the system installer.
+ *
+ * Android always shows a confirmation sheet before installing unless the caller is a device
+ * owner, so the flow is "one tap": everything up to the sheet is automatic. On managed devices
+ * the session is committed with USER_ACTION_NOT_REQUIRED and the update installs on its own.
+ */
+object UpdateInstaller {
+    private const val TAG = "AlphaVPN-Update"
+    private const val APK = "alphavpn-update.apk"
+    private const val PART = "alphavpn-update.part"
+
+    @Volatile
+    var cancelled = false
+
+    fun canInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    fun openInstallPermission(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        try {
+            context.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+                Log.w(TAG, "no settings screen for install permission", e)
+            }
+        }
+    }
+
+    fun isSilentInstallAllowed(context: Context): Boolean {
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
+        return dpm?.isDeviceOwnerApp(context.packageName) == true
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Cached APK for [sha], or null when nothing usable is on disk. */
+    private fun cached(context: Context, sha: String): File? {
+        val file = File(context.cacheDir, APK)
+        if (!file.exists() || file.length() == 0L) return null
+        if (sha.isBlank()) return file
+        return if (sha256(file).equals(sha, ignoreCase = true)) file else null
+    }
+
+    fun download(context: Context, url: String, sha: String, onProgress: (Long, Long) -> Unit): File {
+        cancelled = false
+        cached(context, sha)?.let { onProgress(it.length(), it.length()); return it }
+
+        val target = File(context.cacheDir, APK)
+        val part = File(context.cacheDir, PART)
+        if (part.exists()) part.delete()
+
+        var connection: HttpURLConnection? = null
+        try {
+            var current = url
+            var hops = 0
+            while (true) {
+                val conn = URL(current).openConnection() as HttpURLConnection
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.instanceFollowRedirects = false
+                conn.setRequestProperty("User-Agent", "AlphaVPN-Updater")
+                connection = conn
+                val code = conn.responseCode
+                if (code in 300..399) {
+                    val next = conn.getHeaderField("Location") ?: throw IllegalStateException("Редирект без адреса")
+                    current = if (next.startsWith("http")) next else URL(URL(current), next).toString()
+                    conn.disconnect()
+                    if (++hops > 5) throw IllegalStateException("Слишком много редиректов")
+                    continue
+                }
+                if (code != 200) throw IllegalStateException("Сервер вернул $code")
+                break
+            }
+
+            val total = connection!!.contentLengthLong
+            connection!!.inputStream.use { input ->
+                part.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var done = 0L
+                    var reported = 0L
+                    while (true) {
+                        if (cancelled) throw IllegalStateException("Загрузка отменена")
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        done += read
+                        if (done - reported >= 512 * 1024) {
+                            reported = done
+                            onProgress(done, if (total > 0) total else done)
+                        }
+                    }
+                    onProgress(done, if (total > 0) total else done)
+                }
+            }
+        } catch (e: Exception) {
+            part.delete()
+            throw e
+        } finally {
+            connection?.disconnect()
+        }
+
+        if (sha.isNotBlank() && !sha256(part).equals(sha, ignoreCase = true)) {
+            part.delete()
+            throw IllegalStateException("Файл скачался повреждённым, попробуйте ещё раз")
+        }
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) throw IllegalStateException("Не удалось сохранить обновление")
+        return target
+    }
+
+    fun install(context: Context, apk: File) {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(context.packageName)
+        if (isSilentInstallAllowed(context)) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        }
+        val sessionId = installer.createSession(params)
+        installer.openSession(sessionId).use { session ->
+            apk.inputStream().use { input ->
+                session.openWrite("base.apk", 0, apk.length()).use { out ->
+                    input.copyTo(out, 64 * 1024)
+                    session.fsync(out)
+                }
+            }
+            val result = Intent(ACTION_INSTALL_RESULT).setPackage(context.packageName)
+            var flags = PendingIntent.FLAG_UPDATE_CURRENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
+            val pending = PendingIntent.getBroadcast(context, sessionId, result, flags)
+            session.commit(pending.intentSender)
+        }
+    }
+
+    fun installCachedOrDownloaded(context: Context, url: String, sha: String, onProgress: (Long, Long) -> Unit) {
+        val apk = download(context, url, sha, onProgress)
+        install(context, apk)
+    }
+
+    const val ACTION_INSTALL_RESULT = "com.alphavpn.app.INSTALL_RESULT"
+}

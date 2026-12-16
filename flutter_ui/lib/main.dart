@@ -219,6 +219,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool updateRequired = false;
   String updateUrl = 'https://alphavpnshop.ru/download/';
   bool updatePromptShown = false;
+  String updateSha256 = '';
+  final ValueNotifier<_UpdateProgress> updateProgress = ValueNotifier<_UpdateProgress>(const _UpdateProgress());
   bool ipv6Enabled = false;
   bool batteryExempt = true;
   bool pingingAll = false;
@@ -249,6 +251,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _loadRewardedAd();
     _loadAutoConnect();
     _loadTunnelSettings();
+    native.setMethodCallHandler(_onNativeUpdate);
     syncRemoteConfig();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
@@ -896,11 +899,93 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       updateUrl = version['url']?.toString().isNotEmpty == true
           ? version['url'].toString()
           : 'https://alphavpnshop.ru/download/';
+      updateSha256 = version['sha256']?.toString() ?? '';
       updateAvailable = latest > 0 && currentCode > 0 && latest > currentCode;
       updateRequired = updateAvailable &&
           (version['requiredUpdate'] == true || (minCode > 0 && currentCode < minCode));
     });
-    if (updateAvailable) await showUpdateDialog();
+    if (updateAvailable) {
+      // Start pulling the APK right away: by the time the user taps "Обновить" it is on disk.
+      if (updateUrl.isNotEmpty) {
+        native.invokeMethod('update_prefetch', {'url': updateUrl, 'sha256': updateSha256}).catchError((_) => null);
+      }
+      await showUpdateDialog();
+    }
+  }
+
+  Future<dynamic> _onNativeUpdate(MethodCall call) async {
+    if (call.method == 'update_progress') {
+      final map = (call.arguments as Map?) ?? const {};
+      final done = (map['done'] as num?)?.toDouble() ?? 0;
+      final total = (map['total'] as num?)?.toDouble() ?? 0;
+      final fraction = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
+      updateProgress.value = _UpdateProgress(
+        fraction: fraction.toDouble(),
+        label: '${_formatSize(done)} из ${_formatSize(total)}',
+        finished: total > 0 && done >= total,
+      );
+    } else if (call.method == 'update_error') {
+      final message = ((call.arguments as Map?)?['message'] ?? 'Не удалось скачать обновление').toString();
+      updateProgress.value = _UpdateProgress(error: message);
+    }
+    return null;
+  }
+
+  /// Downloads the APK and hands it to the system installer.
+  ///
+  /// Android shows its own confirmation sheet for sideloaded apps — that is the one tap we
+  /// cannot remove. Everything before it (download, hash check, launching the installer) is
+  /// automatic, and the file is usually already prefetched.
+  Future<void> _startUpdate() async {
+    Map<dynamic, dynamic> state = const {};
+    try { state = await native.invokeMethod<Map>('update_state') ?? const {}; } catch (e) { logUiError('ui', e); }
+    if (state['canInstall'] != true) {
+      await _askInstallPermission();
+      return;
+    }
+    updateProgress.value = const _UpdateProgress(label: 'Готовим загрузку…');
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => _UpdateDialog(progress: updateProgress),
+    );
+    try {
+      await native.invokeMethod('update_install', {'url': updateUrl, 'sha256': updateSha256});
+    } catch (e) {
+      updateProgress.value = _UpdateProgress(error: humanizeError(e));
+    }
+  }
+
+  Future<void> _askInstallPermission() async {
+    if (!mounted) return;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: line)),
+        title: const Text('Разрешить обновление', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+        content: Text(
+          'Android разрешает ставить обновление только с вашего согласия. Включите «Разрешить установку '
+          'из этого источника» для AlphaVPN — это нужно один раз, дальше обновления будут в одно касание.',
+          style: TextStyle(color: muted, fontSize: 14, height: 1.45),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('ОТМЕНА')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('ОТКРЫТЬ НАСТРОЙКИ')),
+        ],
+      ),
+    );
+    if (go == true) {
+      native.invokeMethod('update_request_permission').catchError((_) => null);
+    }
+  }
+
+  static String _formatSize(double bytes) {
+    if (bytes <= 0) return '0 МБ';
+    final mb = bytes / (1024 * 1024);
+    if (mb < 1) return '${(bytes / 1024).toStringAsFixed(0)} КБ';
+    return '${mb.toStringAsFixed(mb < 10 ? 1 : 0)} МБ';
   }
 
   Future<Map<String, dynamic>> _fetchJson(String url) async {
@@ -943,7 +1028,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           FilledButton(
             onPressed: () {
               Navigator.pop(dialogContext);
-              native.invokeMethod('open_url', {'url': updateUrl}).catchError((_) => null);
+              _startUpdate();
             },
             child: const Text('ОБНОВИТЬ'),
           ),
@@ -2291,4 +2376,106 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => ScaleTransition(scale: _scale, child: widget.child);
+}
+
+class _UpdateProgress {
+  const _UpdateProgress({this.fraction = 0, this.label = '', this.error, this.finished = false});
+
+  final double fraction;
+  final String label;
+  final String? error;
+  final bool finished;
+}
+
+/// Progress sheet shown while the APK downloads; closes itself once the system installer opens.
+class _UpdateDialog extends StatefulWidget {
+  const _UpdateDialog({required this.progress});
+
+  final ValueNotifier<_UpdateProgress> progress;
+
+  @override
+  State<_UpdateDialog> createState() => _UpdateDialogState();
+}
+
+class _UpdateDialogState extends State<_UpdateDialog> {
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.progress.addListener(_onProgress);
+    _onProgress();
+  }
+
+  @override
+  void dispose() {
+    widget.progress.removeListener(_onProgress);
+    super.dispose();
+  }
+
+  void _onProgress() {
+    if (!mounted || _closing) return;
+    final value = widget.progress.value;
+    if (value.finished) {
+      _closing = true;
+      Future<void>.delayed(const Duration(milliseconds: 700), () {
+        if (mounted) Navigator.of(context).maybePop();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: line)),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+          child: ValueListenableBuilder<_UpdateProgress>(
+            valueListenable: widget.progress,
+            builder: (context, value, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value.error != null ? 'Обновление не удалось' : 'Скачиваем обновление',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 14),
+                if (value.error != null) ...[
+                  Text(value.error!, style: TextStyle(color: muted, fontSize: 13.5, height: 1.45)),
+                  const SizedBox(height: 12),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: const Text('ЗАКРЫТЬ'),
+                    ),
+                  ),
+                ]
+                else ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: LinearProgressIndicator(
+                      value: value.fraction <= 0 ? null : value.fraction,
+                      minHeight: 8,
+                      backgroundColor: line,
+                      valueColor: AlwaysStoppedAnimation<Color>(cyan),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    value.finished ? 'Открываем установщик…' : value.label,
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Приложение закроется на время установки — настройки и подписка сохранятся.',
+                    style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
 }

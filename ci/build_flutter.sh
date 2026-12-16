@@ -20,6 +20,7 @@ cp "$ROOT/flutter_native/AutoConnectReceiver.kt" "$KOTLIN/AutoConnectReceiver.kt
 cp "$ROOT/flutter_native/TokenStore.kt" "$KOTLIN/TokenStore.kt"
 cp "$ROOT/flutter_native/VpnTileService.kt" "$KOTLIN/VpnTileService.kt"
 cp "$ROOT/flutter_native/VpnWidget.kt" "$KOTLIN/VpnWidget.kt"
+cp "$ROOT/flutter_native/UpdateInstaller.kt" "$KOTLIN/UpdateInstaller.kt"
 mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
@@ -36,6 +37,7 @@ for permission in (
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.RECEIVE_BOOT_COMPLETED",
     "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+    "android.permission.REQUEST_INSTALL_PACKAGES",
 ):
     if permission not in s:
         s = s.replace("<application", f'<uses-permission android:name="{permission}" />\n    <application', 1)
