@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -224,7 +223,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
               padding: const EdgeInsets.symmetric(vertical: 40),
               child: Center(child: CircularProgressIndicator(color: _accent)),
             )
-          else if (apps.isEmpty)
+          else if (_filtered.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
@@ -293,7 +292,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
               Switch(
                 value: bypass,
                 onChanged: (value) => _toggle(package, value),
-                activeColor: _accent,
+                activeThumbColor: _accent,
               ),
             ]),
           ),
