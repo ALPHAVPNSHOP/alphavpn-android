@@ -159,6 +159,23 @@ object Api {
         return JSONObject(text)
     }
 
+    /** GET /api/myip -> exit address as the server sees it; through the tunnel this is the VPN address. */
+    fun myIp(): String {
+        val c = open(BuildConfig.BASE_URL + "/api/myip", "GET", null, null)
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось узнать IP (" + c.responseCode + ")")
+        return JSONObject(text).optString("ip")
+    }
+
+    /** GET /api/account/summary -> plan name and device limit for the signed-in account. */
+    fun accountSummary(token: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/account/summary", "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить тариф (" + c.responseCode + ")")
+        return JSONObject(text)
+    }
+
     /** GET /api/account/devices -> devices bound to the subscription plus the device limit. */
     fun devices(token: String): JSONObject {
         val c = open(BuildConfig.BASE_URL + "/api/account/devices", "GET", token, null)

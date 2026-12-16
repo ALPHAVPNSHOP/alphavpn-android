@@ -127,6 +127,7 @@ class AlphaVpnService : VpnService() {
             CrashLog.step("hev-start")
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
             running = true
+            connectedSince = System.currentTimeMillis()
             trafficHandler.removeCallbacks(tunnelWatchdog)
             beginTrafficMonitoring()
             watchNetwork()
@@ -189,6 +190,10 @@ class AlphaVpnService : VpnService() {
                 currentRxRate = 0L
                 currentTxRate = 0L
             }
+            liveSessionRx = sessionRx
+            liveSessionTx = sessionTx
+            liveRxRate = currentRxRate
+            liveTxRate = currentTxRate
             updateNotification()
             trafficHandler.postDelayed(this, 1000L)
         }
@@ -375,6 +380,9 @@ class AlphaVpnService : VpnService() {
         trafficHandler.removeCallbacks(trafficTick)
         currentRxRate = 0L
         currentTxRate = 0L
+        connectedSince = 0L
+        liveRxRate = 0L
+        liveTxRate = 0L
     }
 
     private fun stopVpn(error: String?) {
@@ -478,6 +486,11 @@ class AlphaVpnService : VpnService() {
         private const val TUNNEL_TIMEOUT_MS = 20_000L
         @Volatile var running = false
         @Volatile var starting = false
+        @Volatile var connectedSince = 0L
+        @Volatile var liveSessionRx = 0L
+        @Volatile var liveSessionTx = 0L
+        @Volatile var liveRxRate = 0L
+        @Volatile var liveTxRate = 0L
         var listener: ((Boolean, String?) -> Unit)? = null
     }
 }

@@ -228,6 +228,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Stopwatch? sessionClock;
   Timer? sessionTicker;
   Duration sessionDuration = Duration.zero;
+  int sessionRx = 0, sessionTx = 0, sessionRxRate = 0, sessionTxRate = 0;
+  String exitIp = '';
+  String planName = '';
+  int _trafficPolls = 0;
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
@@ -385,7 +389,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     onPageChanged: (value) => updateDialog(() => page = value),
                     itemBuilder: (context, index) {
                       final step = steps[index];
-                      return Column(
+                      // The step text can outgrow the fixed page height on short screens.
+                      return SingleChildScrollView(
+                        child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Container(
@@ -400,6 +406,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                           Text(step.$3, textAlign: TextAlign.center,
                             style: TextStyle(fontSize: 13, height: 1.45, color: muted)),
                         ],
+                        ),
                       );
                     },
                   ),
@@ -512,9 +519,35 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void startSessionClock() {
     if (sessionClock != null) return;
     sessionClock = Stopwatch()..start();
+    _trafficPolls = 0;
+    _pollSessionTraffic();
     sessionTicker = Timer.periodic(Duration(seconds: 1), (_) {
-      if (mounted && sessionClock != null) setState(() => sessionDuration = sessionClock!.elapsed);
+      if (!mounted || sessionClock == null) return;
+      setState(() => sessionDuration = sessionClock!.elapsed);
+      _trafficPolls++;
+      if (_trafficPolls % 5 == 0) _pollSessionTraffic();
     });
+  }
+
+  Future<void> _pollSessionTraffic() async {
+    try {
+      final value = await native.invokeMapMethod<String, dynamic>('session_traffic');
+      if (!mounted || value == null) return;
+      setState(() {
+        sessionRx = (value['rx'] as num?)?.toInt() ?? 0;
+        sessionTx = (value['tx'] as num?)?.toInt() ?? 0;
+        sessionRxRate = (value['rxRate'] as num?)?.toInt() ?? 0;
+        sessionTxRate = (value['txRate'] as num?)?.toInt() ?? 0;
+      });
+      if (exitIp.isEmpty) await _loadExitIp();
+    } catch (e) { logUiError('ui', e); }
+  }
+
+  Future<void> _loadExitIp() async {
+    try {
+      final value = await native.invokeMethod<String>('exit_ip');
+      if (mounted && (value ?? '').isNotEmpty) setState(() => exitIp = value!);
+    } catch (e) { logUiError('ui', e); }
   }
 
   void stopSessionClock() {
@@ -522,7 +555,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     sessionClock = null;
     sessionTicker?.cancel();
     sessionTicker = null;
-    if (mounted) setState(() => sessionDuration = Duration.zero);
+    if (mounted) setState(() {
+      sessionDuration = Duration.zero;
+      sessionRx = 0;
+      sessionTx = 0;
+      sessionRxRate = 0;
+      sessionTxRate = 0;
+      exitIp = '';
+    });
   }
 
   String get sessionLabel {
@@ -566,6 +606,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         expiry = d['expiry']?.toString() ?? '—';
         accountEmail = d['email']?.toString() ?? '';
         guest = isGuest;
+        planName = d['plan']?.toString() ?? '';
         trialExpiresAt = expiresAt;
         trialExpired = expiredTrial;
         guestUnavailable = false;
@@ -1044,15 +1085,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
       ),
       child: Column(children: [
-        Expanded(child: RefreshIndicator(
+        Expanded(child: LayoutBuilder(builder: (context, viewport) => RefreshIndicator(
         onRefresh: refresh,
         color: cyan,
         backgroundColor: panel,
         child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         padding: const EdgeInsets.fromLTRB(22, 18, 22, 10),
-        child: Column(
+        child: ConstrainedBox(
+          // Stretch the content to the viewport so spare height spreads out instead of
+          // piling up as one empty block above the pinned stats row.
+          constraints: BoxConstraints(minHeight: (viewport.maxHeight - 28).clamp(0.0, double.infinity)),
+          child: Column(
           mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             SizedBox(height: constraints.maxHeight < 680 ? 8 : 24),
             if (maintenance) ...[
@@ -1172,13 +1218,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
+            const SizedBox(height: 14),
+            _stateBlock(),
+            if (!connected && !guest && !trialExpired) ...[
+              const SizedBox(height: 10),
+              _quickLocations(),
+            ],
             const SizedBox(height: 12),
             if (error != null && !trialExpired) _errorPanel(),
             const SizedBox(height: 8),
           ],
         ),
         ),
-        )),
+        ),
+        ))),
         // Pinned above the tab bar: on a phone the row used to end up under it.
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
@@ -1187,6 +1240,157 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ]),
     );
   });
+
+  /// Fills the space between the connect button and the pinned stats row.
+  /// Guests already have the trial card above the button, so they get nothing extra here.
+  Widget _stateBlock() {
+    if (connected) return _sessionCard();
+    if (guest || trialExpired) return const SizedBox.shrink();
+    return _subscriptionCard();
+  }
+
+  Widget _sessionCard() => _surface(Row(children: [
+    Expanded(child: _stateTile('СЕССИЯ', sessionLabel, 'таймер сессии')),
+    _stateDivider(),
+    Expanded(child: _stateTile(
+      'ТРАФИК',
+      _formatBytes(sessionRx + sessionTx),
+      sessionRxRate > 0 || sessionTxRate > 0
+          ? '↓ ${_formatBytes(sessionRxRate)}/с · ↑ ${_formatBytes(sessionTxRate)}/с'
+          : '↓ ${_formatBytes(sessionRx)} · ↑ ${_formatBytes(sessionTx)}',
+    )),
+    _stateDivider(),
+    Expanded(child: _stateTile('IP-АДРЕС', exitIp.isEmpty ? '…' : exitIp, 'выход в сеть')),
+  ]));
+
+  Widget _subscriptionCard() {
+    final days = daysLeft;
+    final percent = usagePercent;
+    final left = days == null
+        ? '—'
+        : (days <= 0 ? 'истекает сегодня' : 'осталось $days ${_pluralDays(days)}');
+    final warning = days != null && days <= 3;
+    return _surface(Padding(
+      padding: const EdgeInsets.fromLTRB(15, 13, 8, 11),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Icon(Icons.workspace_premium_rounded, color: cyan, size: 19),
+          const SizedBox(width: 9),
+          Expanded(child: Text(
+            planName.trim().isEmpty ? 'Подписка активна' : planName.trim(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+          )),
+          Text(left, style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: warning ? const Color(0xFFFFC56E) : muted,
+          )),
+        ]),
+        if (percent != null) ...[
+          const SizedBox(height: 9),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: (percent / 100).clamp(0.0, 1.0),
+              minHeight: 5,
+              backgroundColor: line.withOpacity(.45),
+              valueColor: AlwaysStoppedAnimation<Color>(percent >= 85 ? const Color(0xFFFF8A65) : cyan),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('ТРАФИК · $traffic', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: muted, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(expiry == '—' ? access : 'действует до $expiry', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, color: muted)),
+          ])),
+          TextButton(
+            onPressed: () => setState(() => tab = 1),
+            child: const Text('ПРОДЛИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+          ),
+        ]),
+      ]),
+    ));
+  }
+
+  Widget _stateTile(String label, String value, String hint) => Padding(
+    padding: const EdgeInsets.fromLTRB(13, 11, 8, 11),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.w900, letterSpacing: .8)),
+      const SizedBox(height: 4),
+      Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 2),
+      Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: muted)),
+    ]),
+  );
+
+  Widget _stateDivider() => Container(width: 1, height: 42, color: line);
+
+  /// Servers with the best measured latency first, so the chips match the picker order.
+  Widget _quickLocations() {
+    if (servers.length < 2) return const SizedBox.shrink();
+    return ValueListenableBuilder<int>(
+      valueListenable: latencyRevision,
+      builder: (context, _, __) {
+        final order = _sortedServerOrder().take(4).toList();
+        return SizedBox(
+          height: 36,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: order.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, position) {
+              final index = order[position];
+              final name = servers[index]['name']?.toString() ?? 'Сервер';
+              final ms = latencyByServer[servers[index]['link']?.toString() ?? ''];
+              final chosen = selected == index;
+              return ActionChip(
+                onPressed: () {
+                  setState(() { selected = index; latency = null; });
+                  Future.delayed(const Duration(milliseconds: 220), () {
+                    if (mounted && !connected) ping();
+                  });
+                },
+                backgroundColor: chosen ? cyan.withOpacity(.14) : panel,
+                side: BorderSide(color: chosen ? cyan : line),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                label: Text(
+                  ms == null ? name : '$name · $ms мс',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: chosen ? cyan : null),
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  String _formatBytes(int bytes) {
+    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+    return '$text ${units[unit]}';
+  }
+
+  String _pluralDays(int days) {
+    final mod10 = days % 10;
+    final mod100 = days % 100;
+    if (mod10 == 1 && mod100 != 11) return 'день';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
+    return 'дней';
+  }
 
   Widget _statsRow() => _surface(
           InkWell(

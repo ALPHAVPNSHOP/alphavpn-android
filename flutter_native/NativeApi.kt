@@ -318,6 +318,11 @@ object NativeApi {
         val total = if (info.totalBytes > 0) String.format(Locale.US, "%.0f ГБ", info.totalBytes / gb) else "Безлимит"
         val expiry = if (info.expireEpoch > 0) SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(info.expireEpoch * 1000)) else "—"
         val remaining = remaining(info.expireEpoch)
+        val planName = if (token == null) "" else try {
+            Api.accountSummary(token).optString("plan_name")
+        } catch (_: Exception) {
+            ""
+        }
         return mapOf(
             "servers" to info.servers.map { mapOf("name" to it.name, "link" to it.link) },
             "access" to if (guest) "Пробный доступ • 1 устройство • " + remaining else "Подписка активна • до " + expiry,
@@ -327,9 +332,23 @@ object NativeApi {
             "expiry" to expiry,
             "guest" to guest,
             "email" to accountEmail,
+            "plan" to planName,
             "connected" to AlphaVpnService.running
         )
     }
+
+    /** Byte counters for the current tunnel session, refreshed once a second by the service. */
+    fun sessionTraffic(): Map<String, Any?> = mapOf(
+        "rx" to AlphaVpnService.liveSessionRx,
+        "tx" to AlphaVpnService.liveSessionTx,
+        "rxRate" to AlphaVpnService.liveRxRate,
+        "txRate" to AlphaVpnService.liveTxRate,
+        "since" to AlphaVpnService.connectedSince,
+        "running" to AlphaVpnService.running
+    )
+
+    /** Exit address of the current connection; empty when the request fails. */
+    fun exitIp(): String = try { Api.myIp() } catch (_: Exception) { "" }
 
     fun getFavorites(context: Context): List<String> =
         prefs(context).getStringSet("favorite_servers", emptySet())?.toList() ?: emptyList()
