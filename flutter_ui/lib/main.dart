@@ -8,6 +8,7 @@ import 'account_center.dart'; // 3.5.0 in-app account
 import 'quests_page.dart';
 import 'split_tunnel_page.dart';
 import 'support_page.dart';
+import 'update_dialog.dart';
 import 'brand.dart';
 import 'alpha_theme.dart';
 
@@ -222,7 +223,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String updateUrl = 'https://alphavpnshop.ru/download/';
   bool updatePromptShown = false;
   String updateSha256 = '';
-  final ValueNotifier<_UpdateProgress> updateProgress = ValueNotifier<_UpdateProgress>(const _UpdateProgress());
+  final ValueNotifier<UpdateProgress> updateProgress = ValueNotifier<UpdateProgress>(const UpdateProgress());
   bool ipv6Enabled = false;
   bool batteryExempt = true;
   bool pingingAll = false;
@@ -254,6 +255,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     _loadAutoConnect();
     _loadTunnelSettings();
     native.setMethodCallHandler(_onNativeUpdate);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeUpdateResult());
     syncRemoteConfig();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
@@ -916,19 +918,44 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Future<dynamic> _onNativeUpdate(MethodCall call) async {
-    if (call.method == 'update_progress') {
-      final map = (call.arguments as Map?) ?? const {};
-      final done = (map['done'] as num?)?.toDouble() ?? 0;
-      final total = (map['total'] as num?)?.toDouble() ?? 0;
-      final fraction = total > 0 ? (done / total).clamp(0.0, 1.0) : 0.0;
-      updateProgress.value = _UpdateProgress(
-        fraction: fraction.toDouble(),
-        label: '${_formatSize(done)} из ${_formatSize(total)}',
-        finished: total > 0 && done >= total,
-      );
-    } else if (call.method == 'update_error') {
-      final message = ((call.arguments as Map?)?['message'] ?? 'Не удалось скачать обновление').toString();
-      updateProgress.value = _UpdateProgress(error: message);
+    final args = (call.arguments as Map?) ?? const {};
+    switch (call.method) {
+      case 'update_progress':
+        final done = (args['done'] as num?)?.toDouble() ?? 0;
+        final total = (args['total'] as num?)?.toDouble() ?? 0;
+        final fraction = total > 0 ? (done / total).clamp(0.0, 1.0).toDouble() : 0.0;
+        updateProgress.value = UpdateProgress(
+          fraction: fraction,
+          label: '${_formatSize(done)} из ${_formatSize(total)}',
+          stage: 'downloading',
+        );
+        break;
+      case 'update_stage':
+        final stage = (args['stage'] ?? '').toString();
+        if (stage.isNotEmpty) {
+          updateProgress.value = UpdateProgress(
+            fraction: stage == 'downloading' ? updateProgress.value.fraction : 1,
+            label: updateProgress.value.label,
+            stage: stage,
+          );
+        }
+        break;
+      case 'update_result':
+        final ok = args['ok'] == true;
+        final message = (args['message'] ?? '').toString();
+        updateProgress.value = UpdateProgress(
+          fraction: 1,
+          label: message,
+          stage: ok ? 'installed' : 'failed',
+          error: ok ? null : message,
+        );
+        break;
+      case 'update_error':
+        updateProgress.value = UpdateProgress(
+          stage: 'failed',
+          error: (args['message'] ?? 'Не удалось скачать обновление').toString(),
+        );
+        break;
     }
     return null;
   }
@@ -937,7 +964,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   ///
   /// Android shows its own confirmation sheet for sideloaded apps — that is the one tap we
   /// cannot remove. Everything before it (download, hash check, launching the installer) is
-  /// automatic, and the file is usually already prefetched.
+  /// automatic, and the file is usually already prefetched. The dialog stays open through every
+  /// stage so the user can see what is happening instead of guessing from the network meter.
   Future<void> _startUpdate() async {
     Map<dynamic, dynamic> state = const {};
     try { state = await native.invokeMethod<Map>('update_state') ?? const {}; } catch (e) { logUiError('ui', e); }
@@ -945,18 +973,73 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       await _askInstallPermission();
       return;
     }
-    updateProgress.value = const _UpdateProgress(label: 'Готовим загрузку…');
     if (!mounted) return;
+    updateProgress.value = const UpdateProgress(stage: 'downloading', label: 'Подключаемся к серверу…');
     showDialog<void>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => _UpdateDialog(progress: updateProgress),
+      builder: (dialogContext) => UpdateDialog(
+        progress: updateProgress,
+        onRetry: _runInstall,
+        onCancel: _cancelUpdate,
+      ),
+    );
+    await _runInstall();
+  }
+
+  Future<void> _runInstall() async {
+    final label = updateProgress.value.label;
+    updateProgress.value = UpdateProgress(
+      stage: 'downloading',
+      label: label.isEmpty ? 'Подключаемся к серверу…' : label,
     );
     try {
       await native.invokeMethod('update_install', {'url': updateUrl, 'sha256': updateSha256});
     } catch (e) {
-      updateProgress.value = _UpdateProgress(error: humanizeError(e));
+      updateProgress.value = UpdateProgress(stage: 'failed', error: humanizeError(e));
     }
+  }
+
+  Future<void> _cancelUpdate() async {
+    try { await native.invokeMethod('update_cancel'); } catch (e) { logUiError('ui', e); }
+    updateProgress.value = const UpdateProgress(stage: 'failed', error: 'Загрузка отменена');
+  }
+
+  /// The install can kill the app, so the outcome is reported on the next launch.
+  Future<void> _consumeUpdateResult() async {
+    Map<String, dynamic>? result;
+    try {
+      result = await native.invokeMapMethod<String, dynamic>('update_last_result');
+    } catch (e) {
+      logUiError('ui', e);
+      return;
+    }
+    if (result == null || !mounted) return;
+    final message = (result['message'] ?? '').toString();
+    if (message.isEmpty) return;
+    if (result['ok'] == true) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panel,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: line)),
+        title: const Text('Обновление не установилось', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+        content: Text(message, style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('ЗАКРЫТЬ')),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _startUpdate();
+            },
+            child: const Text('ПОВТОРИТЬ'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _askInstallPermission() async {
@@ -2380,106 +2463,4 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => ScaleTransition(scale: _scale, child: widget.child);
-}
-
-class _UpdateProgress {
-  const _UpdateProgress({this.fraction = 0, this.label = '', this.error, this.finished = false});
-
-  final double fraction;
-  final String label;
-  final String? error;
-  final bool finished;
-}
-
-/// Progress sheet shown while the APK downloads; closes itself once the system installer opens.
-class _UpdateDialog extends StatefulWidget {
-  const _UpdateDialog({required this.progress});
-
-  final ValueNotifier<_UpdateProgress> progress;
-
-  @override
-  State<_UpdateDialog> createState() => _UpdateDialogState();
-}
-
-class _UpdateDialogState extends State<_UpdateDialog> {
-  bool _closing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.progress.addListener(_onProgress);
-    _onProgress();
-  }
-
-  @override
-  void dispose() {
-    widget.progress.removeListener(_onProgress);
-    super.dispose();
-  }
-
-  void _onProgress() {
-    if (!mounted || _closing) return;
-    final value = widget.progress.value;
-    if (value.finished) {
-      _closing = true;
-      Future<void>.delayed(const Duration(milliseconds: 700), () {
-        if (mounted) Navigator.of(context).maybePop();
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Dialog(
-        backgroundColor: panel,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: BorderSide(color: line)),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
-          child: ValueListenableBuilder<_UpdateProgress>(
-            valueListenable: widget.progress,
-            builder: (context, value, _) => Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value.error != null ? 'Обновление не удалось' : 'Скачиваем обновление',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 14),
-                if (value.error != null) ...[
-                  Text(value.error!, style: TextStyle(color: muted, fontSize: 13.5, height: 1.45)),
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      child: const Text('ЗАКРЫТЬ'),
-                    ),
-                  ),
-                ]
-                else ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: value.fraction <= 0 ? null : value.fraction,
-                      minHeight: 8,
-                      backgroundColor: line,
-                      valueColor: AlwaysStoppedAnimation<Color>(cyan),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    value.finished ? 'Открываем установщик…' : value.label,
-                    style: TextStyle(color: muted, fontSize: 13),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Приложение закроется на время установки — настройки и подписка сохранятся.',
-                    style: TextStyle(color: muted, fontSize: 12.5, height: 1.4),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
 }

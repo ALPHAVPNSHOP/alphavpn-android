@@ -22,6 +22,7 @@ cp "$ROOT/flutter_native/VpnTileService.kt" "$KOTLIN/VpnTileService.kt"
 cp "$ROOT/flutter_native/VpnWidget.kt" "$KOTLIN/VpnWidget.kt"
 cp "$ROOT/flutter_native/UpdateInstaller.kt" "$KOTLIN/UpdateInstaller.kt"
 cp "$ROOT/flutter_native/SplitTunnel.kt" "$KOTLIN/SplitTunnel.kt"
+cp "$ROOT/flutter_native/InstallResultReceiver.kt" "$KOTLIN/InstallResultReceiver.kt"
 mkdir -p "$FLUTTER_DIR/android/app/libs"
 cp "$ROOT/app/libs/hev-socks5-tunnel.aar" "$FLUTTER_DIR/android/app/libs/"
 cp "$ROOT/app/libs/libv2ray.aar" "$FLUTTER_DIR/android/app/libs/"
@@ -50,6 +51,15 @@ if 'com.alphavpn.app.AlphaVpnService' not in s:
             android:permission="android.permission.BIND_VPN_SERVICE">
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
+    </application>''')
+if 'com.alphavpn.app.InstallResultReceiver' not in s:
+    s = s.replace('</application>', '''<receiver
+            android:name="com.alphavpn.app.InstallResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.alphavpn.app.INSTALL_RESULT" />
+            </intent-filter>
+        </receiver>
     </application>''')
 if 'com.alphavpn.app.QuestReminderReceiver' not in s:
     s = s.replace('</application>', '''<receiver

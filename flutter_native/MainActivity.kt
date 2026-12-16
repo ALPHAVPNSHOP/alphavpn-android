@@ -35,6 +35,10 @@ class MainActivity : FlutterActivity() {
         AlphaVpnService.listener = { state, message ->
             runOnUiThread { events?.success(mapOf("connected" to state, "connecting" to false, "error" to message)) }
         }
+        // Installer statuses arrive on a broadcast receiver, possibly after this activity is gone.
+        UpdateInstaller.listener = { event, payload ->
+            runOnUiThread { methods?.invokeMethod(event, payload) }
+        }
         methods?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "request_notification_permission" -> {
@@ -263,10 +267,15 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                     if (url.isNotBlank() && UpdateInstaller.isOnWifi(this)) Thread {
                         try {
-                            UpdateInstaller.download(this, url, sha) { _, _ -> }
+                            UpdateInstaller.download(this, url, sha) { done, total ->
+                                runOnUiThread {
+                                    methods?.invokeMethod("update_progress", mapOf("done" to done, "total" to total))
+                                }
+                            }
                         } catch (e: Exception) { Log.w("AlphaVPN-Update", "prefetch failed", e) }
                     }.start()
                 }
+                "update_last_result" -> result.success(UpdateInstaller.takeResult(this))
                 "update_install" -> {
                     val url = call.argument<String>("url") ?: ""
                     val sha = call.argument<String>("sha256") ?: ""
