@@ -842,13 +842,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget build(BuildContext context) => Scaffold(
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
-      child: SafeArea(child: IndexedStack(index: tab, children: [dashboard(), profilePage(), settingsPage(), _questsVisited ? questsPage() : const SizedBox.shrink()])),
+      child: SafeArea(child: IndexedStack(index: tab, children: [
+        dashboard(),
+        profilePage(),
+        morePage == 0 ? toolsHubPage() : morePagePage(),
+        _questsVisited ? questsPage() : const SizedBox.shrink(),
+      ])),
     ),
     bottomNavigationBar: NavigationBar(
       height: 74, backgroundColor: panel, indicatorColor: cyan.withOpacity(.18), elevation: 0,
       selectedIndex: tab, onDestinationSelected: (v) => setState(() {
         tab = v;
         if (v == 3) _questsVisited = true;
+        // Leaving the tools tab should not reopen the last subpage next time.
+        if (v != 2) morePage = 0;
       }),
       destinations: [
         NavigationDestination(icon: Icon(Icons.power_settings_new_rounded), label: 'Подключение'),
