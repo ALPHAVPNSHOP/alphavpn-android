@@ -6,6 +6,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
+import java.net.URLEncoder
 
 class ApiException(message: String) : Exception(message)
 
@@ -80,9 +81,29 @@ object Api {
         }
     }
 
+    /** GET /api/plans -> the price list published by the panel. */
+    fun plans(): JSONArray {
+        val c = open(BuildConfig.BASE_URL + "/api/plans", "GET", null, null)
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить тарифы (" + c.responseCode + ")")
+        return JSONArray(text)
+    }
+
+    /** GET /api/promo/check -> {valid, percent, reason} for a promo code. */
+    fun promoCheck(code: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/promo/check?code=" + URLEncoder.encode(code, "UTF-8"), "GET", null, null)
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось проверить промокод (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
     /** POST /api/orders -> create a Platega payment for the signed-in user. */
-    fun createOrder(token: String, planId: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/orders", "POST", token, null)
+    fun createOrder(token: String, planId: String, promo: String = ""): JSONObject {
+        val headers = promo.trim().takeIf { it.isNotEmpty() }?.let { mapOf("x-promo-code" to it.uppercase()) }
+        val c = open(BuildConfig.BASE_URL + "/api/orders", "POST", token, headers)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {

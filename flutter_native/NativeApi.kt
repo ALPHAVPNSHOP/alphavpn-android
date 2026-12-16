@@ -89,10 +89,34 @@ object NativeApi {
         Api.register(email.trim(), password)
     }
 
-    fun createOrder(context: Context, planId: String): Map<String, Any?> {
+    fun createOrder(context: Context, planId: String, promo: String = ""): Map<String, Any?> {
         val token = prefs(context).getString("token", null) ?: throw ApiException("Войдите в аккаунт для покупки подписки")
-        val order = Api.createOrder(token, planId)
+        val order = Api.createOrder(token, planId, promo)
         return orderMap(order)
+    }
+
+    fun plans(): List<Map<String, Any?>> {
+        val plans = Api.plans()
+        return (0 until plans.length()).map { index ->
+            val plan = plans.getJSONObject(index)
+            mapOf(
+                "id" to plan.optString("id"),
+                "name" to plan.optString("name"),
+                "days" to plan.optInt("days"),
+                "price" to plan.optInt("price"),
+                "description" to plan.optString("description"),
+                "popular" to plan.optBoolean("popular"),
+            )
+        }
+    }
+
+    fun promoCheck(code: String): Map<String, Any?> {
+        val body = Api.promoCheck(code.trim().uppercase())
+        return mapOf(
+            "valid" to body.optBoolean("valid"),
+            "percent" to body.optInt("percent"),
+            "reason" to body.optString("reason"),
+        )
     }
 
     fun checkOrder(context: Context, orderId: String): Map<String, Any?> {

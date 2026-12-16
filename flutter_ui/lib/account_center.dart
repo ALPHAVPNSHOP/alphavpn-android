@@ -22,21 +22,27 @@ class AccountCenter extends StatefulWidget {
   State<AccountCenter> createState() => _AccountCenterState();
 }
 
-class _AccountCenterState extends State<AccountCenter> {
+class _AccountCenterState extends State<AccountCenter> with WidgetsBindingObserver {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  final _promo = TextEditingController();
   bool _registerMode = false, _busy = false, _showPassword = false, _loadingOrders = false;
+  bool _loadingPlans = true, _promoBusy = false;
+  int _promoPercent = 0;
+  String _promoApplied = '';
   String _signedInEmail = '';
   String? _error, _notice;
   List<Map<String, dynamic>> _orders = [];
+  List<Map<String, dynamic>> _plans = _fallbackPlans;
   StreamSubscription<dynamic>? _verificationSubscription;
 
-  static const List<Map<String, dynamic>> _plans = [
-    {'id': '1m', 'name': '1 месяц', 'duration': '30 дней', 'price': 199, 'devices': '3 устройства', 'tag': ''},
-    {'id': '3m', 'name': '3 месяца', 'duration': '90 дней', 'price': 499, 'devices': '3 устройства', 'tag': 'ПОПУЛЯРНЫЙ'},
-    {'id': '6m', 'name': '6 месяцев', 'duration': '180 дней', 'price': 899, 'devices': '3 устройства', 'tag': 'ВЫГОДНО'},
-    {'id': '1y', 'name': '12 месяцев', 'duration': '365 дней', 'price': 1490, 'devices': '3 устройства', 'tag': 'МАКСИМАЛЬНАЯ ВЫГОДА'},
+  /// Used until /api/plans answers: the panel stays the source of truth for prices.
+  static const List<Map<String, dynamic>> _fallbackPlans = [
+    {'id': '1m', 'name': '1 месяц', 'days': 30, 'price': 199, 'description': 'Идеально, чтобы попробовать', 'popular': false},
+    {'id': '3m', 'name': '3 месяца', 'days': 90, 'price': 499, 'description': 'Самый популярный выбор', 'popular': true},
+    {'id': '6m', 'name': '6 месяцев', 'days': 180, 'price': 899, 'description': 'Выгоднее на 25%', 'popular': false},
+    {'id': '1y', 'name': '1 год', 'days': 365, 'price': 1499, 'description': 'Максимальная выгода', 'popular': false},
   ];
 
   bool get _authorized => _signedInEmail.trim().isNotEmpty;
@@ -46,7 +52,9 @@ class _AccountCenterState extends State<AccountCenter> {
     super.initState();
     _email.text = widget.email;
     _signedInEmail = widget.email;
+    WidgetsBinding.instance.addObserver(this);
     _restoreIdentity();
+    _loadPlans();
     _checkVerificationReturn();
     _verificationSubscription = _accountEvents.receiveBroadcastStream().listen((event) {
       if (event is Map && event['emailVerified'] == true) _checkVerificationReturn();
@@ -72,6 +80,8 @@ class _AccountCenterState extends State<AccountCenter> {
     _email.dispose();
     _password.dispose();
     _confirm.dispose();
+    _promo.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     _verificationSubscription?.cancel();
     super.dispose();
   }
@@ -111,6 +121,83 @@ class _AccountCenterState extends State<AccountCenter> {
       setState(() { _signedInEmail = address; _email.text = address; });
       _loadOrders();
     } catch (_) {}
+  }
+
+  /// A payment happens in the browser, so the app only learns about it when it comes back.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _authorized && !_busy) _recheckPending();
+  }
+
+  Future<void> _recheckPending() async {
+    final pending = _orders.where((order) {
+      final status = (order['status'] ?? order['payment_status'] ?? '').toString().toLowerCase();
+      return status != 'paid' && _orderId(order).isNotEmpty;
+    }).toList();
+    if (pending.isEmpty) return;
+    await _checkOrder(_orderId(pending.first));
+  }
+
+  String _orderId(Map<String, dynamic> order) =>
+      (order['id'] ?? order['order_id'] ?? '').toString();
+
+  Future<void> _loadPlans() async {
+    try {
+      final values = await _accountChannel.invokeListMethod<dynamic>('plans') ?? [];
+      final loaded = values.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      if (!mounted) return;
+      setState(() {
+        if (loaded.isNotEmpty) _plans = loaded;
+        _loadingPlans = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingPlans = false);
+    }
+  }
+
+  Future<void> _applyPromo() async {
+    final code = _promo.text.trim().toUpperCase();
+    if (code.isEmpty) {
+      setState(() { _promoApplied = ''; _promoPercent = 0; });
+      return;
+    }
+    setState(() => _promoBusy = true);
+    try {
+      final result = await _accountChannel.invokeMapMethod<String, dynamic>('promo_check', {'code': code}) ?? {};
+      if (!mounted) return;
+      if (result['valid'] == true) {
+        setState(() {
+          _promoApplied = code;
+          _promoPercent = (result['percent'] as num?)?.toInt() ?? 0;
+          _error = null;
+          _notice = 'Промокод $code применён: скидка $_promoPercent%.';
+        });
+      } else {
+        final reason = result['reason']?.toString() ?? '';
+        setState(() {
+          _promoApplied = '';
+          _promoPercent = 0;
+          _notice = null;
+          _error = reason.isEmpty ? 'Промокод не подошёл' : reason;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _promoApplied = '';
+          _promoPercent = 0;
+          _error = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _promoBusy = false);
+    }
+  }
+
+  int _priceOf(Map<String, dynamic> plan) {
+    final base = (plan['price'] as num?)?.toInt() ?? 0;
+    if (_promoPercent <= 0) return base;
+    return (base * (100 - _promoPercent) / 100).round();
   }
 
   Future<void> _logout() => _perform(() async {
@@ -163,20 +250,28 @@ class _AccountCenterState extends State<AccountCenter> {
     }
   }
 
-  Future<void> _buy(Map<String, dynamic> plan) => _perform(() async {
-    if (!_authorized) throw Exception('Сначала войдите или создайте аккаунт');
-    final result = await _accountChannel.invokeMapMethod<String, dynamic>('create_order', {'plan_id': plan['id']}) ?? {};
-    final orderId = result['order_id']?.toString() ?? '';
-    final paymentUrl = result['payment_url']?.toString() ?? '';
-    if (orderId.isEmpty) throw Exception('Сервер не вернул номер заказа');
-    if (paymentUrl.isEmpty) {
-      setState(() => _notice = 'Заказ создан. Откройте историю заказов и проверьте его статус.');
-    } else {
-      await _accountChannel.invokeMethod('open_payment', {'url': paymentUrl});
-      if (mounted) setState(() => _notice = 'Заказ #$orderId создан. После оплаты вернитесь сюда и нажмите «Проверить оплату».');
+  Future<void> _buy(Map<String, dynamic> plan) async {
+    if (!_authorized) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Войдите в аккаунт или создайте его — подписка привязана к аккаунту'),
+      ));
+      return;
     }
-    await _loadOrders();
-  });
+    await _perform(() async {
+      final result = await _accountChannel.invokeMapMethod<String, dynamic>(
+          'create_order', {'plan_id': plan['id'], 'promo': _promoApplied}) ?? {};
+      final orderId = result['order_id']?.toString() ?? '';
+      final paymentUrl = result['payment_url']?.toString() ?? '';
+      if (orderId.isEmpty) throw Exception('Сервер не вернул номер заказа');
+      if (paymentUrl.isEmpty) {
+        setState(() => _notice = 'Заказ создан. Откройте историю заказов и проверьте его статус.');
+      } else {
+        await _accountChannel.invokeMethod('open_payment', {'url': paymentUrl});
+        if (mounted) setState(() => _notice = 'Заказ #$orderId создан. После оплаты вернитесь сюда и нажмите «Проверить оплату».');
+      }
+      await _loadOrders();
+    });
+  }
 
   Future<void> _checkOrder(String id) => _perform(() async {
     final result = await _accountChannel.invokeMapMethod<String, dynamic>('check_order', {'order_id': id}) ?? {};
@@ -287,8 +382,13 @@ class _AccountCenterState extends State<AccountCenter> {
         const SizedBox(height: 14),
         Row(children: [
           Expanded(child: Text('ТАРИФЫ И ПОДПИСКА', style: TextStyle(fontSize: 12, color: _accountText, fontWeight: FontWeight.w900, letterSpacing: 1))),
-          if (!_authorized) Text('НУЖЕН АККАУНТ', style: TextStyle(fontSize: 13, color: _accountText, fontWeight: FontWeight.w800)),
+          if (_loadingPlans)
+            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: _accountAccent))
+          else if (!_authorized)
+            Text('НУЖЕН АККАУНТ', style: TextStyle(fontSize: 13, color: _accountText, fontWeight: FontWeight.w800)),
         ]),
+        const SizedBox(height: 9),
+        _promoCard(),
         const SizedBox(height: 9),
         for (final plan in _plans) _planCard(plan),
         const SizedBox(height: 8),
@@ -315,36 +415,106 @@ class _AccountCenterState extends State<AccountCenter> {
     );
   }
 
+  Widget _promoCard() {
+    final applied = _promoApplied.isNotEmpty;
+    return _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Icon(Icons.local_offer_outlined, color: _accountAccent, size: 17),
+        const SizedBox(width: 7),
+        const Text('ПРОМОКОД', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .8)),
+        const Spacer(),
+        if (applied)
+          Text('−$_promoPercent%', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900, color: Color(0xFF8EB9A5))),
+      ]),
+      const SizedBox(height: 9),
+      Row(children: [
+        Expanded(child: TextField(
+          controller: _promo,
+          textCapitalization: TextCapitalization.characters,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _applyPromo(),
+          decoration: const InputDecoration(
+            isDense: true,
+            hintText: 'Например, ALPHA10',
+            prefixIcon: Icon(Icons.confirmation_number_outlined),
+          ),
+        )),
+        const SizedBox(width: 8),
+        SizedBox(height: 44, child: FilledButton(
+          onPressed: _promoBusy ? null : _applyPromo,
+          style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background, padding: const EdgeInsets.symmetric(horizontal: 14)),
+          child: _promoBusy
+              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(applied ? 'СБРОСИТЬ' : 'ПРИМЕНИТЬ', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
+        )),
+      ]),
+    ]));
+  }
+
   Widget _planCard(Map<String, dynamic> plan) {
-    final highlighted = plan['id'] == '3m';
-    final canBuy = _authorized && !_busy;
+    final price = _priceOf(plan);
+    final basePrice = (plan['price'] as num?)?.toInt() ?? 0;
+    final days = (plan['days'] as num?)?.toInt() ?? 0;
+    final months = days >= 365 ? 12 : (days / 30).round().clamp(1, 12);
+    final perMonth = (price / months).round();
+    final popular = plan['popular'] == true;
+    final description = plan['description']?.toString() ?? '';
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: _card(Row(children: [
-        Container(width: 42, height: 42, decoration: BoxDecoration(color: alphaPalette.background, borderRadius: BorderRadius.circular(13)), child: Icon(Icons.shield_outlined, color: _accountAccent, size: 22)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(23),
+          border: Border.all(color: popular ? _accountAccent.withOpacity(.55) : Colors.transparent, width: 1.4),
+        ),
+        child: _card(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Flexible(child: Text(plan['name'].toString(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900))),
-            if ((plan['tag'] as String).isNotEmpty) ...[
-              const SizedBox(width: 6),
-              Flexible(child: Text(plan['tag'].toString(), overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: highlighted ? alphaPalette.accent : _accountAccent, fontWeight: FontWeight.w900))),
-            ],
+            Container(width: 40, height: 40, decoration: BoxDecoration(color: alphaPalette.background, borderRadius: BorderRadius.circular(13)), child: Icon(Icons.shield_outlined, color: _accountAccent, size: 21)),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Flexible(child: Text(plan['name']?.toString() ?? 'Тариф', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900))),
+                if (popular) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: _accountAccent.withOpacity(.16), borderRadius: BorderRadius.circular(7)),
+                    child: Text('ХИТ', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: _accountAccent, letterSpacing: .6)),
+                  ),
+                ],
+              ]),
+              if (description.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: _accountText)),
+              ],
+            ])),
           ]),
-          const SizedBox(height: 3),
-          Text('${plan['duration']} • ${plan['devices']}', style: TextStyle(fontSize: 13, color: _accountText)),
-        ])),
-        const SizedBox(width: 8),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text('${plan['price']} ₽', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 3),
-          SizedBox(height: 31, child: FilledButton(
-            onPressed: canBuy ? () => _buy(plan) : null,
-            style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background, padding: const EdgeInsets.symmetric(horizontal: 12)),
-            child: const Text('КУПИТЬ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Text('$price ₽', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, letterSpacing: -.6)),
+            if (price != basePrice) ...[
+              const SizedBox(width: 7),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text('$basePrice ₽', style: TextStyle(fontSize: 12, color: _accountText, decoration: TextDecoration.lineThrough)),
+              ),
+            ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text('≈ $perMonth ₽/мес', textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: _accountText, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SizedBox(width: double.infinity, height: 42, child: FilledButton(
+            onPressed: _busy ? null : () => _buy(plan),
+            style: FilledButton.styleFrom(backgroundColor: _accountAccent, foregroundColor: alphaPalette.background),
+            child: Text('КУПИТЬ ЗА $price ₽', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
           )),
-        ]),
-      ])),
+        ])),
+      ),
     );
   }
 

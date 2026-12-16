@@ -138,9 +138,25 @@ class MainActivity : FlutterActivity() {
                 }.start()
                 "create_order" -> Thread {
                     try {
-                        val value = NativeApi.createOrder(this, call.argument<String>("plan_id") ?: "")
+                        val value = NativeApi.createOrder(
+                            this,
+                            call.argument<String>("plan_id") ?: "",
+                            call.argument<String>("promo") ?: "",
+                        )
                         runOnUiThread { result.success(value) }
                     } catch (e: Exception) { runOnUiThread { result.error("ORDER", e.message, null) } }
+                }.start()
+                "plans" -> Thread {
+                    try {
+                        val value = NativeApi.plans()
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("PLANS", e.message, null) } }
+                }.start()
+                "promo_check" -> Thread {
+                    try {
+                        val value = NativeApi.promoCheck(call.argument<String>("code") ?: "")
+                        runOnUiThread { result.success(value) }
+                    } catch (e: Exception) { runOnUiThread { result.error("PROMO", e.message, null) } }
                 }.start()
                 "account_orders" -> Thread {
                     try {
