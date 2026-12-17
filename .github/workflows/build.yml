@@ -74,17 +74,34 @@ jobs:
           flutter analyze --no-fatal-warnings --no-fatal-infos
           flutter test
 
-      - name: Build the Flutter app with native AlphaVPN VPN bridge
+      - name: Build the Flutter app (arm64-v8a)
         env:
           ALPHAVPN_BUILD_MODE: release
           ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
           ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
           ALPHAVPN_VERSION_NAME: "3.15.0"
           ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
+          ALPHAVPN_TARGET_PLATFORM: android-arm64
         run: |
           set -euo pipefail
           chmod +x ci/build_flutter.sh
           ci/build_flutter.sh
+          OUT="flutter_ui/build/app/outputs/flutter-apk"
+          cp "$OUT/app-release.apk" "$OUT/app-arm64-v8a-release.apk"
+
+      - name: Build the Flutter app (armeabi-v7a)
+        env:
+          ALPHAVPN_BUILD_MODE: release
+          ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
+          ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
+          ALPHAVPN_VERSION_NAME: "3.15.0"
+          ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
+          ALPHAVPN_TARGET_PLATFORM: android-arm
+        run: |
+          set -euo pipefail
+          ci/build_flutter.sh
+          OUT="flutter_ui/build/app/outputs/flutter-apk"
+          cp "$OUT/app-release.apk" "$OUT/app-armeabi-v7a-release.apk"
 
       - name: Verify the produced Flutter APKs
         run: |

@@ -324,7 +324,13 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
     [[ "${ALPHAVPN_ALLOW_DEBUG_RELEASE:-false}" == "true" ]] || { echo "Release builds require ALPHAVPN_RELEASE_SIGNING=true" >&2; exit 1; }
     echo "WARNING: release APK is signed with the debug key" >&2
   fi
-  flutter build apk --release --no-shrink --split-per-abi \
+  # One APK per architecture keeps the version code clean: ABI splits make Gradle
+  # add +1000 per split, and then the published version code no longer matches the feed.
+  PLATFORM_ARG=()
+  if [[ -n "${ALPHAVPN_TARGET_PLATFORM:-}" ]]; then
+    PLATFORM_ARG=(--target-platform "${ALPHAVPN_TARGET_PLATFORM}")
+  fi
+  flutter build apk --release --no-shrink "${PLATFORM_ARG[@]}" \
     --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
     --build-number="${ALPHAVPN_VERSION_CODE:-19}"
 else
