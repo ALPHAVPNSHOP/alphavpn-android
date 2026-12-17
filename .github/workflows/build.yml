@@ -99,7 +99,10 @@ jobs:
             # Google Play отклоняет сборки с targetSdk ниже 35 (Android 15).
             TARGET=$(sed -n "s/.*targetSdkVersion:'\([0-9]*\)'.*/\1/p" "apk-metadata-${ABI}.txt" | head -1)
             test "${TARGET:-0}" -ge 35 || { echo "targetSdk ${TARGET:-?} ниже 35 — Play отклонит сборку" >&2; exit 1; }
-            aapt dump permissions "$APK" | grep -F "android.permission.INTERNET"
+            # aapt иногда завершается с кодом 1 даже при нормальном выводе, поэтому
+            # проверяем сам файл, а не код возврата.
+            aapt dump permissions "$APK" > "apk-permissions-${ABI}.txt" || true
+            grep -F "android.permission.INTERNET" "apk-permissions-${ABI}.txt"
           done
           sha256sum "$OUT"/app-*-release.apk | tee apk-sha256.txt
           mkdir -p release-artifacts
