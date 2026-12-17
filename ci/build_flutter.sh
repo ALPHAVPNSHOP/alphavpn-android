@@ -341,6 +341,11 @@ if [[ "${ALPHAVPN_BUILD_MODE:-debug}" == "release" ]]; then
   if [[ -n "${ALPHAVPN_TARGET_PLATFORM:-}" ]]; then
     PLATFORM_ARG=(--target-platform "${ALPHAVPN_TARGET_PLATFORM}")
   fi
+  # Flutter's Gradle plugin resets abiFilters to all three ABIs unless this flag is set,
+  # which would keep the other architectures' libraries inside a single-ABI APK.
+  if ! grep -q '^disable-abi-filtering=' android/gradle.properties 2>/dev/null; then
+    echo 'disable-abi-filtering=true' >> android/gradle.properties
+  fi
   flutter build apk --release --no-shrink "${PLATFORM_ARG[@]}" \
     --build-name="${ALPHAVPN_VERSION_NAME:-3.5.0}" \
     --build-number="${ALPHAVPN_VERSION_CODE:-19}"
