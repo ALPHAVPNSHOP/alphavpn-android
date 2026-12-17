@@ -324,11 +324,6 @@ class MainActivity : FlutterActivity() {
                     runOnUiThread { result.success(bytes) }
                 }.start()
                 "split_selected" -> result.success(SplitTunnel.selected(this).toList())
-                "split_mode" -> result.success(SplitTunnel.mode(this))
-                "split_mode_set" -> {
-                    val mode = call.argument<String>("mode") ?: SplitTunnel.MODE_BYPASS
-                    result.success(SplitTunnel.saveMode(this, mode))
-                }
                 "split_set" -> {
                     val packages = call.argument<List<String>>("packages") ?: emptyList()
                     result.success(SplitTunnel.save(this, packages).toList())

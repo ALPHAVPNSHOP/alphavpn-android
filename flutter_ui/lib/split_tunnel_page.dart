@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'alpha_theme.dart';
-import 'av_live.dart';
 
 const _channel = MethodChannel('alphavpn/native');
 
@@ -54,13 +53,11 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
   final Map<String, Future<Uint8List?>> _icons = {};
 
   List<Map<String, dynamic>> _apps = const [];
-  List<Map<String, dynamic>> _presets = const [];
   bool _loading = true;
   bool _changed = false;
   bool _reconnecting = false;
   String _error = '';
   String _query = '';
-  String _mode = 'bypass';
 
   @override
   void initState() {
@@ -79,13 +76,8 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
       _loading = true;
       _error = '';
     });
-    // Наборы не должны задерживать список приложений на медленной сети.
-    avSplitPresets().then((presets) {
-      if (mounted && presets.isNotEmpty) setState(() => _presets = presets);
-    });
     try {
       final selected = await _channel.invokeListMethod<String>('split_selected') ?? const <String>[];
-      final mode = await _channel.invokeMethod<String>('split_mode') ?? 'bypass';
       final apps = await _channel.invokeListMethod<dynamic>('split_apps') ?? const <dynamic>[];
       if (!mounted) return;
       setState(() {
@@ -93,7 +85,6 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
           ..clear()
           ..addAll(selected);
         _apps = apps.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _mode = mode == 'only' ? 'only' : 'bypass';
         _loading = false;
         _changed = false;
       });
@@ -131,8 +122,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${_mode == 'only' ? 'Через VPN' : 'Мимо VPN'}: '
-            '${packages.length} ${_plural(packages.length)} из набора',
+            'Через VPN: ${packages.length} ${_plural(packages.length)} из набора',
           ),
         ),
       );
@@ -143,8 +133,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
   }
 
   Widget _presetsBlock() {
-    final presets = _mode == 'only' ? _onlyPresets : _presets;
-    if (presets.isEmpty) return const SizedBox.shrink();
+    const presets = _onlyPresets;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 14),
       Text('ГОТОВЫЕ НАБОРЫ',
@@ -167,20 +156,6 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         style: TextStyle(color: _text, fontSize: 11.5, height: 1.4),
       ),
     ]);
-  }
-
-  Future<void> _setMode(String mode) async {
-    if (_mode == mode) return;
-    setState(() {
-      _mode = mode;
-      _changed = true;
-    });
-    try {
-      await _channel.invokeMethod('split_mode_set', {'mode': mode});
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _error = _humanize(e));
-    }
   }
 
   Future<void> _toggle(String package, bool selected) async {
@@ -258,57 +233,10 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
     );
   }
 
-  /// Режим работы: «мимо VPN» (как раньше) или «только через VPN» (наоборот).
-  Widget _modeSwitch() => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: _panel,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _line),
-        ),
-        child: Row(children: [
-          _modeTab('bypass', 'МИМО VPN'),
-          _modeTab('only', 'ТОЛЬКО ЧЕРЕЗ VPN'),
-        ]),
-      );
-
-  Widget _modeTab(String mode, String label) {
-    final on = _mode == mode;
-    return Expanded(
-      child: GestureDetector(
-        onTap: on ? null : () => _setMode(mode),
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          decoration: BoxDecoration(
-            color: on ? _accent.withOpacity(.16) : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: on ? _accent.withOpacity(.5) : Colors.transparent),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                letterSpacing: .6,
-                color: on ? _accent : _text,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _head() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           widget.header,
-          _modeSwitch(),
           Container(
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
@@ -324,19 +252,15 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                   child: Text(
                     _selected.isEmpty
                         ? 'Весь трафик идёт через VPN'
-                        : '${_mode == 'only' ? 'Только через VPN' : 'Мимо VPN'}: '
-                            '${_selected.length} ${_plural(_selected.length)}',
+                        : 'Через VPN: ${_selected.length} ${_plural(_selected.length)}',
                     style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
                   ),
                 ),
               ]),
               const SizedBox(height: 8),
               Text(
-                _mode == 'only'
-                    ? 'Через VPN идут только отмеченные приложения. Остальные выходят в интернет '
-                        'напрямую, как без VPN. Удобно, когда нужен только YouTube и мессенджеры.'
-                    : 'Отмеченные приложения будут выходить в интернет напрямую, как без VPN. '
-                        'Пригодится для банков, госуслуг и сервисов, которые не любят VPN.',
+                'Через VPN идут только отмеченные приложения. Остальные выходят в интернет '
+                'напрямую, как без VPN. Ничего не отмечено — через VPN идёт весь трафик.',
                 style: TextStyle(color: _text, fontSize: 12, height: 1.45),
               ),
               if (_changed && widget.connected) ...[
@@ -402,7 +326,6 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
     final package = (app['package'] ?? '').toString();
     final label = (app['label'] ?? package).toString();
     final selected = _selected.contains(package);
-    final throughVpn = _mode == 'only' ? selected : !selected;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
@@ -443,7 +366,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(
-                    throughVpn ? 'через VPN' : 'мимо VPN',
+                    selected ? 'через VPN' : 'мимо VPN',
                     style: TextStyle(
                       color: selected ? _accent : _text,
                       fontSize: 11.5,
