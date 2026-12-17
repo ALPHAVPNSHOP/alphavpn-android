@@ -43,3 +43,15 @@
 ## Тесты
 
 `cd flutter_ui && flutter analyze --no-fatal-warnings --no-fatal-infos && flutter test`.
+
+## Главный экран (с 3.17.0)
+
+Экран собран из двух карточек: «соединение» (кольцо-кнопка и строка выбранной
+страны) и вторая — сессия при подключении либо подписка без него. Строка страны
+открывает `openServerPicker()` (bottom sheet), долгое нажатие на кольцо —
+`quickConnect()`. Отдельных кнопки «молния» и ряда быстрых локаций больше нет:
+не возвращать, это осознанный минимализм.
+
+Смена версии — три места в `.github/workflows/build.yml`: `ALPHAVPN_VERSION_NAME`
+(дважды), строка проверки `versionName=` и имена артефактов `AlphaVPN-X.Y.Z-*`.
+versionCode берётся из `github.run_number`.
