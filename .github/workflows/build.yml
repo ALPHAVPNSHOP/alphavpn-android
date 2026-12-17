@@ -79,7 +79,7 @@ jobs:
           ALPHAVPN_BUILD_MODE: release
           ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
           ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
-          ALPHAVPN_VERSION_NAME: "3.16.3"
+          ALPHAVPN_VERSION_NAME: "3.17.0"
           ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
           ALPHAVPN_TARGET_PLATFORM: android-arm64
         run: |
@@ -94,7 +94,7 @@ jobs:
           ALPHAVPN_BUILD_MODE: release
           ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
           ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
-          ALPHAVPN_VERSION_NAME: "3.16.3"
+          ALPHAVPN_VERSION_NAME: "3.17.0"
           ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
           ALPHAVPN_TARGET_PLATFORM: android-arm
         run: |
@@ -116,7 +116,7 @@ jobs:
             aapt dump badging "$APK" > "apk-metadata-${ABI}.txt" || true
             grep -E "^(package|sdkVersion|targetSdkVersion|native-code):" "apk-metadata-${ABI}.txt" || true
 
-            grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.16.3'" "apk-metadata-${ABI}.txt" \
+            grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.17.0'" "apk-metadata-${ABI}.txt" \
               || { echo "Неверный пакет или версия в ${ABI}" >&2; exit 1; }
             grep -F "native-code: '${ABI}'" "apk-metadata-${ABI}.txt" \
               || { echo "В APK ${ABI} нет нативной библиотеки этой архитектуры" >&2; exit 1; }

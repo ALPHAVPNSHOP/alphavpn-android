@@ -1290,6 +1290,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         SizedBox(height: 3),
         Text('PRIVATE NETWORK', style: TextStyle(fontSize: 13, color: muted, letterSpacing: 2.1, fontWeight: FontWeight.w700)),
       ])),
+      if (daysLeft != null)
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: cyan.withOpacity(.10),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: cyan.withOpacity(.35)),
+            ),
+            child: Text(
+              daysLeft! <= 0 ? 'истекает' : '$daysLeft ${_pluralDays(daysLeft!)}',
+              style: TextStyle(fontSize: 11, color: cyan, fontWeight: FontWeight.w900),
+            ),
+          ),
+        ),
       Container(
         decoration: BoxDecoration(
           color: panel,
@@ -1304,6 +1320,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget dashboard() => LayoutBuilder(builder: (context, constraints) {
     final activeColor = connected ? const Color(0xFF48D6A0) : connecting ? const Color(0xFFFFC56E) : cyan;
     final serverName = servers.isEmpty ? 'Выбрать сервер' : (servers[selected]['name']?.toString() ?? 'Сервер');
+    final selectedLink = servers.isEmpty ? '' : (servers[selected]['link']?.toString() ?? '');
+    final latency = latencyByServer[selectedLink];
     final buttonDiameter = (constraints.maxHeight * .38).clamp(140.0, 236.0).toDouble();
     return Container(
       width: double.infinity,
@@ -1348,54 +1366,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
               _killSwitchBanner(),
               const SizedBox(height: 12),
             ],
-            Row(children: [
-            Expanded(child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: openServerPicker,
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  width: double.infinity,
-                  constraints: const BoxConstraints(minHeight: 62),
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-                  decoration: BoxDecoration(
-                    color: panel.withOpacity(.92),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: line.withOpacity(.9)),
-                    boxShadow: [BoxShadow(color: Colors.black.withOpacity(.16), blurRadius: 24, offset: const Offset(0, 9))],
-                  ),
-                  child: Row(children: [
-                    Icon(Icons.public_rounded, color: cyan, size: 25),
-                    const SizedBox(width: 13),
-                    Expanded(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('ВЫБОР СЕРВЕРА', style: TextStyle(fontSize: 10, color: muted, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
-                        const SizedBox(height: 3),
-                        Text(serverName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                      ],
-                    )),
-                    const SizedBox(width: 8),
-                    Icon(Icons.keyboard_arrow_down_rounded, color: muted, size: 25),
-                  ]),
-                ),
-              ),
-            )),
-            const SizedBox(width: 10),
-            _quickConnectButton(),
-            ]),
-            if (guest || trialExpired) ...[
-              const SizedBox(height: 12),
-              _trialCard(),
-            ],
-            SizedBox(height: constraints.maxHeight < 680 ? 14 : 26),
-            Semantics(
+            // Карточка 1: соединение — кольцо и выбранный сервер.
+            _surface(Column(children: [
+            Tooltip(
+              message: 'Подключиться к самой быстрой локации',
+              triggerMode: TooltipTriggerMode.manual,
+              child: Semantics(
               button: true,
               label: connected ? 'Отключить VPN' : 'Подключить VPN',
               child: GestureDetector(
                 onTap: busy || connecting ? null : toggle,
+                // Долгое нажатие — сразу к самому быстрому серверу, без выбора.
+                onLongPress: busy || connecting ? null : quickConnect,
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 280),
                   curve: Curves.easeOutCubic,
@@ -1449,14 +1431,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
-            _stateBlock(),
-            if (!connected && !guest && !trialExpired) ...[
-              const SizedBox(height: 10),
-              _quickLocations(),
-            ],
+            ),
+              const SizedBox(height: 14),
+              _serverRow(serverName, latency),
+            ])),
             const SizedBox(height: 12),
-            if (error != null && !trialExpired) _errorPanel(),
+            _stateBlock(),
+            if (guest || trialExpired) ...[
+              const SizedBox(height: 12),
+              _trialCard(),
+            ],
+            if (error != null && !trialExpired) ...[
+              const SizedBox(height: 10),
+              _errorPanel(),
+            ],
             const SizedBox(height: 8),
           ],
         ),
@@ -1474,6 +1462,72 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   /// Fills the space between the connect button and the pinned stats row.
   /// Guests already have the trial card above the button, so they get nothing extra here.
+  String _formatBytes(int bytes) {
+    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+    return '$text ${units[unit]}';
+  }
+
+  String _pluralDays(int days) {
+    final mod10 = days % 10;
+    final mod100 = days % 100;
+    if (mod10 == 1 && mod100 != 11) return 'день';
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
+    return 'дней';
+  }
+
+  /// Строка выбранного сервера: тап открывает выбор страны.
+  Widget _serverRow(String name, int? latency) => Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: openServerPicker,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+            decoration: BoxDecoration(
+              color: Color.lerp(panel, bg, .35),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: line.withOpacity(.8)),
+            ),
+            child: Row(children: [
+              Icon(Icons.public_rounded, color: cyan, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(
+                    connected ? 'подключено' : 'нажмите, чтобы выбрать страну',
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 10.5, color: muted),
+                  ),
+                ]),
+              ),
+              if (latency != null)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF48D6A0).withOpacity(.10),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: const Color(0xFF48D6A0).withOpacity(.30)),
+                  ),
+                  child: Text('$latency мс',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF48D6A0))),
+                ),
+              Icon(Icons.keyboard_arrow_down_rounded, color: muted, size: 20),
+            ]),
+          ),
+        ),
+      );
+
   Widget _stateBlock() {
     if (connected) return _sessionCard();
     if (guest || trialExpired) return const SizedBox.shrink();
@@ -1567,69 +1621,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   Widget _stateDivider() => Container(width: 1, height: 42, color: line);
 
   /// Servers with the best measured latency first, so the chips match the picker order.
-  Widget _quickLocations() {
-    if (servers.length < 2) return const SizedBox.shrink();
-    return ValueListenableBuilder<int>(
-      valueListenable: latencyRevision,
-      builder: (context, _, __) {
-        final order = _sortedServerOrder().take(4).toList();
-        return SizedBox(
-          height: 36,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.only(right: 10),
-            itemCount: order.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, position) {
-              final index = order[position];
-              final name = servers[index]['name']?.toString() ?? 'Сервер';
-              final ms = latencyByServer[servers[index]['link']?.toString() ?? ''];
-              final chosen = selected == index;
-              return ActionChip(
-                onPressed: () {
-                  setState(() { selected = index; latency = null; });
-                  Future.delayed(const Duration(milliseconds: 220), () {
-                    if (mounted && !connected) ping();
-                  });
-                },
-                backgroundColor: chosen ? cyan.withOpacity(.14) : panel,
-                side: BorderSide(color: chosen ? cyan : line),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                visualDensity: VisualDensity.compact,
-                label: Text(
-                  ms == null ? '$name' : '${flagFor(name)} $ms мс',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: chosen ? cyan : null),
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
-  }
-
-  String _formatBytes(int bytes) {
-    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
-    var value = bytes.toDouble();
-    var unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-      value /= 1024;
-      unit++;
-    }
-    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
-    return '$text ${units[unit]}';
-  }
-
-  String _pluralDays(int days) {
-    final mod10 = days % 10;
-    final mod100 = days % 100;
-    if (mod10 == 1 && mod100 != 11) return 'день';
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return 'дня';
-    return 'дней';
-  }
-
   Widget _statsRow() => _surface(
           InkWell(
             onTap: pinging ? null : ping,
@@ -1766,27 +1757,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ]),
     );
   }
-
-  Widget _quickConnectButton() => Tooltip(
-    message: 'Подключиться к самой быстрой локации',
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: busy || connecting ? null : quickConnect,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          width: 62,
-          constraints: const BoxConstraints(minHeight: 62),
-          decoration: BoxDecoration(
-            color: panel.withOpacity(.92),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: cyan.withOpacity(.55)),
-          ),
-          child: Icon(Icons.bolt_rounded, color: cyan, size: 26),
-        ),
-      ),
-    ),
-  );
 
   Widget _trafficBanner() => Container(
     width: double.infinity,
