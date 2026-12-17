@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'alpha_theme.dart';
+import 'av_live.dart';
 
 const _channel = MethodChannel('alphavpn/native');
 
@@ -29,6 +30,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
   final Map<String, Future<Uint8List?>> _icons = {};
 
   List<Map<String, dynamic>> _apps = const [];
+  List<Map<String, dynamic>> _presets = const [];
   bool _loading = true;
   bool _changed = false;
   bool _reconnecting = false;
@@ -52,6 +54,10 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
       _loading = true;
       _error = '';
     });
+    // Наборы не должны задерживать список приложений на медленной сети.
+    avSplitPresets().then((presets) {
+      if (mounted && presets.isNotEmpty) setState(() => _presets = presets);
+    });
     try {
       final selected = await _channel.invokeListMethod<String>('split_selected') ?? const <String>[];
       final apps = await _channel.invokeListMethod<dynamic>('split_apps') ?? const <dynamic>[];
@@ -71,6 +77,63 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         _error = _humanize(e);
       });
     }
+  }
+
+  /// Наборы для типовых болей: банки, госуслуги, маркетплейсы.
+  /// В набор попадают только установленные приложения.
+  Future<void> _applyPreset(Map<String, dynamic> preset) async {
+    final installed = _apps.map((app) => (app['package'] ?? '').toString()).toSet();
+    final packages = ((preset['apps'] as List?) ?? const [])
+        .whereType<Map>()
+        .map((app) => (app['pkg'] ?? '').toString())
+        .where((pkg) => pkg.isNotEmpty && installed.contains(pkg))
+        .toSet();
+    if (packages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Из этого набора на телефоне ничего не установлено')),
+      );
+      return;
+    }
+    setState(() {
+      _selected.addAll(packages);
+      _changed = true;
+    });
+    try {
+      await _channel.invokeMethod('split_set', {'packages': _selected.toList()});
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Мимо VPN: ${packages.length} ${_plural(packages.length)} из набора')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = _humanize(e));
+    }
+  }
+
+  Widget _presetsBlock() {
+    if (_presets.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const SizedBox(height: 14),
+      Text('ГОТОВЫЕ НАБОРЫ',
+          style: TextStyle(color: _text, fontSize: 11.5, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 8, children: [
+        for (final preset in _presets)
+          ActionChip(
+            avatar: Icon(Icons.playlist_add_check_rounded, size: 17, color: _accent),
+            label: Text((preset['title'] ?? 'Набор').toString()),
+            onPressed: () => _applyPreset(preset),
+            backgroundColor: _panel,
+            side: BorderSide(color: _line),
+            labelStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      Text(
+        'Наборы только отмечают приложения — снять галочку можно в любой момент.',
+        style: TextStyle(color: _text, fontSize: 11.5, height: 1.4),
+      ),
+    ]);
   }
 
   Future<void> _toggle(String package, bool bypass) async {
@@ -202,6 +265,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             const SizedBox(height: 12),
             Text(_error, style: const TextStyle(color: Color(0xFFE08A6A), fontSize: 12.5, height: 1.4)),
           ],
+          _presetsBlock(),
           const SizedBox(height: 14),
           TextField(
             controller: _search,

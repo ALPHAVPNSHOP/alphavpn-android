@@ -59,6 +59,17 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "vpn_status" -> result.success(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
+                // Имя оператора нужно статистике транспортов: без него нельзя сказать,
+                // что именно режет конкретный оператор.
+                "carrier_name" -> {
+                    val name = try {
+                        val tm = getSystemService(TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+                        tm?.networkOperatorName?.trim().orEmpty()
+                    } catch (e: Exception) {
+                        ""
+                    }
+                    result.success(name)
+                }
                 "theme_get" -> result.success(getSharedPreferences("alphavpn_ui", MODE_PRIVATE).getInt("theme_id", 0))
                 "theme_set" -> {
                     val themeId = (call.argument<Number>("theme")?.toInt() ?: 0).coerceIn(0, 8)
