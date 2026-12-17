@@ -96,14 +96,32 @@ class AlphaVpnService : VpnService() {
                 .addRoute("0.0.0.0", 0)
                 // Kill Switch: блокировать весь трафик при обрыве туннеля
                 .setBlocking(true)
-            // Трафик самого приложения (включая сокеты Xray к серверу) идёт мимо туннеля.
-            builder.addDisallowedApplication(packageName)
-            // Apps excluded in split tunneling keep using the plain connection.
-            SplitTunnel.selected(this).forEach { pkg ->
-                try {
-                    builder.addDisallowedApplication(pkg)
-                } catch (_: Exception) {
-                    // The package may have been uninstalled since it was selected.
+            // Два режима делят один список пакетов. Смешивать addAllowed и addDisallowed
+            // в одном Builder нельзя, поэтому ветки взаимоисключающие.
+            val splitPackages = SplitTunnel.selected(this)
+            val onlyMode = SplitTunnel.mode(this) == SplitTunnel.MODE_ONLY
+            if (onlyMode && splitPackages.isNotEmpty()) {
+                // Через туннель идут только отмеченные; сам AlphaVPN в список не попадает,
+                // поэтому его сокеты к серверу остаются снаружи.
+                splitPackages.forEach { pkg ->
+                    try {
+                        builder.addAllowedApplication(pkg)
+                    } catch (_: Exception) {
+                        // The package may have been uninstalled since it was selected.
+                    }
+                }
+            } else {
+                // Трафик самого приложения (включая сокеты Xray к серверу) идёт мимо туннеля.
+                builder.addDisallowedApplication(packageName)
+                if (!onlyMode) {
+                    // Apps excluded in split tunneling keep using the plain connection.
+                    splitPackages.forEach { pkg ->
+                        try {
+                            builder.addDisallowedApplication(pkg)
+                        } catch (_: Exception) {
+                            // The package may have been uninstalled since it was selected.
+                        }
+                    }
                 }
             }
             // DNS is managed from the admin panel; fall back to public resolvers.

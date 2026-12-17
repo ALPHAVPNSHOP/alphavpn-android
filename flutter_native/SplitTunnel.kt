@@ -8,7 +8,9 @@ import android.graphics.Canvas
 import java.io.ByteArrayOutputStream
 
 /**
- * Per-app split tunneling: packages the user excluded from the tunnel.
+ * Per-app split tunneling. Two modes share one list of packages:
+ * MODE_BYPASS — listed apps go around the tunnel (banks, government services);
+ * MODE_ONLY — only listed apps go through the tunnel (YouTube, messengers).
  *
  * Only launcher apps are listed — that is what people recognise on screen, and it keeps the app
  * from needing QUERY_ALL_PACKAGES, which Google Play treats as a sensitive permission.
@@ -16,6 +18,10 @@ import java.io.ByteArrayOutputStream
 object SplitTunnel {
     private const val PREFS = "alphavpn"
     private const val KEY = "split_bypass"
+    private const val KEY_MODE = "split_mode"
+
+    const val MODE_BYPASS = "bypass"
+    const val MODE_ONLY = "only"
     private const val MAX = 200
     private const val ICON_PX = 96
 
@@ -26,6 +32,28 @@ object SplitTunnel {
         "com.android.packageinstaller",
         "com.google.android.gms",
     )
+
+    /**
+     * Older builds only knew "everything through the tunnel except the listed apps".
+     * Whoever already has a list keeps that meaning; fresh installs start with the
+     * allow-list, which is what most people expect from "раздельное туннелирование".
+     */
+    fun mode(context: Context): String {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        when (prefs.getString(KEY_MODE, null)) {
+            MODE_ONLY -> return MODE_ONLY
+            MODE_BYPASS -> return MODE_BYPASS
+        }
+        val legacy = prefs.getStringSet(KEY, emptySet()).orEmpty()
+        return if (legacy.isEmpty()) MODE_ONLY else MODE_BYPASS
+    }
+
+    fun saveMode(context: Context, mode: String): String {
+        val clean = if (mode == MODE_ONLY) MODE_ONLY else MODE_BYPASS
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_MODE, clean).apply()
+        return clean
+    }
 
     fun selected(context: Context): Set<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

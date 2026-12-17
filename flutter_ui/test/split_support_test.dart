@@ -54,6 +54,37 @@ void main() {
       expect(find.text('мимо VPN'), findsOneWidget);
     });
 
+    testWidgets('only mode routes just the ticked apps through the tunnel', (tester) async {
+      mock((call) async => switch (call.method) {
+            'split_selected' => <String>[],
+            'split_mode' => 'bypass',
+            'split_apps' => [
+                {'package': 'com.bank', 'label': 'Bank', 'system': false},
+              ],
+            'split_icon' => null,
+            'split_set' => (call.arguments as Map)['packages'],
+            'split_mode_set' => (call.arguments as Map)['mode'],
+            _ => null,
+          });
+
+      await pump(tester);
+      expect(find.text('МИМО VPN'), findsOneWidget);
+      expect(find.text('через VPN'), findsOneWidget);
+
+      await tester.tap(find.text('ТОЛЬКО ЧЕРЕЗ VPN'));
+      await tester.pumpAndSettle();
+
+      final saved = calls.lastWhere((c) => c.method == 'split_mode_set');
+      expect((saved.arguments as Map)['mode'], 'only');
+      expect(find.textContaining('Через VPN идут только отмеченные'), findsOneWidget);
+
+      await tester.tap(find.text('Bank'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Только через VPN: 1 приложение'), findsOneWidget);
+      expect(find.text('через VPN'), findsOneWidget);
+    });
+
     testWidgets('search narrows the list', (tester) async {
       mock((call) async => switch (call.method) {
             'split_selected' => <String>[],
