@@ -243,7 +243,34 @@ object UpdateInstaller {
         return target
     }
 
+    /** SHA-256 of the certificate an APK is signed with, or null when it cannot be read. */
+    private fun signerSha256(info: android.content.pm.PackageInfo?): String? {
+        val cert = info?.signingInfo?.apkContentsSigners?.firstOrNull() ?: return null
+        return MessageDigest.getInstance("SHA-256").digest(cert.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * An update must carry the same signing key as the installed app. Android would reject a
+     * foreign key anyway, but with a bare "app not installed" message; checking here explains why.
+     */
+    fun signerMatches(context: Context, apk: File): Boolean {
+        return try {
+            val flags = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+            val own = signerSha256(context.packageManager.getPackageInfo(context.packageName, flags))
+            val incoming = signerSha256(context.packageManager.getPackageArchiveInfo(apk.absolutePath, flags))
+            own != null && own == incoming
+        } catch (e: Exception) {
+            Log.w(TAG, "signer check failed", e)
+            false
+        }
+    }
+
     fun install(context: Context, apk: File) {
+        if (!signerMatches(context, apk)) {
+            stage(STAGE_FAILED)
+            throw IllegalStateException("Обновление подписано другим ключом — установка отменена")
+        }
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)

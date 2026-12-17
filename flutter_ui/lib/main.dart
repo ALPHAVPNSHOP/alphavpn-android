@@ -907,10 +907,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       latestVersionCode = latest;
       maintenance = config['maintenance'] == true;
       maintenanceMessage = config['maintenanceMessage']?.toString() ?? '';
-      updateUrl = version['url']?.toString().isNotEmpty == true
-          ? version['url'].toString()
-          : 'https://alphavpnshop.ru/download/';
-      updateSha256 = version['sha256']?.toString() ?? '';
+      // Split builds ship one APK per ABI; 32-bit phones must take their own file.
+      final abi = info?['abi']?.toString() ?? '';
+      final needs32 = abi.contains('v7a') || abi.contains('armeabi');
+      final url32 = version['url32']?.toString() ?? '';
+      final sha32 = version['sha256_32']?.toString() ?? '';
+      updateUrl = needs32 && url32.isNotEmpty
+          ? url32
+          : (version['url']?.toString().isNotEmpty == true
+              ? version['url'].toString()
+              : 'https://alphavpnshop.ru/download/');
+      updateSha256 = needs32 && sha32.isNotEmpty ? sha32 : (version['sha256']?.toString() ?? '');
       updateAvailable = latest > 0 && currentCode > 0 && latest > currentCode;
       updateRequired = updateAvailable &&
           (version['requiredUpdate'] == true || (minCode > 0 && currentCode < minCode));

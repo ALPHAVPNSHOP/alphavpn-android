@@ -472,9 +472,14 @@ object NativeApi {
         return try {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
-            mapOf("code" to code, "name" to (info.versionName ?: ""), "package" to context.packageName)
+            mapOf(
+                "code" to code,
+                "name" to (info.versionName ?: ""),
+                "package" to context.packageName,
+                "abi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
+            )
         } catch (_: Exception) {
-            mapOf("code" to 0, "name" to "", "package" to context.packageName)
+            mapOf("code" to 0, "name" to "", "package" to context.packageName, "abi" to "")
         }
     }
 
