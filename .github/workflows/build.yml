@@ -90,19 +90,30 @@ jobs:
         run: |
           set -euo pipefail
           OUT="flutter_ui/build/app/outputs/flutter-apk"
+          ls -l "$OUT"
           for ABI in arm64-v8a armeabi-v7a; do
             APK="$OUT/app-${ABI}-release.apk"
-            test -s "$APK"
-            aapt dump badging "$APK" | tee "apk-metadata-${ABI}.txt"
-            grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.15.0'" "apk-metadata-${ABI}.txt"
-            grep -F "native-code: '${ABI}'" "apk-metadata-${ABI}.txt"
+            echo "::group::Проверка ${ABI}"
+            test -s "$APK" || { echo "Нет файла $APK" >&2; exit 1; }
+
+            aapt dump badging "$APK" > "apk-metadata-${ABI}.txt" || true
+            grep -E "^(package|sdkVersion|targetSdkVersion|native-code):" "apk-metadata-${ABI}.txt" || true
+
+            grep -F "package: name='com.alphavpn.app' versionCode='${GITHUB_RUN_NUMBER}' versionName='3.15.0'" "apk-metadata-${ABI}.txt" \
+              || { echo "Неверный пакет или версия в ${ABI}" >&2; exit 1; }
+            grep -F "native-code: '${ABI}'" "apk-metadata-${ABI}.txt" \
+              || { echo "В APK ${ABI} нет нативной библиотеки этой архитектуры" >&2; exit 1; }
+
             # Google Play отклоняет сборки с targetSdk ниже 35 (Android 15).
             TARGET=$(sed -n "s/.*targetSdkVersion:'\([0-9]*\)'.*/\1/p" "apk-metadata-${ABI}.txt" | head -1)
+            echo "targetSdk=${TARGET:-нет}"
             test "${TARGET:-0}" -ge 35 || { echo "targetSdk ${TARGET:-?} ниже 35 — Play отклонит сборку" >&2; exit 1; }
-            # aapt иногда завершается с кодом 1 даже при нормальном выводе, поэтому
-            # проверяем сам файл, а не код возврата.
+
             aapt dump permissions "$APK" > "apk-permissions-${ABI}.txt" || true
-            grep -F "android.permission.INTERNET" "apk-permissions-${ABI}.txt"
+            echo "permissions: $(wc -l < "apk-permissions-${ABI}.txt") строк"
+            grep -F "android.permission.INTERNET" "apk-permissions-${ABI}.txt" \
+              || { echo "В APK ${ABI} нет разрешения INTERNET" >&2; exit 1; }
+            echo "::endgroup::"
           done
           sha256sum "$OUT"/app-*-release.apk | tee apk-sha256.txt
           mkdir -p release-artifacts
