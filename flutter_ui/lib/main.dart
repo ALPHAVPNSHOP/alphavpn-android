@@ -206,9 +206,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String trialIdentifier = '';
   String? error;
   int tab = 0, selected = 0, morePage = 0;
-  List<AvProof> proof = const [];
-  bool proofRunning = false, healing = false;
-  String healAdvice = '';
   bool sortByPing = false;
   bool _questsVisited = false;
   bool _trialExpanded = false;
@@ -767,7 +764,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     await waitForVpnStartup();
     if (mounted && connected) await ping();
     await _reportTransport(servers[selected]['link']?.toString() ?? '');
-    if (mounted && connected) await proveIt();
+    if (mounted && connected) _reportProof();
   });
   bool pinging = false;
 
@@ -813,84 +810,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     );
   }
 
-  /// Проверяет, что заблокированные сайты реально открываются через туннель.
-  Future<void> proveIt() async {
-    if (proofRunning) return;
-    setState(() => proofRunning = true);
+  /// Тихая проверка доступности: результаты уходят на страницу статуса,
+  /// в интерфейсе ничего не показывается.
+  Future<void> _reportProof() async {
     final results = await avProveIt();
-    if (!mounted) return;
-    setState(() {
-      proof = results;
-      proofRunning = false;
-    });
-    await avReportCheck(results, node: _selectedNodeName, transport: _selectedTransport, installId: _installId);
-  }
-
-  /// Кнопка «Не работает?»: прогоняет проверки, чинит что может и просит сервер
-  /// сформулировать совет по-человечески.
-  Future<void> selfHeal() async {
-    if (healing) return;
-    setState(() {
-      healing = true;
-      healAdvice = '';
-      error = null;
-    });
-    final checks = <Map<String, dynamic>>[];
-    final notes = <String>[];
-    try {
-      final health = await avGet('/api/health');
-      checks.add({'id': 'api', 'ok': health.isNotEmpty});
-      if (health.isEmpty) notes.add('API не ответил');
-
-      var subscriptionOk = false;
-      try {
-        await refresh();
-        subscriptionOk = servers.isNotEmpty || guest;
-      } catch (_) {
-        subscriptionOk = false;
-      }
-      checks.add({'id': 'session', 'ok': subscriptionOk});
-      checks.add({'id': 'devices', 'ok': !(error ?? '').toLowerCase().contains('лимит устройств')});
-
-      if (servers.isNotEmpty) {
-        await pingAll();
-        final alive = servers
-            .where((s) => latencyByServer[s['link']?.toString() ?? ''] != null)
-            .length;
-        checks.add({'id': 'transport', 'ok': alive > 0});
-        if (alive == 0) notes.add('ни один сервер не ответил на пинг');
-      }
-
-      if (!connected && servers.isNotEmpty && !connecting) {
-        await quickConnect();
-      }
-      checks.add({'id': 'tunnel', 'ok': connected});
-
-      final advice = await avReportDiagnostics(
-        checks: checks,
-        verdict: notes.join('; '),
-        log: logs,
-        operator: await avCarrierName(),
-        email: accountEmail,
-        installId: _installId,
-        appVersion: appVersionLabel,
-      );
-      if (mounted) {
-        setState(() {
-          healAdvice = advice.isEmpty
-              ? (connected ? 'Проверки пройдены, туннель поднят.' : 'Проверки не прошли. Отправьте журнал в поддержку.')
-              : advice;
-          healing = false;
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          healing = false;
-          healAdvice = 'Проверка не удалась: ${humanizeError(e)}';
-        });
-      }
-    }
+    if (results.isEmpty) return;
+    await avReportCheck(
+      results,
+      node: _selectedNodeName,
+      transport: _selectedTransport,
+      installId: _installId,
+    );
   }
 
   Future<void> quickConnect() async {
@@ -1521,10 +1451,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 14),
             _stateBlock(),
-            if (!trialExpired) ...[
-              const SizedBox(height: 10),
-              _healthBlock(),
-            ],
             if (!connected && !guest && !trialExpired) ...[
               const SizedBox(height: 10),
               _quickLocations(),
@@ -1548,82 +1474,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   /// Fills the space between the connect button and the pinned stats row.
   /// Guests already have the trial card above the button, so they get nothing extra here.
-  /// Доказательство работы туннеля и самодиагностика в один тап.
-  Widget _healthBlock() {
-    final results = proof;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (proofRunning || results.isNotEmpty) ...[
-        _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(Icons.verified_rounded, color: cyan, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                proofRunning ? 'Проверяю, что открывается…' : 'Что открывается через VPN',
-                style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ]),
-          const SizedBox(height: 10),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final item in results)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                decoration: BoxDecoration(
-                  color: item.ok ? cyan.withOpacity(.12) : Colors.redAccent.withOpacity(.10),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: item.ok ? cyan.withOpacity(.45) : Colors.redAccent.withOpacity(.35)),
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(item.ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-                      size: 14, color: item.ok ? cyan : Colors.redAccent),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${item.name} · ${item.ok ? '${item.ms} мс' : 'не открылся'}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: item.ok ? null : Colors.redAccent,
-                    ),
-                  ),
-                ]),
-              ),
-          ]),
-        ])),
-        const SizedBox(height: 10),
-      ],
-      if (healAdvice.isNotEmpty) ...[
-        _surface(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(Icons.health_and_safety_rounded, color: cyan, size: 18),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(healAdvice, style: TextStyle(color: muted, fontSize: 12.5, height: 1.45)),
-          ),
-        ])),
-        const SizedBox(height: 10),
-      ],
-      Row(children: [
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: healing ? null : selfHeal,
-            icon: healing
-                ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.healing_rounded, size: 17),
-            label: Text(healing ? 'ПРОВЕРЯЮ…' : 'НЕ РАБОТАЕТ?'),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: (connected && !proofRunning) ? proveIt : null,
-            icon: const Icon(Icons.fact_check_rounded, size: 17),
-            label: const Text('ЧТО ОТКРЫВАЕТСЯ'),
-          ),
-        ),
-      ]),
-    ]);
-  }
-
   Widget _stateBlock() {
     if (connected) return _sessionCard();
     if (guest || trialExpired) return const SizedBox.shrink();
