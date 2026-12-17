@@ -242,6 +242,17 @@ else:
         g = add_dependency(g, "implementation 'com.startapp:inapp-sdk:5.5.2'")
     if "androidx.security:security-crypto" not in g:
         g = add_dependency(g, "implementation 'androidx.security:security-crypto:1.1.0-alpha06'")
+# The AARs carry native libraries for every ABI, so --target-platform alone does not
+# shrink the APK: the filter has to be applied to the app module as well.
+_platform = os.environ.get("ALPHAVPN_TARGET_PLATFORM", "").strip()
+_abi = {"android-arm64": "arm64-v8a", "android-arm": "armeabi-v7a", "android-x64": "x86_64"}.get(_platform, "")
+if _abi:
+    if kts:
+        g = add_inside(g, "defaultConfig", f'ndk {{ abiFilters += listOf("{_abi}") }}')
+    else:
+        g = add_inside(g, "defaultConfig", f'ndk {{ abiFilters "{_abi}" }}')
+    print(f"Restricted native libraries to {_abi}")
+
 if os.environ.get("ALPHAVPN_RELEASE_SIGNING") == "true":
     if kts:
         signing = """
