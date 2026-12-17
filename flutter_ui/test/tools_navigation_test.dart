@@ -69,7 +69,8 @@ void main() {
       await tester.tap(skip);
       await tester.pumpAndSettle();
     }
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Настройки')));
+    // The main tab uses the custom neo-memphis bar, the other tabs a NavigationBar.
+    await tester.tap(find.text('Настройки').first);
     await tester.pumpAndSettle();
   }
 

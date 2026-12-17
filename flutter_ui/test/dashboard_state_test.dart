@@ -80,10 +80,9 @@ void main() {
     await pumpDashboard(tester, const Size(393, 851));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Подписка активна'), findsOneWidget);
-    expect(find.text('осталось 14 дней'), findsOneWidget);
-    expect(find.text('12.4 ГБ из 50 ГБ'), findsOneWidget);
-    expect(find.text('действует до 30.12.2026'), findsOneWidget);
+    expect(find.text('14 ДНЕЙ'), findsWidgets);
+    expect(find.textContaining('12.4 ГБ из 50 ГБ'), findsOneWidget);
+    expect(find.textContaining('действует до 30.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -113,8 +112,8 @@ void main() {
     await pumpDashboard(tester, const Size(393, 851));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('осталось 399 дней'), findsOneWidget);
-    expect(find.text('113.5 ГБ · безлимит'), findsOneWidget);
+    expect(find.textContaining('осталось 399 дней'), findsOneWidget);
+    expect(find.textContaining('113.5 ГБ · безлимит'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -146,8 +145,9 @@ void main() {
     expect(find.text('IP-АДРЕС'), findsOneWidget);
     expect(find.text('6.0 МБ'), findsOneWidget);
     expect(find.text('92.63.1.7'), findsOneWidget);
-    // The subscription card belongs to the idle state only.
-    expect(find.text('действует до 25.12.2026'), findsNothing);
+    // The plan block stays on screen while connected: the days counter is the
+    // only place a user can see how long the tunnel will keep working.
+    expect(find.textContaining('действует до 25.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -175,8 +175,8 @@ void main() {
     await pumpDashboard(tester, const Size(320, 640));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Подписка активна'), findsOneWidget);
-    expect(find.text('осталось 14 дней'), findsOneWidget);
+    expect(find.text('14 ДНЕЙ'), findsWidgets);
+    expect(find.textContaining('30.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -204,8 +204,7 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text('ПРОБНАЯ ПОДПИСКА'), findsOneWidget);
-    expect(find.text('осталось 2 дня'), findsNothing);
-    expect(find.text('СЕССИЯ'), findsNothing);
+    expect(find.textContaining('осталось 2 дня'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });

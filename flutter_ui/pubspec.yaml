@@ -14,3 +14,10 @@ dev_dependencies:
   flutter_lints: ^4.0.0
 flutter:
   uses-material-design: true
+  fonts:
+    - family: Unbounded
+      fonts:
+        - asset: assets/fonts/Unbounded-Variable.ttf
+    - family: GolosText
+      fonts:
+        - asset: assets/fonts/GolosText-Variable.ttf

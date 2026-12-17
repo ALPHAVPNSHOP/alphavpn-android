@@ -65,7 +65,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 80));
 
     expect(find.text('ПРОБНАЯ ПОДПИСКА'), findsOneWidget);
-    expect(find.textContaining('до 16.12.2026'), findsOneWidget);
+    expect(find.textContaining('до 16.12.2026'), findsWidgets);
     expect(find.textContaining('Бесплатный доступ действует до'), findsNothing);
     expect(find.textContaining('ID: trial-1234'), findsNothing);
 

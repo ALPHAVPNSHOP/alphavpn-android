@@ -44,7 +44,7 @@ void main() {
   });
 
   for (final size in const [Size(393, 851), Size(360, 740), Size(320, 640)]) {
-    testWidgets('ping and traffic stay visible on ${size.width.toInt()}x${size.height.toInt()}',
+    testWidgets('main screen fits ${size.width.toInt()}x${size.height.toInt()} without overflow',
         (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
@@ -55,18 +55,18 @@ void main() {
 
       expect(tester.takeException(), isNull);
 
-      final ping = find.text('ПИНГ');
-      final traffic = find.text('ТРАФИК');
-      expect(ping, findsOneWidget);
-      expect(traffic, findsOneWidget);
+      // The three readings and the plan block are the spine of the screen.
+      expect(find.text('ВНИЗ'), findsOneWidget);
+      expect(find.text('ВВЕРХ'), findsOneWidget);
+      expect(find.text('СЕССИЯ'), findsOneWidget);
+      expect(find.text('ПОДПИСКА'), findsOneWidget);
 
-      final tabs = tester.getRect(find.byType(NavigationBar));
-      for (final finder in [ping, traffic]) {
-        final rect = tester.getRect(finder);
-        expect(rect.bottom, lessThanOrEqualTo(tabs.top),
-            reason: 'stats row must sit above the tab bar');
-        expect(rect.top, greaterThanOrEqualTo(0.0));
-      }
+      // The power button must never slide under the tab bar.
+      final button = find.text('ВКЛЮЧИТЬ');
+      expect(button, findsOneWidget);
+      final nav = tester.getRect(find.byKey(const ValueKey('mm-nav')));
+      expect(tester.getRect(button).bottom, lessThanOrEqualTo(nav.top),
+          reason: 'power button must sit above the tab bar');
     });
   }
 }

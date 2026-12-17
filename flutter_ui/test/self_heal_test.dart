@@ -61,8 +61,8 @@ void main() {
       expect(find.text('НЕ РАБОТАЕТ?'), findsNothing);
       expect(find.text('ЧТО ОТКРЫВАЕТСЯ'), findsNothing);
       expect(find.text('Что открывается через VPN'), findsNothing);
-      expect(find.text('ПИНГ'), findsOneWidget);
-      expect(find.text('ТРАФИК'), findsOneWidget);
+      expect(find.text('ВНИЗ'), findsOneWidget);
+      expect(find.text('ВВЕРХ'), findsOneWidget);
     });
   }
 
