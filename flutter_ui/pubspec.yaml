@@ -1,7 +1,7 @@
 name: alphavpn
 description: AlphaVPN Flutter client
 publish_to: none
-version: 3.19.3+73
+version: 3.19.4+74
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
@@ -18,3 +18,6 @@ flutter:
     - family: GolosText
       fonts:
         - asset: assets/fonts/GolosText-Variable.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Variable.ttf

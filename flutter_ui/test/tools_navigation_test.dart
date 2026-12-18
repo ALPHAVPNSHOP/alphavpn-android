@@ -16,6 +16,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(native, (call) async {
       switch (call.method) {
+        // Классическая светлая тема: эти тесты проверяют прежний экран «Защита».
+        case 'theme_get':
+          return 0;
         case 'app_version':
           return {'code': 51, 'name': '3.14.0'};
         case 'servers':

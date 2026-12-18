@@ -18,6 +18,9 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
       switch (call.method) {
+        // Классическая светлая тема: эти тесты проверяют прежний экран «Защита».
+        case 'theme_get':
+          return 0;
         case 'account_identity':
           return <String, dynamic>{'authenticated': false, 'email': ''};
         case 'verification_link':

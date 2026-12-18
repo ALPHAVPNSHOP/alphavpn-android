@@ -12,6 +12,7 @@ import 'update_dialog.dart';
 import 'brand.dart';
 import 'alpha_theme.dart';
 import 'modern.dart';
+import 'pulse.dart';
 import 'av_live.dart';
 
 part 'screens/secondary_pages.dart';
@@ -271,6 +272,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String trafficUsed = '—', trafficLimit = '—';
   String trafficLine = '', daysText = '', devicesText = '';
   int _trafficPolls = 0;
+  /// Окно графика «Пульса»: последние 48 замеров, Мбит/с.
+  final List<double> _downSamples = <double>[];
+  final List<double> _upSamples = <double>[];
+  List<PLogLine> _tunnelLog = const <PLogLine>[];
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
@@ -290,6 +295,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     native.setMethodCallHandler(_onNativeUpdate);
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumeUpdateResult());
     syncRemoteConfig();
+    if (alphaPalette.terminal) _loadTunnelLog();
     WidgetsBinding.instance.addObserver(this);
     vpnEvents = events.receiveBroadcastStream().listen((e) {
       if (!mounted || e is! Map) return;
@@ -527,14 +533,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Future<void> loadTheme() async {
     try {
-      final value = await native.invokeMethod<int>('theme_get') ?? 0;
+      // Новым установкам достаётся «Пульс»; нативка мигрирует существующие один раз.
+      final value = await native.invokeMethod<int>('theme_get') ?? 2;
       appThemeNotifier.value = value.clamp(0, alphaPalettes.length - 1).toInt();
+      if (alphaPalette.terminal) _loadTunnelLog();
     } catch (e) { logUiError('ui', e); }
   }
 
   Future<void> setTheme(int value) async {
     final safeValue = value.clamp(0, alphaPalettes.length - 1).toInt();
     appThemeNotifier.value = safeValue;
+    if (alphaPalette.terminal) _loadTunnelLog();
     try {
       await native.invokeMethod('theme_set', {'theme': safeValue});
     } catch (e) {
@@ -580,7 +589,14 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         sessionTx = (value['tx'] as num?)?.toInt() ?? 0;
         sessionRxRate = (value['rxRate'] as num?)?.toInt() ?? 0;
         sessionTxRate = (value['txRate'] as num?)?.toInt() ?? 0;
+        if (connected) {
+          _downSamples.add(sessionRxRate * 8 / 1e6);
+          _upSamples.add(sessionTxRate * 8 / 1e6);
+          if (_downSamples.length > 48) _downSamples.removeAt(0);
+          if (_upSamples.length > 48) _upSamples.removeAt(0);
+        }
       });
+      if (alphaPalette.terminal) await _loadTunnelLog();
       // Первый запрос часто уходит раньше, чем туннель начнёт пропускать трафик,
       // поэтому адрес перезапрашиваем всё время, пока он неизвестен.
       if (exitIp.isEmpty && _trafficPolls % 3 == 0) await _loadExitIp();
@@ -615,6 +631,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       sessionRxRate = 0;
       sessionTxRate = 0;
       exitIp = '';
+      _downSamples.clear();
+      _upSamples.clear();
     });
   }
 
@@ -920,7 +938,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: IndexedStack(index: tab, children: [
-        dashboard(),
+        alphaPalette.terminal ? pulseDashboard() : dashboard(),
         profilePage(),
         morePage == 0 ? toolsHubPage() : morePagePage(),
         _questsVisited ? questsPage() : const SizedBox.shrink(),
@@ -1511,6 +1529,218 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   );
 
   // ── Modern main screen ─────────────────────────────────────────────────────
+  /// Пульс: кислотный терминал. Лайм — входящий трафик, магента — исходящий.
+  Widget pulseDashboard() {
+    final on = connected;
+    final serverName = servers.isEmpty ? 'ВЫБЕРИТЕ УЗЕЛ' : (servers[selected]['name']?.toString() ?? 'УЗЕЛ');
+    final selectedLink = servers.isEmpty ? '' : (servers[selected]['link']?.toString() ?? '');
+    final latency = latencyByServer[selectedLink];
+    final total = sessionRx + sessionTx;
+    final totalText = total >= 1073741824
+        ? '${(total / 1073741824).toStringAsFixed(2)} GB'
+        : '${(total / 1048576).toStringAsFixed(1)} MB';
+    final traffic = trafficLine.isNotEmpty
+        ? trafficLine
+        : (trafficLimit.trim().isEmpty || trafficLimit.trim() == '—' ? trafficUsed : '$trafficUsed из $trafficLimit');
+    final state = on ? 'UP' : (connecting ? 'HANDSHAKE' : 'DOWN');
+    return Container(
+      color: P.bg,
+      child: PGrid(
+        child: SafeArea(
+          bottom: false,
+          child: Column(children: [
+            _pHeader(),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                  padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight - 16),
+                    child: IntrinsicHeight(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  PStrip(state: state, ip: on && exitIp.isNotEmpty ? exitIp : '—', masked: on),
+                  const SizedBox(height: 12),
+                  PConnectButton(
+                    connected: on,
+                    connecting: connecting,
+                    label: on ? '■ TERMINATE TUNNEL' : (connecting ? '✕ ABORT' : '▶ ESTABLISH TUNNEL'),
+                    onTap: busy || connecting ? null : toggle,
+                    onLongPress: busy || connecting ? null : quickConnect,
+                  ),
+                  const SizedBox(height: 14),
+                  PCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Row(children: [
+                        Text('TRAFFIC / LIVE', style: P.text(size: 8.5, color: P.muted, spacing: 1.8)),
+                        const Spacer(),
+                        _pLegend(P.lime, 'IN'),
+                        const SizedBox(width: 10),
+                        _pLegend(P.magenta, 'OUT'),
+                      ]),
+                      const SizedBox(height: 6),
+                      PTrafficChart(down: _downSamples, up: _upSamples),
+                      const SizedBox(height: 7),
+                      Row(children: [
+                        Text('↓ ${on ? _mbit(sessionRxRate) : '0.0'}', style: P.text(size: 14, weight: FontWeight.w700, color: P.lime)),
+                        const SizedBox(width: 16),
+                        Text('↑ ${on ? _mbit(sessionTxRate) : '0.0'}', style: P.text(size: 14, weight: FontWeight.w700, color: P.magenta)),
+                        const Spacer(),
+                        Text('mb/s', style: P.text(size: 9, color: P.muted)),
+                      ]),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    color: P.line,
+                    padding: const EdgeInsets.all(1),
+                    child: Row(children: [
+                      PMetric(label: 'PING', value: latency == null ? '— ms' : '$latency ms', color: P.ok),
+                      Container(width: 1, color: P.line),
+                      PMetric(label: 'SESSION', value: on ? sessionLabel : '00:00:00'),
+                      Container(width: 1, color: P.line),
+                      PMetric(label: 'TOTAL', value: on ? totalText : '0.0 MB'),
+                      Container(width: 1, color: P.line),
+                      PMetric(label: 'PROTO', value: _protoLabel(selectedLink), color: P.volt),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 118),
+                      child: PLogCard(lines: _tunnelLog, live: on),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  PNodeRow(
+                    name: serverName,
+                    sub: on ? 'шифрование Reality · туннель поднят' : 'нажмите, чтобы сменить узел',
+                    ping: latency == null ? '— ms' : '$latency ms',
+                    onTap: openServerPicker,
+                  ),
+                  const SizedBox(height: 12),
+                  _pSubscription(traffic),
+                  if (maintenance) ...[
+                    const SizedBox(height: 12),
+                    _mBanner(
+                      maintenanceMessage.trim().isEmpty
+                          ? 'Идут технические работы. Подключение может быть недоступно.'
+                          : maintenanceMessage.trim(),
+                      Icons.construction_rounded,
+                    ),
+                  ],
+                  if (error != null && !trialExpired) ...[
+                    const SizedBox(height: 12),
+                    _mBanner(error!, Icons.error_outline_rounded),
+                  ],
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _pHeader() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+        child: Row(children: [
+          Text('ALPHAVPN_', style: P.text(size: 14, weight: FontWeight.w700, color: P.lime, spacing: .6)),
+          const SizedBox(width: 7),
+          Text(appVersionLabel.isEmpty ? '' : 'v$appVersionLabel', style: P.text(size: 9, color: P.muted)),
+          const Spacer(),
+          GestureDetector(
+            onTap: refresh,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: 30,
+              height: 26,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(border: Border.all(color: P.line)),
+              child: Text('\u21bb', style: P.text(size: 14, color: P.muted)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          PLed(connected: connected, connecting: connecting),
+        ]),
+      );
+
+  Widget _pLegend(Color color, String label) => Row(children: [
+        Container(width: 8, height: 8, color: color),
+        const SizedBox(width: 4),
+        Text(label, style: P.text(size: 8.5, color: P.muted, spacing: .8)),
+      ]);
+
+  Widget _pSubscription(String traffic) => GestureDetector(
+        onTap: () => setState(() => tab = 1),
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+          decoration: BoxDecoration(color: P.panel.withValues(alpha: .85), border: Border.all(color: P.line)),
+          child: Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('SUBSCRIPTION', style: P.text(size: 8.5, color: P.muted, spacing: 1.6)),
+                const SizedBox(height: 3),
+                Text(
+                  daysText.isNotEmpty ? daysText : (daysLeft == null ? 'Активна' : (daysLeft! <= 0 ? 'истекла' : 'осталось $daysLeft дн.')),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: P.text(size: 10.5, weight: FontWeight.w700, color: P.ink),
+                ),
+                const SizedBox(height: 2),
+                Text(traffic, maxLines: 1, overflow: TextOverflow.ellipsis, style: P.text(size: 9, color: P.muted)),
+              ]),
+            ),
+            Text('\u203a', style: P.text(size: 16, color: P.muted)),
+          ]),
+        ),
+      );
+
+  /// Мбит/с: в терминале скорость читают в мегабитах, а не в мегабайтах.
+  String _mbit(int bytesPerSecond) => (bytesPerSecond * 8 / 1e6).toStringAsFixed(1);
+
+  String _protoLabel(String link) {
+    if (link.startsWith('vless')) return 'VLESS';
+    if (link.startsWith('vmess')) return 'VMESS';
+    if (link.startsWith('trojan')) return 'TROJAN';
+    if (link.startsWith('ss://')) return 'SS';
+    return '—';
+  }
+
+  /// Последние строки журнала для карточки `/var/log/tunnel`.
+  Future<void> _loadTunnelLog() async {
+    try {
+      final text = await native.invokeMethod<String>('logs_get') ?? '';
+      final pattern = RegExp(r'^\[\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})\] \[([^\]]+)\] (.*)$');
+      final parsed = <PLogLine>[];
+      for (final raw in text.split('\n')) {
+        final match = pattern.firstMatch(raw.trim());
+        if (match == null) continue;
+        final type = match.group(2)!.toUpperCase();
+        final color = switch (type) {
+          'ОШИБКА' => P.red,
+          'ТРАФИК' => P.muted,
+          'VPN' => P.ok,
+          'СЕТЬ' => P.volt,
+          'UI' => P.dim,
+          _ => P.muted,
+        };
+        parsed.add(PLogLine(match.group(1)!, '${type.toLowerCase()}: ${match.group(3)!}', color));
+      }
+      if (!mounted) return;
+      final tail = parsed.length > 6 ? parsed.sublist(parsed.length - 6) : parsed;
+      final changed = tail.length != _tunnelLog.length ||
+          (tail.isNotEmpty && (tail.last.text != _tunnelLog.last.text || tail.last.time != _tunnelLog.last.time));
+      if (changed) setState(() => _tunnelLog = tail);
+    } catch (e) {
+      logUiError('ui', e);
+    }
+  }
+
   Widget dashboard() {
     final on = connected;
     final serverName = servers.isEmpty ? 'Выбрать локацию' : (servers[selected]['name']?.toString() ?? 'Локация');

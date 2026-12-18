@@ -70,7 +70,15 @@ class MainActivity : FlutterActivity() {
                     }
                     result.success(name)
                 }
-                "theme_get" -> result.success(getSharedPreferences("alphavpn_ui", MODE_PRIVATE).getInt("theme_id", 0))
+                "theme_get" -> {
+                    // 3.19.4 ships the Пульс terminal theme: switch existing installs once,
+                    // then respect whatever the user picks in «Настройки» → «Тема».
+                    val prefs = getSharedPreferences("alphavpn_ui", MODE_PRIVATE)
+                    if (!prefs.getBoolean("theme_pulse_intro", false)) {
+                        prefs.edit().putInt("theme_id", 2).putBoolean("theme_pulse_intro", true).apply()
+                    }
+                    result.success(prefs.getInt("theme_id", 2))
+                }
                 "theme_set" -> {
                     val themeId = (call.argument<Number>("theme")?.toInt() ?: 0).coerceIn(0, 8)
                     getSharedPreferences("alphavpn_ui", MODE_PRIVATE).edit().putInt("theme_id", themeId).apply()

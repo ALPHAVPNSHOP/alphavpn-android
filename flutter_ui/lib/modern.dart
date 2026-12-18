@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'alpha_theme.dart';
+import 'pulse.dart';
 
 /// Modern, restrained design system: neutral surfaces, one accent, soft cards.
 class M {
@@ -242,7 +243,9 @@ class MTabBar extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    if (alphaPalette.terminal) return _terminalBar();
+    return Container(
         key: const ValueKey('modern-nav'),
         decoration: BoxDecoration(
           color: M.card,
@@ -277,6 +280,61 @@ class MTabBar extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+          ),
+        ),
+      );
+
+  }
+
+  /// Пульс: активная вкладка — лаймовый блок, подписи моноширинные.
+  Widget _terminalBar() => Container(
+        key: const ValueKey('modern-nav'),
+        decoration: const BoxDecoration(
+          color: P.panel2,
+          border: Border(top: BorderSide(color: P.line, width: 2)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 62,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Row(
+                children: [
+                  for (var i = 0; i < _items.length; i++)
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => onTap(i),
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 2),
+                          color: i == index ? P.lime : Colors.transparent,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                i == index ? _active(i) : _items[i].$1,
+                                size: 18,
+                                color: i == index ? P.bg : P.muted,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _items[i].$2.toUpperCase(),
+                                style: P.text(
+                                  size: 8.5,
+                                  weight: FontWeight.w700,
+                                  color: i == index ? P.bg : P.muted,
+                                  spacing: .6,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

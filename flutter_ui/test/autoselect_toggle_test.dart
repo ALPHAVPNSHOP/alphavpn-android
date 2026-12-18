@@ -20,6 +20,9 @@ void main() {
         .setMockMethodCallHandler(native, (call) async {
       calls.add(call);
       switch (call.method) {
+        // Классическая светлая тема: эти тесты проверяют прежний экран «Защита».
+        case 'theme_get':
+          return 0;
         case 'app_version':
           return {'code': 71, 'name': '3.19.1'};
         case 'servers':

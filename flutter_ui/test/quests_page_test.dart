@@ -29,6 +29,9 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (call) async {
       calls.add(call);
       switch (call.method) {
+        // Классическая светлая тема: эти тесты проверяют прежний экран «Защита».
+        case 'theme_get':
+          return 0;
         case 'quests_list':
           return {
             'signed_in': true,
