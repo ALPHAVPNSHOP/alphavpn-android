@@ -478,6 +478,58 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.error("PROBE_SERVER", e.message ?: "Сервер не отвечает", null) }
                     }
                 }.start()
+                "prove_sites" -> Thread {
+                    try {
+                        // Приложение исключено из своего же туннеля, поэтому прямой
+                        // запрос из Dart показал бы доступ оператора, а не VPN.
+                        if (AlphaVpnService.starting && !AlphaVpnService.running) {
+                            var waited = 0
+                            while (!AlphaVpnService.running && waited < 3000) {
+                                Thread.sleep(200)
+                                waited += 200
+                            }
+                        }
+                        if (!AlphaVpnService.running) {
+                            runOnUiThread { result.success(mapOf("ok" to false, "error" to "not_connected")) }
+                            return@Thread
+                        }
+                        val timeoutMs = call.argument<Number>("timeout_ms")?.toInt() ?: 6000
+                        val targets = (call.argument<List<*>>("targets") ?: emptyList<Any>())
+                            .mapNotNull { it as? Map<*, *> }
+                        val proxy = java.net.Proxy(
+                            java.net.Proxy.Type.SOCKS,
+                            java.net.InetSocketAddress("127.0.0.1", XrayConfig.SOCKS_PORT)
+                        )
+                        val results = targets.map { target ->
+                            val name = target["name"]?.toString().orEmpty()
+                            val url = target["url"]?.toString().orEmpty()
+                            val startedAt = System.nanoTime()
+                            var ok = false
+                            var code = 0
+                            if (url.isNotEmpty()) {
+                                var conn: java.net.HttpURLConnection? = null
+                                try {
+                                    conn = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection
+                                    conn.connectTimeout = timeoutMs
+                                    conn.readTimeout = timeoutMs
+                                    conn.instanceFollowRedirects = false
+                                    conn.requestMethod = "GET"
+                                    code = conn.responseCode
+                                    ok = code in 100..499
+                                } catch (e: Exception) {
+                                    ok = false
+                                } finally {
+                                    conn?.disconnect()
+                                }
+                            }
+                            val ms = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
+                            mapOf("name" to name, "ok" to ok, "ms" to ms, "code" to code)
+                        }
+                        runOnUiThread { result.success(mapOf("ok" to true, "mode" to "tunnel", "results" to results)) }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("PROVE_SITES", e.message ?: "Проверка не удалась", null) }
+                    }
+                }.start()
                 else -> result.notImplemented()
             }
         }

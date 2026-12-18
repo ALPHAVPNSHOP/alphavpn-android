@@ -68,27 +68,40 @@ Future<List<AvProof>> avProveIt() async {
       .whereType<Map>()
       .map((e) => Map<String, dynamic>.from(e))
       .toList();
+  return avProveSites(targets);
+}
+
+/// Проверяет цели реальным трафиком через SOCKS-порт Xray.
+///
+/// Само приложение исключено из своего туннеля, поэтому прямой запрос из Dart
+/// показал бы доступ оператора, а не VPN: в России Instagram и X так не
+/// открываются никогда, даже когда туннель работает.
+Future<List<AvProof>> avProveSites(List<Map<String, dynamic>> targets) async {
   if (targets.isEmpty) return const [];
-  final results = await Future.wait(targets.map((target) async {
-    final name = (target['name'] ?? '').toString();
-    final url = (target['url'] ?? '').toString();
-    final started = DateTime.now();
-    var ok = false;
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
-    try {
-      final request = await client.getUrl(Uri.parse(url));
-      request.followRedirects = false;
-      final response = await request.close().timeout(const Duration(seconds: 6));
-      ok = response.statusCode > 0 && response.statusCode < 500;
-      await response.drain<void>();
-    } catch (_) {
-      ok = false;
-    } finally {
-      client.close(force: true);
-    }
-    return AvProof(name, ok, DateTime.now().difference(started).inMilliseconds);
-  }));
-  return results;
+  Map? response;
+  try {
+    response = await _channel.invokeMethod<Map>('prove_sites', {
+      'targets': [
+        for (final target in targets)
+          {
+            'name': (target['name'] ?? '').toString(),
+            'url': (target['url'] ?? '').toString(),
+          },
+      ],
+      'timeout_ms': 6000,
+    });
+  } catch (_) {
+    return const [];
+  }
+  if (response == null || response['ok'] != true) return const [];
+  return [
+    for (final item in (response['results'] as List? ?? const []).whereType<Map>())
+      AvProof(
+        (item['name'] ?? '').toString(),
+        item['ok'] == true,
+        (item['ms'] as num?)?.toInt() ?? 0,
+      ),
+  ];
 }
 
 Future<void> avReportCheck(List<AvProof> results, {String node = '', String transport = '', String installId = ''}) async {
