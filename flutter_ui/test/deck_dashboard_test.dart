@@ -14,6 +14,7 @@ Future<void> _loadFonts() async {
   final fonts = <String, String>{
     'GolosText': 'assets/fonts/GolosText-Variable.ttf',
     'JetBrainsMono': 'assets/fonts/JetBrainsMono-Variable.ttf',
+    'Unbounded': 'assets/fonts/Unbounded-Variable.ttf',
     'MaterialIcons': '/workspace/sdk/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
   };
   for (final entry in fonts.entries) {
@@ -203,5 +204,16 @@ void main() {
   testWidgets('жёлтая тема «Пульс», подключено', (tester) async {
     await pumpApp(tester, connected: true, theme: 2);
     await shot(tester, 'pulse_on');
+  });
+
+  testWidgets('мемфис: жёлтый экран с кругом', (tester) async {
+    await pumpApp(tester, connected: false, theme: 5);
+    expect(find.text('ВКЛЮЧИТЬ'), findsOneWidget);
+    await shot(tester, 'memphis_off');
+  });
+
+  testWidgets('мемфис: подключено', (tester) async {
+    await pumpApp(tester, connected: true, theme: 5);
+    await shot(tester, 'memphis_on');
   });
 }

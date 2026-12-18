@@ -15,8 +15,11 @@ class AlphaPalette {
   /// Poster styling: light sheet, one huge number, one button.
   final bool poster;
 
+  /// Neo-memphis styling: cream sheet, ink borders, hard shadows, yellow.
+  final bool memphis;
+
   const AlphaPalette(this.name, this.background, this.panel, this.accent, this.muted, this.secondary, this.line, this.brightness,
-      {this.terminal = false, this.deck = false, this.poster = false});
+      {this.terminal = false, this.deck = false, this.poster = false, this.memphis = false});
 }
 
 /// Calm light, calm dark and the Пульс terminal theme. Every screen builds from
@@ -32,6 +35,8 @@ const alphaPalettes = <AlphaPalette>[
       Color(0xFF7A8290), Color(0xFFF2F4F7), Color(0xFF23262D), Brightness.dark, deck: true),
   AlphaPalette('Плакат', Color(0xFFF4F1E9), Color(0xFFFFFDF8), Color(0xFFE23B12),
       Color(0xFF6E6A62), Color(0xFF0E0E0C), Color(0xFFD8D2C4), Brightness.light, poster: true),
+  AlphaPalette('Мемфис', Color(0xFFFDF7E7), Color(0xFFFFFFFF), Color(0xFFFFD23F),
+      Color(0xFF8A8577), Color(0xFF111111), Color(0xFF111111), Brightness.light, memphis: true),
 ];
 
 final ValueNotifier<int> appThemeNotifier = ValueNotifier<int>(0);

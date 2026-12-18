@@ -12,6 +12,7 @@ import 'support_page.dart';
 import 'update_dialog.dart';
 import 'brand.dart';
 import 'deck.dart';
+import 'memphis.dart';
 import 'poster.dart';
 import 'alpha_theme.dart';
 import 'modern.dart';
@@ -941,8 +942,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: IndexedStack(index: tab, children: [
-        alphaPalette.poster
-            ? posterDashboard()
+        alphaPalette.memphis
+            ? memphisDashboard()
+            : alphaPalette.poster
+                ? posterDashboard()
             : alphaPalette.deck
                 ? deckDashboard()
                 : (alphaPalette.terminal ? pulseDashboard() : dashboard()),
@@ -952,18 +955,22 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ])),
     ),
     // Диск держит навигацию в нижних пилюлях, поэтому системный таббар скрыт.
-    bottomNavigationBar: (alphaPalette.deck || alphaPalette.poster)
-        ? null
-        : MTabBar(
-            index: tab,
-            onTap: (v) => setState(() {
-              tab = v;
-              if (v == 3) _questsVisited = true;
-              // Leaving the tools tab should not reopen the last subpage next time.
-              if (v != 2) morePage = 0;
-            }),
-          ),
+    bottomNavigationBar: alphaPalette.memphis
+        ? (tab == 0 ? _mmNav() : _tabs())
+        : (alphaPalette.deck || alphaPalette.poster)
+            ? null
+            : _tabs(),
   );
+
+  Widget _tabs() => MTabBar(
+        index: tab,
+        onTap: (v) => setState(() {
+          tab = v;
+          if (v == 3) _questsVisited = true;
+          // Leaving the tools tab should not reopen the last subpage next time.
+          if (v != 2) morePage = 0;
+        }),
+      );
 
   Future<void> _loadAutoConnect() async {
     try {
@@ -1690,6 +1697,483 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  Widget _mmNav() => Container(
+        key: const ValueKey('mm-nav'),
+        decoration: const BoxDecoration(
+          color: Mm.cream,
+          border: Border(top: BorderSide(color: Mm.ink, width: Mm.borderWidth)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 64,
+            child: Row(children: [
+              _mmNavItem(0, Icons.power_settings_new_rounded, 'Подключение'),
+              _mmNavItem(1, Icons.shopping_bag_outlined, 'Покупка'),
+              _mmNavItem(2, Icons.tune_rounded, 'Настройки'),
+              _mmNavItem(3, Icons.emoji_events_outlined, 'Квесты'),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _mmNavItem(int index, IconData icon, String label) {
+    final active = tab == index;
+    return Expanded(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() {
+          tab = index;
+          if (index == 3) _questsVisited = true;
+          if (index != 2) morePage = 0;
+        }),
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(4, 6, 4, 6),
+          decoration: BoxDecoration(
+            color: active ? Mm.blue : Colors.transparent,
+            border: Border.all(color: active ? Mm.ink : Colors.transparent, width: 2),
+          ),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon, size: 17, color: active ? Colors.white : Mm.ink.withOpacity(.65)),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: mmBody(
+                size: 6.5,
+                weight: FontWeight.w800,
+                spacing: .2,
+                color: active ? Colors.white : Mm.ink.withOpacity(.65),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+
+  // ── Neo-memphis main screen ────────────────────────────────────────────────
+  Widget memphisDashboard() {
+    final on = connected;
+    final serverName = servers.isEmpty ? 'Выбрать сервер' : (servers[selected]['name']?.toString() ?? 'Сервер');
+    final selectedLink = servers.isEmpty ? '' : (servers[selected]['link']?.toString() ?? '');
+    final latency = latencyByServer[selectedLink];
+    final days = daysLeft;
+    return Container(
+      color: Mm.cream,
+      child: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, viewport) => RefreshIndicator(
+            onRefresh: refresh,
+            color: Mm.blue,
+            backgroundColor: Mm.cream,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: (viewport.maxHeight - 26).clamp(0.0, double.infinity)),
+                child: IntrinsicHeight(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _mmHeader(days),
+                    const SizedBox(height: 14),
+                    MmBand(
+                      text: on
+                          ? 'ЗАЩИЩЕНО · ${sessionLabel.isEmpty ? "00:00:00" : sessionLabel}'
+                          : connecting
+                              ? 'ПОДКЛЮЧЕНИЕ…'
+                              : 'НЕ ЗАЩИЩЕНО',
+                      background: on ? Mm.ink : Mm.red,
+                      dotColor: on ? Mm.green : Mm.cream,
+                    ),
+                    if (maintenance) ...[
+                      const SizedBox(height: 10),
+                      _mmBanner(
+                        maintenanceMessage.trim().isEmpty
+                            ? 'Идут технические работы. Подключение может быть недоступно.'
+                            : maintenanceMessage.trim(),
+                        Mm.red,
+                        Icons.construction_rounded,
+                      ),
+                    ],
+                    if (days != null && days <= 3) ...[
+                      const SizedBox(height: 10),
+                      _mmBanner(
+                        days <= 0 ? 'Срок доступа истёк' : 'Доступ заканчивается через $days дн.',
+                        Mm.yellow,
+                        Icons.schedule_rounded,
+                        action: 'ПРОДЛИТЬ',
+                        onAction: () => setState(() => tab = 1),
+                      ),
+                    ],
+                    if (usagePercent != null && usagePercent! >= 85 && !trialExpired) ...[
+                      const SizedBox(height: 10),
+                      _mmBanner('Трафик почти израсходован ($usage)', Mm.yellow, Icons.data_usage_rounded,
+                          action: 'ПРОДЛИТЬ', onAction: () => setState(() => tab = 1)),
+                    ],
+                    if (on && !killAlwaysOn) ...[
+                      const SizedBox(height: 10),
+                      _mmBanner('Kill Switch выключен: при обрыве трафик пойдёт открыто', Mm.yellow,
+                          Icons.security_rounded,
+                          action: 'НАСТРОИТЬ', onAction: () => setState(() { tab = 2; morePage = 4; })),
+                    ],
+                    const SizedBox(height: 16),
+                    _mmStage(on),
+                    const SizedBox(height: 18),
+                    _mmStats(on),
+                    const SizedBox(height: 12),
+                    _mmServerBlock(serverName, latency),
+                    if (on) ...[
+                      const SizedBox(height: 10),
+                      _mmSessionInfo(),
+                    ],
+                    const SizedBox(height: 10),
+                    _mmSubscription(days),
+                    const SizedBox(height: 10),
+                    MmBand(
+                      text: on ? 'БЕЗ ЛОГОВ · БЕЗ РЕКЛАМЫ · СВОИ СЕРВЕРЫ' : 'ТРАФИК ОТКРЫТ · ВКЛЮЧИТЕ VPN',
+                      background: on ? Mm.ink : Mm.red,
+                      dotColor: Colors.transparent,
+                      dense: true,
+                    ),
+                    if (error != null && !trialExpired) ...[
+                      const SizedBox(height: 10),
+                      _mmBanner(error!, Mm.red, Icons.error_outline_rounded),
+                    ],
+                    if (guest || trialExpired) ...[
+                      const SizedBox(height: 12),
+                      _trialCard(),
+                    ],
+                    const Spacer(),
+                    const SizedBox(height: 14),
+                    _mmFoot(),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _mmHeader(int? days) => Row(children: [
+        Transform.rotate(
+          angle: -.035,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            color: Mm.ink,
+            child: Text('ALPHA VPN', style: mmDisplay(size: 12, color: Mm.cream, spacing: -.2)),
+          ),
+        ),
+        const Spacer(),
+        if (days != null)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: MmChip(
+              text: days <= 0 ? 'ИСТЕКАЕТ' : '$days ${_pluralDays(days).toUpperCase()}',
+              color: days <= 3 ? Mm.red : Mm.yellow,
+              textColor: days <= 3 ? Colors.white : Mm.ink,
+            ),
+          ),
+        GestureDetector(
+          onTap: refresh,
+          child: Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Mm.white,
+              border: Border.all(color: Mm.ink, width: Mm.borderWidth),
+              boxShadow: const [BoxShadow(color: Mm.ink, offset: Offset(3, 3), blurRadius: 0)],
+            ),
+            child: const Icon(Icons.refresh_rounded, size: 18, color: Mm.ink),
+          ),
+        ),
+      ]);
+
+  Widget _mmStage(bool on) => SizedBox(
+        height: 214,
+        child: Stack(alignment: Alignment.center, children: [
+          Positioned(
+            right: 8,
+            top: 0,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: List.generate(
+                16,
+                (_) => Container(width: 4, height: 4, color: Mm.blue.withOpacity(.85)),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            top: 26,
+            child: Icon(Icons.gesture_rounded, size: 40, color: Mm.ink.withOpacity(.85)),
+          ),
+          Positioned(
+            right: 4,
+            bottom: 8,
+            child: Transform.rotate(
+              angle: .785,
+              child: Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: Mm.yellow, border: Border.all(color: Mm.ink, width: Mm.borderWidth)),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: 'Подключиться к самой быстрой локации',
+            triggerMode: TooltipTriggerMode.manual,
+            child: Semantics(
+            button: true,
+            label: on ? 'Отключить VPN' : 'Подключить VPN',
+            child: GestureDetector(
+            onTap: busy || connecting ? null : toggle,
+            onLongPress: busy || connecting ? null : quickConnect,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              width: 186,
+              height: 186,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: on ? Mm.blue : Mm.cream,
+                border: Border.all(color: Mm.ink, width: Mm.borderWidth),
+                boxShadow: const [BoxShadow(color: Mm.ink, offset: Offset(8, 8), blurRadius: 0)],
+              ),
+              child: Center(
+                child: connecting
+                    ? SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: CircularProgressIndicator(strokeWidth: 3, color: on ? Colors.white : Mm.red),
+                      )
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(
+                          on ? 'ОТКЛЮЧИТЬ' : 'ВКЛЮЧИТЬ',
+                          style: mmDisplay(size: 14, color: on ? Colors.white : Mm.red),
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 26),
+                          child: Text(
+                            servers.isEmpty
+                                ? 'НЕТ СЕРВЕРОВ'
+                                : '${_mmCountry(servers[selected]['name']?.toString() ?? '')} · ${latency == null ? "—" : "$latency МС"}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: mmBody(
+                              size: 9,
+                              weight: FontWeight.w700,
+                              spacing: 1.4,
+                              color: on ? Mm.blueTint : Mm.grey,
+                            ),
+                          ),
+                        ),
+                      ]),
+              ),
+            ),
+          ),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _mmStats(bool on) => Row(children: [
+        MmStat(label: 'ВНИЗ', value: on ? _formatBytes(sessionRxRate) : '—', color: Mm.yellow),
+        const SizedBox(width: 8),
+        MmStat(label: 'ВВЕРХ', value: on ? _formatBytes(sessionTxRate) : '—'),
+        const SizedBox(width: 8),
+        MmStat(
+          label: 'СЕССИЯ',
+          value: on ? sessionLabel : '00:00:00',
+          color: Mm.red,
+          valueColor: Colors.white,
+        ),
+      ]);
+
+  Widget _mmServerBlock(String name, int? latency) => MmBlock(
+        onTap: openServerPicker,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('СЕРВЕР', style: mmLabel(size: 6.5)),
+              const SizedBox(height: 3),
+              Text(name.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: mmDisplay(size: 11, spacing: -.2)),
+            ]),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            color: Mm.ink,
+            child: Text(latency == null ? '— МС' : '$latency МС',
+                style: mmDisplay(size: 9.5, color: Mm.cream, spacing: .2)),
+          ),
+        ]),
+      );
+
+  Widget _mmSubscription(int? days) {
+    final left = days == null ? '—' : '$days ${_pluralDays(days)}'.toUpperCase();
+    final traffic = trafficLine.isNotEmpty
+        ? trafficLine
+        : (trafficLimit.trim().isEmpty || trafficLimit.trim() == '—'
+            ? trafficUsed
+            : '$trafficUsed из $trafficLimit');
+    final expiryLine = expiry == '—' ? access : 'действует до $expiry';
+    final daysLine = daysText.isNotEmpty
+        ? (traffic.isEmpty ? daysText : '$daysText · $traffic')
+        : traffic;
+    return MmBlock(
+      color: Mm.yellow,
+      onTap: () => setState(() => tab = 1),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Text('ПОДПИСКА', style: mmLabel(size: 6.5)),
+          const Spacer(),
+          Text(left, style: mmDisplay(size: 11, spacing: .2)),
+        ]),
+        const SizedBox(height: 8),
+        _mmTicks(days),
+        const SizedBox(height: 8),
+        Text(expiryLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: mmBody(size: 9.5, weight: FontWeight.w700, color: Mm.ink.withOpacity(.78))),
+        if (daysLine.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(daysLine,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: mmBody(size: 9.5, weight: FontWeight.w700, color: Mm.ink.withOpacity(.6))),
+          ),
+      ]),
+    );
+  }
+
+  Widget _mmSessionInfo() => MmBlock(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Column(children: [
+          Row(children: [
+            Text('IP-АДРЕС', style: mmLabel(size: 6.5)),
+            const Spacer(),
+            Text(exitIp.isEmpty ? '…' : exitIp,
+                style: mmBody(size: 10.5, weight: FontWeight.w800, spacing: .3)),
+          ]),
+          const SizedBox(height: 6),
+          Row(children: [
+            Text('ЗА СЕССИЮ', style: mmLabel(size: 6.5)),
+            const Spacer(),
+            Text(_formatBytes(sessionRx + sessionTx),
+                style: mmBody(size: 10.5, weight: FontWeight.w800, spacing: .3)),
+          ]),
+        ]),
+      );
+
+  Widget _mmTicks(int? days) {
+    final total = 30;
+    final filled = days == null ? 0 : ((days.clamp(0, total) / total) * 24).ceil();
+    return Row(
+      children: List.generate(24, (i) => Expanded(
+        child: Container(
+          margin: EdgeInsets.only(right: i == 23 ? 0 : 2),
+          height: 8,
+          color: i < filled ? Mm.ink : Mm.ink.withOpacity(.16),
+        ),
+      )),
+    );
+  }
+
+  Widget _mmFoot() => Container(
+        padding: const EdgeInsets.only(top: 10),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: Mm.ink, width: Mm.borderWidth))),
+        child: Row(children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() { tab = 2; morePage = 3; }),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('ПОДДЕРЖКА', style: mmBody(size: 8, weight: FontWeight.w800, spacing: 1.2)),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => tab = 2),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('НАСТРОЙКИ',
+                    textAlign: TextAlign.right, style: mmBody(size: 8, weight: FontWeight.w800, spacing: 1.2)),
+              ),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _mmBanner(String text, Color color, IconData icon, {String? action, VoidCallback? onAction}) => MmBlock(
+        color: color,
+        shadow: 4,
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        onTap: onAction,
+        child: Row(children: [
+          Icon(icon, size: 16, color: Mm.ink),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Text(text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: mmBody(size: 10, weight: FontWeight.w700, height: 1.25)),
+          ),
+          if (action != null) ...[
+            const SizedBox(width: 8),
+            Text(action, style: mmLabel(size: 7, color: Mm.ink, spacing: 1)),
+          ],
+        ]),
+      );
+
+  /// "Германия H1" -> "DE": two letters for the sticker squares.
+  String _mmCountry(String name) {
+    final n = name.toLowerCase();
+    const codes = <String, String>{
+      'герман': 'DE', 'german': 'DE', 'нидерланд': 'NL', 'netherland': 'NL',
+      'финлянд': 'FI', 'finland': 'FI', 'швец': 'SE', 'sweden': 'SE',
+      'сша': 'US', 'usa': 'US', 'америк': 'US', 'франц': 'FR', 'france': 'FR',
+      'польш': 'PL', 'poland': 'PL', 'турц': 'TR', 'turkey': 'TR',
+      'британ': 'GB', 'london': 'GB', 'лондон': 'GB', 'росси': 'RU', 'russia': 'RU',
+      'казах': 'KZ', 'армен': 'AM', 'грузи': 'GE', 'латв': 'LV', 'литв': 'LT',
+      'эстон': 'EE', 'испан': 'ES', 'итал': 'IT', 'канад': 'CA', 'япон': 'JP',
+      'сингапур': 'SG', 'инди': 'IN', 'корея': 'KR', 'гонконг': 'HK',
+    };
+    for (final entry in codes.entries) {
+      if (n.contains(entry.key)) return entry.value;
+    }
+    final upper = name.replaceAll(RegExp(r'[^A-Za-zА-Яа-я]'), '');
+    return upper.isEmpty ? '··' : upper.substring(0, upper.length >= 2 ? 2 : 1).toUpperCase();
+  }
+
+  /// Строка выбранного сервера: тап открывает выбор страны.
+
+  String _formatBytes(int bytes) {
+    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
+    var value = bytes.toDouble();
+    var unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit++;
+    }
+    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
+    return '$text ${units[unit]}';
   }
 
   /// Плакат: остаток трафика огромной цифрой, одна кнопка, остальное — ссылки.
@@ -2798,9 +3282,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       MCard(
         margin: const EdgeInsets.symmetric(horizontal: 14),
         padding: const EdgeInsets.all(8),
-        child: Row(children: [
-          for (var i = 0; i < alphaPalettes.length; i++) Expanded(child: _mThemeTile(i)),
-        ]),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (var i = 0; i < alphaPalettes.length; i++)
+              SizedBox(width: 76, child: _mThemeTile(i)),
+          ]),
+        ),
       ),
       const MSection('Соединение'),
       MRows(children: [

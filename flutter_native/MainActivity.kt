@@ -77,9 +77,9 @@ class MainActivity : FlutterActivity() {
                     if (!prefs.getBoolean("theme_pulse_intro", false)) {
                         prefs.edit().putInt("theme_id", 2).putBoolean("theme_pulse_intro", true).apply()
                     }
-                    // 3.19.5 restores the yellow «Пульс» look for everyone once.
-                    if (!prefs.getBoolean("theme_pulse_restore", false)) {
-                        prefs.edit().putInt("theme_id", 2).putBoolean("theme_pulse_restore", true).apply()
+                    // 3.19.5 brings back the yellow neo-memphis screen (theme 5) once.
+                    if (!prefs.getBoolean("theme_memphis_restore", false)) {
+                        prefs.edit().putInt("theme_id", 5).putBoolean("theme_memphis_restore", true).apply()
                     }
                     result.success(prefs.getInt("theme_id", 2))
                 }
