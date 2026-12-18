@@ -1,0 +1,87 @@
+package com.alphavpn.app
+
+import android.app.Activity
+import android.content.Intent
+import androidx.core.app.ActivityCompat
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.UiThreadUtil
+import com.facebook.react.modules.core.DeviceEventManagerModule
+
+/**
+ * Единственная точка входа из JS в нативное ядро.
+ *
+ * Один универсальный метод `call(method, params)` вместо 73 отдельных `@ReactMethod`:
+ * набор команд остаётся тем же, что был у Flutter-версии, и переносится в TS
+ * типизированной обёрткой (src/native).
+ */
+class VpnModule(private val reactContext: ReactApplicationContext) :
+    ReactContextBaseJavaModule(reactContext), ActivityEventListener {
+
+    private val bridge = VpnBridge(object : VpnBridge.Host {
+        override val ctx get() = reactContext
+
+        override fun activity(): Activity? = currentActivity
+
+        override fun runOnUi(block: () -> Unit) {
+            UiThreadUtil.runOnUiThread { block() }
+        }
+
+        override fun startActivity(intent: Intent) {
+            val act = currentActivity
+            if (act != null) act.startActivity(intent)
+            else reactContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        override fun startActivityForResult(intent: Intent, code: Int) {
+            val act = currentActivity
+            if (act != null) act.startActivityForResult(intent, code)
+            else reactContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+
+        override fun requestPermissions(permissions: Array<String>, code: Int) {
+            val act = currentActivity ?: return
+            ActivityCompat.requestPermissions(act, permissions, code)
+        }
+
+        override fun emit(payload: Map<String, Any?>) {
+            @Suppress("UNCHECKED_CAST")
+            val map = Arguments.makeNativeMap(payload as Map<String, Any>)
+            reactContext
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                .emit(EVENT_NAME, map)
+        }
+    })
+
+    init {
+        reactContext.addActivityEventListener(this)
+    }
+
+    override fun getName(): String = "AlphaVpnNative"
+
+    @ReactMethod
+    fun call(method: String, params: ReadableMap?, promise: Promise) {
+        @Suppress("UNCHECKED_CAST")
+        val args = (params?.toHashMap() ?: HashMap<String, Any>()) as Map<String, Any?>
+        bridge.call(method, args, promise)
+    }
+
+    override fun onActivityResult(
+        activity: Activity,
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        bridge.onActivityResult(requestCode, resultCode, data)
+    }
+
+    override fun onNewIntent(intent: Intent) = Unit
+
+    companion object {
+        const val EVENT_NAME = "alphavpnEvent"
+    }
+}

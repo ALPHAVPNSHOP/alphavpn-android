@@ -1,0 +1,102 @@
+name: AlphaVPN React Native Build
+
+on:
+  push:
+    branches:
+      - "**"
+    paths:
+      - "rn_app/**"
+      - "ci/debug.keystore"
+      - ".github/workflows/build-rn.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alphavpn-rn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: rn_app/package-lock.json
+
+      - name: Ensure Android SDK packages
+        run: |
+          set -uo pipefail
+          sdkmanager --install "platforms;android-37" "build-tools;37.0.0" || true
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" || true
+          ls "$ANDROID_HOME/platforms" || true
+
+      - name: Download pinned Xray core
+        env:
+          XRAY_VERSION: v26.12.2
+        run: |
+          set -euo pipefail
+          mkdir -p rn_app/android/app/libs
+          curl --fail --location --retry 3 \
+            -o rn_app/android/app/libs/libv2ray.aar \
+            "https://github.com/2dust/AndroidLibXrayLite/releases/download/${XRAY_VERSION}/libv2ray.aar"
+          test -s rn_app/android/app/libs/libv2ray.aar
+          sha256sum rn_app/android/app/libs/libv2ray.aar
+
+      - name: Install JS dependencies
+        working-directory: rn_app
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript check
+        working-directory: rn_app
+        run: npx tsc --noEmit
+
+      - name: Build release APK
+        working-directory: rn_app/android
+        env:
+          ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
+          ALPHAVPN_VERSION_NAME: "4.0.0-rn"
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          APK=$(find rn_app/android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          test -n "$APK"
+          AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt -type f | sort | tail -1)
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name apksigner -type f | sort | tail -1)
+          "$AAPT" dump badging "$APK" > /tmp/badging.txt
+          grep -E "^(package|sdkVersion|targetSdkVersion|native-code):" /tmp/badging.txt
+          grep -F "package: name='com.alphavpn.app' versionCode='${{ github.run_number }}'" /tmp/badging.txt
+          "$AAPT" dump permissions "$APK" > /tmp/perms.txt
+          for p in INTERNET FOREGROUND_SERVICE POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES; do
+            grep -q "android.permission.$p" /tmp/perms.txt || { echo "нет разрешения $p"; exit 1; }
+          done
+          "$APKSIGNER" verify --print-certs "$APK"
+          sha256sum "$APK" | tee apk-sha256.txt
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: alphavpn-rn-apk
+          path: |
+            rn_app/android/app/build/outputs/apk/release/*.apk
+            apk-sha256.txt

@@ -153,3 +153,25 @@ SMTP из настроек. Telegram в коде подключён, но с э�
 не открытая проблема, и в счётчике открытых алертов они висеть не должны. При
 падении ноды создаётся `node:<uuid>`, при подъёме он закрывается и появляется
 информационное «Нода … снова онлайн».
+
+## React Native клиент (переезд с Flutter)
+
+`rn_app/` — клиентское приложение на React Native 0.89 + TypeScript. Flutter-версия
+в `flutter_ui/` продолжает собираться старым workflow, пока RN не догонит её по функциям.
+
+- Нативное VPN-ядро переехало без правок логики:
+  `rn_app/android/app/src/main/java/com/alphavpn/app/` — `AlphaVpnService`, `XrayCore`,
+  `XrayConfig`, `NativeApi`, `SplitTunnel`, `VpnWidget`, `VpnTileService`, `UpdateInstaller`,
+  `AutoConnectReceiver`, `TokenStore`, `InstallResultReceiver`, `QuestReminder`, `CrashLog`.
+- От Flutter зависел только `MainActivity`. Его тело `when` перенесено в `VpnBridge.kt`
+  механически: `result.success` → `promise.resolve`, `result.error` → `promise.reject3`,
+  вызовы Activity (`startActivity`, `requestPermissions`, `runOnUiThread`) → интерфейс `Host`.
+- Мост наружу: один `@ReactMethod call(method, params)` в `VpnModule.kt`. Список команд —
+  `src/native/methods.ts` (генерируется из блока `dispatch`), обёртка — `src/native/index.ts`.
+  События ядра идут в `alphavpnEvent`.
+- Сборка: `.github/workflows/build-rn.yml` — Java 17, Node 22, Xray AAR `v26.12.2`,
+  подпись `ci/debug.keystore`, `versionCode` = номер запуска CI, пакет `com.alphavpn.app`.
+  Ключ и пакет совпадают с Flutter-сборкой, поэтому обновление встаёт поверх.
+- Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
+- Deep link `alphavpn://` объявлен в манифесте; разбор — `VpnBridge.handleDeepLink`,
+  из JS вызывается как `handle_deep_link` с `{url}`.
