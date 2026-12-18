@@ -289,3 +289,123 @@ class MTabBar extends StatelessWidget {
         _ => Icons.emoji_events_rounded,
       };
 }
+
+/// Заголовок вкладки: крупный титул, короткая подпись, действие справа.
+class MPageHeader extends StatelessWidget {
+  const MPageHeader({super.key, required this.title, this.subtitle, this.trailing});
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 14, 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: mText(size: 25, weight: FontWeight.w600, spacing: -.6, height: 1.15)),
+                if (subtitle != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(subtitle!, style: mText(size: 12.5, color: M.muted, height: 1.35)),
+                  ),
+              ]),
+            ),
+            if (trailing != null) trailing!,
+          ],
+        ),
+      );
+}
+
+/// Метка раздела над группой строк.
+class MSection extends StatelessWidget {
+  const MSection(this.text, {super.key, this.trailing});
+
+  final String text;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 22, 20, 8),
+        child: Row(children: [
+          Expanded(child: Text(text, style: mText(size: 12, weight: FontWeight.w600, color: M.muted, spacing: .2))),
+          if (trailing != null) trailing!,
+        ]),
+      );
+}
+
+/// Строка-пояснение: иконка, текст и необязательное действие.
+class MNote extends StatelessWidget {
+  const MNote(this.text, {super.key, this.icon = Icons.info_outline_rounded, this.action, this.onAction, this.margin = const EdgeInsets.fromLTRB(14, 12, 14, 0)});
+
+  final String text;
+  final IconData icon;
+  final String? action;
+  final VoidCallback? onAction;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: margin,
+        padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+        decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(M.radius), border: Border.all(color: M.line)),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 17, color: M.muted),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: mText(size: 12, color: M.muted, height: 1.45))),
+          if (action != null) ...[
+            const SizedBox(width: 8),
+            GestureDetector(
+              onTap: onAction,
+              child: Text(action!, style: mText(size: 12.5, weight: FontWeight.w600, color: M.accent)),
+            ),
+          ],
+        ]),
+      );
+}
+
+/// Тонкий индикатор прогресса на всю ширину карточки.
+class MProgress extends StatelessWidget {
+  const MProgress({super.key, required this.value, this.height = 5});
+
+  final double value;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: double.infinity,
+        child: ClipRRect(
+        borderRadius: BorderRadius.circular(height),
+        child: LinearProgressIndicator(
+          value: value.clamp(0.0, 1.0),
+          minHeight: height,
+          backgroundColor: M.card2,
+          valueColor: AlwaysStoppedAnimation(M.accent),
+        ),
+      ),
+      );
+}
+
+/// Пара «подпись — значение» для карточек со сводкой.
+class MKeyValue extends StatelessWidget {
+  const MKeyValue({super.key, required this.label, required this.value, this.big = false});
+
+  final String label;
+  final String value;
+  final bool big;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: mText(size: 11, color: M.muted)),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: mText(size: big ? 17 : 13.5, weight: FontWeight.w600),
+        ),
+      ]);
+}

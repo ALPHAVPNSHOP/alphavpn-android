@@ -66,7 +66,7 @@ void main() {
   }
 
   Future<void> submit(WidgetTester tester) async {
-    final button = find.text('СОЗДАТЬ АККАУНТ');
+    final button = find.text('Создать аккаунт');
     await tester.ensureVisible(button);
     await tester.pump();
     await tester.tap(button);

@@ -64,7 +64,7 @@ void main() {
     expect(find.text('Подписаться на канал'), findsOneWidget);
     expect(find.text('Выполнено'), findsOneWidget);
     expect(find.text('2 ч'), findsOneWidget);
-    expect(find.text('ПОЛУЧИТЬ'), findsOneWidget);
+    expect(find.text('Получить'), findsOneWidget);
   });
 
   testWidgets('claiming a quest reports the granted time and refreshes', (tester) async {
@@ -74,7 +74,7 @@ void main() {
       home: Scaffold(body: QuestsPage(showRewardedAd: () async => true, onGranted: () async => refreshed = true)),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ПОЛУЧИТЬ'));
+    await tester.tap(find.text('Получить'));
     await tester.pumpAndSettle();
     expect(calls.map((c) => c.method), contains('quest_claim'));
     expect(calls.firstWhere((c) => c.method == 'quest_claim').arguments, {'quest_id': 'daily'});
@@ -88,7 +88,7 @@ void main() {
       home: Scaffold(body: QuestsPage(showRewardedAd: () async => false, onGranted: () async {})),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('ПОЛУЧИТЬ'));
+    await tester.tap(find.text('Получить'));
     await tester.pumpAndSettle();
     expect(calls.map((c) => c.method), isNot(contains('quest_claim')));
     expect(find.textContaining('не был просмотрен'), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
       throw PlatformException(code: 'QUEST_CLAIM', message: 'Дневной лимит бонусов исчерпан');
     });
     await pumpPage(tester);
-    await tester.tap(find.text('ПОЛУЧИТЬ'));
+    await tester.tap(find.text('Получить'));
     await tester.pumpAndSettle();
     expect(find.text('Дневной лимит бонусов исчерпан'), findsOneWidget);
   });

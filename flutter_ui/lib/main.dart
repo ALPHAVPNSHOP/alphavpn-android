@@ -120,7 +120,7 @@ class AlphaVpnApp extends StatelessWidget {
         theme: ThemeData(
           brightness: palette.brightness,
           scaffoldBackgroundColor: palette.background,
-          fontFamily: 'Roboto',
+          fontFamily: 'GolosText',
           visualDensity: VisualDensity.standard,
           splashFactory: InkSparkle.splashFactory,
           colorScheme: ColorScheme.fromSeed(
@@ -137,7 +137,7 @@ class AlphaVpnApp extends StatelessWidget {
           textTheme: ThemeData(brightness: palette.brightness).textTheme.apply(
             bodyColor: palette.brightness == Brightness.dark ? const Color(0xFFE7EDF3) : const Color(0xFF1A2632),
             displayColor: palette.brightness == Brightness.dark ? const Color(0xFFF2F5F8) : const Color(0xFF172330),
-            fontFamily: 'Roboto',
+            fontFamily: 'GolosText',
           ),
           navigationBarTheme: NavigationBarThemeData(
             height: 74,
@@ -172,19 +172,46 @@ class AlphaVpnApp extends StatelessWidget {
           ),
           filledButtonTheme: FilledButtonThemeData(
             style: FilledButton.styleFrom(
-              backgroundColor: palette.accent,
-              foregroundColor: palette.brightness == Brightness.dark ? const Color(0xFF111A23) : Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              textStyle: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: .25),
+              backgroundColor: palette.brightness == Brightness.dark ? const Color(0xFFF2F4F7) : const Color(0xFF0F1115),
+              foregroundColor: palette.brightness == Brightness.dark ? const Color(0xFF0A0B0D) : Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              textStyle: const TextStyle(fontFamily: 'GolosText', fontSize: 15, fontWeight: FontWeight.w600),
               elevation: 0,
             ),
           ),
           outlinedButtonTheme: OutlinedButtonThemeData(
             style: OutlinedButton.styleFrom(
-              foregroundColor: palette.accent,
+              foregroundColor: palette.brightness == Brightness.dark ? const Color(0xFFF2F4F7) : const Color(0xFF0F1115),
               side: BorderSide(color: palette.line),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              textStyle: const TextStyle(fontFamily: 'GolosText', fontSize: 14, fontWeight: FontWeight.w500),
             ),
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(
+              foregroundColor: palette.accent,
+              textStyle: const TextStyle(fontFamily: 'GolosText', fontSize: 13.5, fontWeight: FontWeight.w500),
+            ),
+          ),
+          dialogTheme: DialogThemeData(
+            backgroundColor: palette.panel,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            titleTextStyle: TextStyle(fontFamily: 'GolosText', fontSize: 18, fontWeight: FontWeight.w600, color: palette.secondary),
+            contentTextStyle: TextStyle(fontFamily: 'GolosText', fontSize: 13.5, height: 1.45, color: palette.muted),
+          ),
+          snackBarTheme: SnackBarThemeData(
+            backgroundColor: palette.brightness == Brightness.dark ? const Color(0xFF23262C) : const Color(0xFF14161A),
+            contentTextStyle: const TextStyle(fontFamily: 'GolosText', fontSize: 13, color: Colors.white),
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          switchTheme: SwitchThemeData(
+            thumbColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? Colors.white : palette.muted),
+            trackColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected) ? palette.accent : palette.line.withOpacity(.6)),
+            trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
           ),
           dividerColor: palette.line,
           useMaterial3: true,
@@ -1759,18 +1786,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
   /// Строка выбранного сервера: тап открывает выбор страны.
 
-  String _formatBytes(int bytes) {
-    const units = ['Б', 'КБ', 'МБ', 'ГБ'];
-    var value = bytes.toDouble();
-    var unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-      value /= 1024;
-      unit++;
-    }
-    final text = unit == 0 || value >= 100 ? value.toStringAsFixed(0) : value.toStringAsFixed(1);
-    return '$text ${units[unit]}';
-  }
-
   String _pluralDays(int days) {
     final mod10 = days % 10;
     final mod100 = days % 100;
@@ -1868,80 +1883,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ],
       ]),
     ));
-  }
-
-  Widget _maintenanceBanner() {
-    final text = maintenanceMessage.trim().isEmpty
-        ? 'Идут технические работы. Подключение может быть недоступно.'
-        : maintenanceMessage.trim();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFA4B8).withOpacity(.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFFA4B8).withOpacity(.45)),
-      ),
-      child: Row(children: [
-        const Icon(Icons.construction_rounded, color: Color(0xFFFFA4B8), size: 20),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-      ]),
-    );
-  }
-
-  Widget _trafficBanner() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFA4B8).withOpacity(.12),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFFFA4B8).withOpacity(.45)),
-    ),
-    child: Row(children: [
-      const Icon(Icons.data_usage_rounded, color: Color(0xFFFFA4B8), size: 20),
-      const SizedBox(width: 10),
-      Expanded(child: Text('Трафик почти израсходован ($usage). Продлите тариф, чтобы не потерять доступ.',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.3))),
-      TextButton(onPressed: () => setState(() => tab = 1), child: const Text('ПРОДЛИТЬ')),
-    ]),
-  );
-
-  Widget _killSwitchBanner() => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-    decoration: BoxDecoration(
-      color: const Color(0xFFFFC56E).withOpacity(.12),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: const Color(0xFFFFC56E).withOpacity(.45)),
-    ),
-    child: Row(children: [
-      const Icon(Icons.security_rounded, color: Color(0xFFFFC56E), size: 20),
-      const SizedBox(width: 10),
-      const Expanded(child: Text('Kill Switch не включён: при обрыве трафик пойдёт в открытую сеть.',
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, height: 1.3))),
-      TextButton(onPressed: () => setState(() => morePage = 4), child: const Text('НАСТРОИТЬ')),
-    ]),
-  );
-
-  Widget _expiryBanner() {
-    final days = daysLeft ?? 0;
-    final text = days <= 0 ? 'Срок доступа истёк' : 'Доступ заканчивается через $days дн.';
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFC56E).withOpacity(.12),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFFC56E).withOpacity(.45)),
-      ),
-      child: Row(children: [
-        const Icon(Icons.schedule_rounded, color: Color(0xFFFFC56E), size: 20),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
-        TextButton(onPressed: () => setState(() => tab = 1), child: const Text('ПРОДЛИТЬ')),
-      ]),
-    );
   }
 
   Widget _miniStat(String label, String value) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2290,247 +2231,193 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _moreHeader(String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+    padding: const EdgeInsets.fromLTRB(6, 10, 12, 4),
     child: Row(children: [
-      IconButton(onPressed: () => setState(() => morePage = 0), icon: Icon(Icons.arrow_back_rounded, color: muted), tooltip: 'Назад'),
-      const SizedBox(width: 4),
-      Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -.4))),
-      IconButton(onPressed: refresh, icon: Icon(Icons.refresh_rounded, color: muted), tooltip: 'Обновить'),
+      IconButton(onPressed: () => setState(() => morePage = 0), tooltip: 'Назад', icon: Icon(Icons.arrow_back_rounded, size: 20, color: M.muted)),
+      const SizedBox(width: 2),
+      Expanded(child: Text(title, style: mText(size: 20, weight: FontWeight.w600, spacing: -.3))),
+      IconButton(onPressed: refresh, tooltip: 'Обновить', icon: Icon(Icons.refresh_rounded, size: 20, color: M.muted)),
     ]),
-  );
-
-  Widget _toolTile(String title, String subtitle, IconData icon, int page, {String? value}) => Padding(
-    padding: const EdgeInsets.only(bottom: 9),
-    child: Material(color: Colors.transparent, child: InkWell(
-      onTap: () => setState(() => morePage = page),
-      borderRadius: BorderRadius.circular(15),
-      child: _surface(Row(children: [
-        Container(width: 42, height: 42, decoration: BoxDecoration(color: cyan.withOpacity(.12), borderRadius: BorderRadius.circular(13)), child: Icon(icon, color: cyan, size: 21)),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(fontSize: 12, color: muted, height: 1.3)),
-        ])),
-        if (value != null) Padding(padding: const EdgeInsets.only(right: 6), child: Text(value, style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w700))),
-        Icon(Icons.chevron_right_rounded, color: muted, size: 20),
-      ])),
-    )),
   );
 
   Widget toolsHubPage() => ListView(
     physics: const BouncingScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
+    padding: const EdgeInsets.only(bottom: 26),
     children: [
-      header(),
-      const SizedBox(height: 16),
-      _eyebrow('WORKSPACE / ALPHAVPN'),
-      const SizedBox(height: 8),
-      const Text('Инструменты\nи управление.', style: TextStyle(fontSize: 29, height: 1.05, fontWeight: FontWeight.w900, letterSpacing: -1)),
-      const SizedBox(height: 8),
-      Text('Дополнительные разделы, диагностика и параметры приложения.', style: TextStyle(color: muted, fontSize: 12, height: 1.4)),
-      const SizedBox(height: 18),
-      const SizedBox(height: 17),
-      _eyebrow('МОНИТОРИНГ'),
-      const SizedBox(height: 9),
-      _toolTile('Статистика', 'Трафик, длительность сессии, срок доступа и пинг VPN-сервера.', Icons.query_stats_rounded, 2),
-      _toolTile('Диагностика', 'Проверка состояния VPN и журнал событий с копированием.', Icons.monitor_heart_outlined, 3),
-      const SizedBox(height: 8),
-      _eyebrow('ПРИЛОЖЕНИЕ'),
-      const SizedBox(height: 9),
-      _toolTile('Настройки', 'Темы оформления и параметры интерфейса.', Icons.tune_rounded, 1),
-      _toolTile('Раздельное туннелирование', 'Приложения, которые работают мимо VPN.', Icons.call_split_rounded, 7),
-      _toolTile('Поддержка', 'Обращения и переписка — та же очередь, что и на сайте.', Icons.support_agent_rounded, 8),
-      _toolTile('Помощь и FAQ', 'Ответы на частые вопросы о подключении и доступе.', Icons.help_outline_rounded, 5),
-      _toolTile('О приложении', 'Версия клиента, сведения о сборке и конфиденциальности.', Icons.info_outline_rounded, 6),
-    ],
-  );
-
-
-  Widget settingsPage() => ListView(
-    physics: const BouncingScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-    children: [
-      const Text('Оформление', style: TextStyle(fontSize: 29, fontWeight: FontWeight.w900, letterSpacing: -.8)),
-      const SizedBox(height: 7),
-      Text('Выберите стиль интерфейса. Изменения применяются сразу ко всем экранам.', style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
-      const SizedBox(height: 24),
-      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.palette_outlined, color: cyan, size: 23),
-          const SizedBox(width: 11),
-          const Expanded(child: Text('Темы приложения', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-        ]),
-        const SizedBox(height: 15),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: alphaPalettes.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            childAspectRatio: 1.18,
-          ),
-          itemBuilder: (context, index) {
-            final p = alphaPalettes[index];
-            final selectedTheme = appThemeNotifier.value == index;
-            return InkWell(
-              onTap: () => setTheme(index),
-              borderRadius: BorderRadius.circular(17),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: selectedTheme ? cyan.withOpacity(.12) : bg.withOpacity(.55),
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(color: selectedTheme ? cyan : line, width: selectedTheme ? 1.5 : 1),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 54, height: 38,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(11),
-                        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [p.background, p.panel]),
-                        border: Border.all(color: p.line),
-                      ),
-                      child: Center(child: Container(
-                        width: 22, height: 22,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: p.accent, boxShadow: [BoxShadow(color: p.accent.withOpacity(.45), blurRadius: 8)]),
-                      )),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      if (selectedTheme) Icon(Icons.check_circle_rounded, color: cyan, size: 15),
-                      if (selectedTheme) const SizedBox(width: 4),
-                      Flexible(child: Text(p.brightness == Brightness.light ? 'Светлая' : 'Тёмная',
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: muted))),
-                    ]),
-                  ],
-                ),
-              ),
-            );
-          },
+      MPageHeader(
+        title: 'Настройки',
+        subtitle: 'Инструменты, диагностика и параметры приложения',
+        trailing: IconButton(
+          onPressed: refresh,
+          tooltip: 'Обновить',
+          icon: Icon(Icons.refresh_rounded, size: 20, color: M.muted),
         ),
-      ])),
-      const SizedBox(height: 16),
-      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(batteryExempt ? Icons.battery_charging_full_rounded : Icons.battery_alert_rounded,
-            color: batteryExempt ? const Color(0xFF48D6A0) : const Color(0xFFFFC56E), size: 23),
-          const SizedBox(width: 11),
-          const Expanded(child: Text('Работа в фоне', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-          Text(batteryExempt ? 'РАЗРЕШЕНО' : 'ОГРАНИЧЕНО',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900,
-              color: batteryExempt ? const Color(0xFF48D6A0) : const Color(0xFFFFC56E))),
-        ]),
-        const SizedBox(height: 8),
-        Text(batteryExempt
-            ? 'Android не ограничивает работу VPN в фоне.'
-            : 'Система может отключать VPN для экономии заряда. Разрешите работу без ограничений.',
-          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
-        if (!batteryExempt) ...[
-          const SizedBox(height: 14),
-          SizedBox(width: double.infinity, child: OutlinedButton.icon(
-            onPressed: requestBatteryExemption,
-            icon: const Icon(Icons.battery_saver_rounded),
-            label: const Text('РАЗРЕШИТЬ РАБОТУ В ФОНЕ'),
-          )),
-        ],
-      ])),
-      const SizedBox(height: 16),
-      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.alt_route_rounded, color: ipv6Enabled ? const Color(0xFF48D6A0) : muted, size: 23),
-          const SizedBox(width: 11),
-          const Expanded(child: Text('IPv6 в туннеле', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-          Switch(value: ipv6Enabled, onChanged: setIpv6),
-        ]),
-        const SizedBox(height: 8),
-        Text('Включайте, только если ваши серверы поддерживают IPv6. Иначе часть сайтов может не открываться.',
-          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
-      ])),
-      const SizedBox(height: 16),
-      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(Icons.restart_alt_rounded, color: autoConnect ? const Color(0xFF48D6A0) : muted, size: 23),
-          const SizedBox(width: 11),
-          const Expanded(child: Text('Автоподключение', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-          Switch(value: autoConnect, onChanged: setAutoConnect),
-        ]),
-        const SizedBox(height: 8),
-        Text('Поднимать VPN сразу после перезагрузки телефона. Работает, пока в Android выдано разрешение VPN.',
-          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
-      ])),
-      const SizedBox(height: 16),
-      _surface(Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Icon(killAlwaysOn && killLockdown ? Icons.power_rounded : Icons.power_off_rounded,
-            color: killAlwaysOn && killLockdown ? const Color(0xFF48D6A0) : muted, size: 23),
-          const SizedBox(width: 11),
-          const Expanded(child: Text('Kill Switch', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-          Text(killAlwaysOn && killLockdown ? 'ВКЛЮЧЁН' : 'ВЫКЛЮЧЕН',
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: killAlwaysOn && killLockdown ? const Color(0xFF48D6A0) : muted)),
-        ]),
-        const SizedBox(height: 8),
-        Text('Блокировка интернета при отключении VPN.',
-          style: TextStyle(color: muted, fontSize: 14, height: 1.45)),
-        const SizedBox(height: 14),
-        SizedBox(width: double.infinity, child: OutlinedButton.icon(
-          onPressed: openKillSwitchSettings,
-          icon: const Icon(Icons.power_settings_new_rounded),
-          label: const Text('НАСТРОИТЬ KILL SWITCH'),
-        )),
-      ])),
-      const SizedBox(height: 16),
-      _surface(Row(children: [
-        Icon(Icons.info_outline_rounded, color: muted, size: 21),
-        const SizedBox(width: 11),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Версия приложения ${appVersionLabel.isEmpty ? '—' : appVersionLabel}',
-            style: TextStyle(color: muted, fontSize: 14)),
-          if (appVersionCode > 0)
-            Text('Сборка $appVersionCode${updateAvailable ? ' · доступна ${latestVersionCode}' : ''}',
-              style: TextStyle(color: muted, fontSize: 12)),
-        ])),
-        if (updateAvailable)
-          TextButton(onPressed: showUpdateDialog, child: const Text('ОБНОВИТЬ'))
-        else
-          TextButton(
-            onPressed: () async {
-              await syncRemoteConfig();
-              if (!mounted) return;
-              if (!updateAvailable) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У вас последняя версия')));
-              }
-            },
-            child: const Text('ПРОВЕРИТЬ'),
-          ),
-      ])),
-      const SizedBox(height: 16),
-      _surface(
-        InkWell(
-          onTap: () => setState(() => morePage = 8),
-          borderRadius: BorderRadius.circular(14),
-          child: Row(children: [
-            Icon(Icons.support_agent_rounded, color: cyan, size: 24),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Поддержка', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 3),
-              Text('Обращения и переписка', style: TextStyle(color: muted, fontSize: 13)),
-            ])),
-            Icon(Icons.chevron_right_rounded, color: cyan),
-          ]),
-        ),
+      ),
+      const MSection('Мониторинг'),
+      MRows(children: [
+        _mToolRow('Статистика', 'Трафик, длительность сессии и срок доступа', Icons.query_stats_rounded, 2),
+        _mToolRow('Диагностика', 'Состояние VPN и журнал событий', Icons.monitor_heart_outlined, 3),
+      ]),
+      const MSection('Приложение'),
+      MRows(children: [
+        _mToolRow('Тема и соединение', 'Оформление, автоподключение и Kill Switch', Icons.tune_rounded, 1),
+        _mToolRow('Раздельное туннелирование', 'Приложения, которые работают мимо VPN', Icons.call_split_rounded, 7),
+        _mToolRow('Поддержка', 'Обращения и переписка — та же очередь, что и на сайте', Icons.support_agent_rounded, 8),
+        _mToolRow('Помощь', 'Ответы на частые вопросы о подключении', Icons.help_outline_rounded, 5),
+        _mToolRow('О приложении', 'Версия клиента и сведения о сборке', Icons.info_outline_rounded, 6),
+      ]),
+      MNote(
+        appVersionLabel.isEmpty ? 'AlphaVPN' : 'AlphaVPN ${appVersionLabel} · сборка $appVersionCode',
+        icon: Icons.verified_outlined,
+        margin: const EdgeInsets.fromLTRB(14, 18, 14, 0),
       ),
     ],
   );
+
+  Widget _mToolRow(String title, String subtitle, IconData icon, int page) => MRow(
+        icon: icon,
+        title: title,
+        subtitle: subtitle,
+        trailing: Icon(Icons.chevron_right_rounded, size: 20, color: M.muted.withValues(alpha: .5)),
+        onTap: () => setState(() => morePage = page),
+      );
+
+  Widget settingsPage() => ListView(
+    physics: const BouncingScrollPhysics(),
+    padding: const EdgeInsets.only(bottom: 28),
+    children: [
+      _moreHeader('Настройки'),
+      MPageHeader(
+        title: 'Тема и соединение',
+        subtitle: 'Оформление, автоподключение и защита',
+        trailing: const SizedBox(width: 6),
+      ),
+      const MSection('Тема'),
+      MCard(
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.all(8),
+        child: Row(children: [
+          for (var i = 0; i < alphaPalettes.length; i++) Expanded(child: _mThemeTile(i)),
+        ]),
+      ),
+      const MSection('Соединение'),
+      MRows(children: [
+        MRow(
+          icon: Icons.bolt_rounded,
+          title: 'Автоподключение',
+          subtitle: 'Поднимать VPN после перезагрузки',
+          trailing: _mSwitch(autoConnect, setAutoConnect),
+        ),
+        MRow(
+          icon: Icons.alt_route_rounded,
+          title: 'IPv6 в туннеле',
+          subtitle: 'Только если серверы его поддерживают',
+          trailing: _mSwitch(ipv6Enabled, setIpv6),
+        ),
+        MRow(
+          icon: Icons.power_settings_new_rounded,
+          title: 'Kill Switch',
+          subtitle: killAlwaysOn && killLockdown ? 'Интернет без VPN заблокирован' : 'Выключен — трафик уйдёт открыто',
+          trailing: Icon(Icons.chevron_right_rounded, size: 20, color: M.muted.withValues(alpha: .5)),
+          onTap: openKillSwitchSettings,
+        ),
+        MRow(
+          icon: Icons.battery_saver_rounded,
+          title: 'Работа в фоне',
+          subtitle: batteryExempt ? 'Android не ограничивает VPN' : 'Разрешите работу без ограничений',
+          trailing: batteryExempt
+              ? Text('Разрешено', style: mText(size: 12.5, weight: FontWeight.w500, color: M.accent))
+              : GestureDetector(
+                  onTap: requestBatteryExemption,
+                  child: Text('Разрешить', style: mText(size: 12.5, weight: FontWeight.w600, color: M.accent)),
+                ),
+        ),
+      ]),
+      const MSection('Приложение'),
+      MRows(children: [
+        MRow(
+          icon: Icons.system_update_rounded,
+          title: 'Версия',
+          subtitle: appVersionLabel.isEmpty ? '—' : 'AlphaVPN $appVersionLabel · сборка $appVersionCode',
+          trailing: TextButton(
+            onPressed: updateAvailable
+                ? showUpdateDialog
+                : () async {
+                    await syncRemoteConfig();
+                    if (!mounted) return;
+                    if (!updateAvailable) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У вас последняя версия')));
+                    }
+                  },
+            child: Text(updateAvailable ? 'Обновить' : 'Проверить', style: mText(size: 12.5, weight: FontWeight.w600, color: M.accent)),
+          ),
+        ),
+        MRow(
+          icon: Icons.support_agent_rounded,
+          title: 'Поддержка',
+          subtitle: 'Обращения и переписка',
+          trailing: Icon(Icons.chevron_right_rounded, size: 20, color: M.muted.withValues(alpha: .5)),
+          onTap: () => setState(() => morePage = 8),
+        ),
+      ]),
+      MNote(
+        batteryExempt
+            ? 'Android не ограничивает VPN в фоне. Если соединение пропадает, проверьте настройки батареи.'
+            : 'Система может отключать VPN для экономии заряда — разрешите работу без ограничений.',
+        icon: Icons.info_outline_rounded,
+        action: batteryExempt ? null : 'Разрешить',
+        onAction: requestBatteryExemption,
+        margin: const EdgeInsets.fromLTRB(14, 16, 14, 0),
+      ),
+    ],
+  );
+
+  Widget _mThemeTile(int index) {
+    final palette = alphaPalettes[index];
+    final selected = appThemeNotifier.value == index;
+    return GestureDetector(
+      onTap: () => setTheme(index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.all(3),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+        decoration: BoxDecoration(
+          color: selected ? M.accent.withValues(alpha: .08) : M.card2,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: selected ? M.accent : Colors.transparent, width: 1.5),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Container(
+            height: 54,
+            decoration: BoxDecoration(
+              color: palette.background,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: palette.line),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(width: 46, height: 5, decoration: BoxDecoration(color: palette.muted.withValues(alpha: .55), borderRadius: BorderRadius.circular(3))),
+                const SizedBox(height: 5),
+                Container(
+                  width: 30,
+                  height: 5,
+                  decoration: BoxDecoration(color: palette.accent, borderRadius: BorderRadius.circular(3)),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 9),
+          Row(children: [
+            Expanded(child: Text(palette.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: mText(size: 13, weight: FontWeight.w500))),
+            if (selected) Icon(Icons.check_circle_rounded, size: 15, color: M.accent),
+          ]),
+          const SizedBox(height: 2),
+          Text(palette.brightness == Brightness.light ? 'светлая тема' : 'тёмная тема', style: mText(size: 11, color: M.muted)),
+        ]),
+      ),
+    );
+  }
 
   Widget _securityLine(String title, bool enabled) => Row(children: [
     Icon(enabled ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
@@ -2542,16 +2429,15 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         color: enabled ? Color(0xFF7DB69B) : muted)),
   ]);
 
-  Widget _eyebrow(String text) => Text(text, style: TextStyle(color: cyan, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2));
+  Widget _eyebrow(String text) => Text(text, style: mText(size: 12, weight: FontWeight.w600, color: M.muted, spacing: .2));
 
   Widget _surface(Widget child) => Container(
-    padding: const EdgeInsets.all(15),
+    padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-        colors: [panel, Color.lerp(panel, bg, .22)!]),
-      borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: line.withOpacity(.88)),
-      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.10), blurRadius: 18, offset: const Offset(0, 7))],
+      color: M.card,
+      borderRadius: BorderRadius.circular(M.radius),
+      border: Border.all(color: M.line),
+      boxShadow: M.shadow,
     ),
     child: child,
   );

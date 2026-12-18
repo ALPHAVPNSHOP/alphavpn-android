@@ -2,14 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'alpha_theme.dart';
-import 'brand.dart';
+import 'modern.dart';
 
 const _questsChannel = MethodChannel('alphavpn/native');
-
-Color get _line => alphaPalette.line;
-Color get _text => alphaPalette.muted;
-Color get _accent => alphaPalette.accent;
-Color get _panel => alphaPalette.panel;
 
 const _icons = <String, IconData>{
   'ad': Icons.ondemand_video_rounded,
@@ -207,37 +202,36 @@ class _QuestsPageState extends State<QuestsPage> {
     return ValueListenableBuilder<int>(
       valueListenable: appThemeNotifier,
       builder: (context, themeId, _) => ListView(
-        padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 26),
         children: [
-          const SizedBox(height: 4),
-          Row(children: [
-            const AlphaBrandMark(size: 46),
-            const SizedBox(width: 12),
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('БОНУСЫ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 2.0)),
-              SizedBox(height: 3),
-              Text('Квесты за доступ', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.7)),
-            ])),
-            IconButton(onPressed: _loading ? null : _load, icon: Icon(Icons.refresh_rounded, color: _text)),
-          ]),
-          const SizedBox(height: 15),
+          MPageHeader(
+            title: 'Квесты',
+            subtitle: 'Бонусные часы к подписке',
+            trailing: IconButton(
+              onPressed: _loading ? null : _load,
+              tooltip: 'Обновить',
+              icon: Icon(Icons.refresh_rounded, size: 20, color: M.muted),
+            ),
+          ),
           _summary(),
-          const SizedBox(height: 12),
-          _referralCard(),
-          if (_referral.isNotEmpty) const SizedBox(height: 12),
+          if (_referral.isNotEmpty) _referralCard(),
           if (_error.isNotEmpty) _errorCard(),
           if (_loading)
-            Padding(padding: const EdgeInsets.symmetric(vertical: 40), child: Center(child: CircularProgressIndicator(color: _accent)))
-          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Center(child: CircularProgressIndicator(color: M.accent)),
+            )
+          else ...[
+            if (_quests.isNotEmpty) const MSection('Задания'),
             ..._quests.map(_questCard),
-          if (!_loading && _quests.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Text(
-              'Бонусные часы добавляются к сроку текущей подписки. Дневной лимит — ${_hours(_dayCap)}, общий — 7 дней. '
-              'Награду проверяет сервер: повторные и параллельные начисления блокируются.',
-              style: TextStyle(color: _text.withOpacity(.8), fontSize: 11, height: 1.4),
-            ),
           ],
+          if (!_loading && _quests.isNotEmpty)
+            MNote(
+              'Бонусные часы добавляются к сроку текущей подписки. Дневной лимит — ${_hours(_dayCap)}, общий — 7 дней. Награду проверяет сервер: повторные и параллельные начисления блокируются.',
+              icon: Icons.info_outline_rounded,
+              margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+            ),
         ],
       ),
     );
@@ -245,51 +239,46 @@ class _QuestsPageState extends State<QuestsPage> {
 
   Widget _summary() {
     final ratio = _dayCap <= 0 ? 0.0 : (_bonusToday / _dayCap).clamp(0.0, 1.0);
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color.lerp(_panel, _accent, .14)!, _panel]),
-        border: Border.all(color: _accent.withOpacity(.25)),
-      ),
+    return MCard(
+      margin: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(width: 40, height: 40, decoration: BoxDecoration(color: _accent.withOpacity(.15), borderRadius: BorderRadius.circular(13)), child: Icon(Icons.card_giftcard_rounded, color: _accent, size: 21)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('СЕГОДНЯ НАЧИСЛЕНО', style: TextStyle(color: _text, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.0)),
-            const SizedBox(height: 3),
-            Text(_hours(_bonusToday), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          ])),
-          Text('всего ${_hours(_bonusTotal)}', style: TextStyle(color: _text, fontSize: 11)),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('сегодня начислено', style: mText(size: 12, color: M.muted)),
+              const SizedBox(height: 6),
+              Text(_hours(_bonusToday), style: mText(size: 28, weight: FontWeight.w500, spacing: -1, height: 1.1)),
+            ]),
+          ),
+          Text('всего ${_hours(_bonusTotal)}', style: mText(size: 12, color: M.muted)),
         ]),
+        const SizedBox(height: 14),
+        MProgress(value: ratio),
         const SizedBox(height: 12),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: LinearProgressIndicator(value: ratio, minHeight: 6, backgroundColor: _line.withOpacity(.5), valueColor: AlwaysStoppedAnimation(_accent)),
-        ),
-        const SizedBox(height: 8),
         Text(
           _signedIn ? 'Лимит дня: ${_hours(_dayCap)}. Все квесты доступны.' : 'Гостевой режим: ролик и ежедневный вход. Войдите в аккаунт, чтобы открыть остальные квесты.',
-          style: TextStyle(color: _text, fontSize: 11, height: 1.35),
+          style: mText(size: 12, color: M.muted, height: 1.45),
         ),
         if (_streak > 0 || _streakBonus > 0) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Row(children: [
-            Icon(Icons.local_fire_department_rounded, color: _accent, size: 15),
+            Icon(Icons.local_fire_department_rounded, color: M.accent, size: 15),
             const SizedBox(width: 6),
-            Expanded(child: Text(
-              _streakBonus > 0
-                  ? 'Серия: $_streak дн. подряд, сегодня бонус +${_hours(_streakBonus)}'
-                  : 'Серия: $_streak дн. подряд. На 3-й день — бонус к ежедневному входу.',
-              style: TextStyle(color: _text, fontSize: 11, height: 1.35),
-            )),
+            Expanded(
+              child: Text(
+                _streakBonus > 0
+                    ? 'Серия: $_streak дн. подряд, сегодня бонус +${_hours(_streakBonus)}'
+                    : 'Серия: $_streak дн. подряд. На 3-й день — бонус к ежедневному входу.',
+                style: mText(size: 12, color: M.muted, height: 1.4),
+              ),
+            ),
           ]),
         ],
         if (_resetIn > 0) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text('Лимиты обнулятся через ${_hours(_resetIn)} (в 00:00 по Москве)',
-              style: TextStyle(color: _text.withOpacity(.75), fontSize: 11)),
+              style: mText(size: 11.5, color: M.muted.withValues(alpha: .8))),
         ],
       ]),
     );
@@ -301,52 +290,40 @@ class _QuestsPageState extends State<QuestsPage> {
     final invited = (_referral['invited'] as num?)?.toInt() ?? 0;
     final inviter = _hours((_referral['inviter_seconds'] as num?)?.toInt() ?? 0);
     final invitee = _hours((_referral['invitee_seconds'] as num?)?.toInt() ?? 0);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(15, 14, 15, 14),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _accent.withOpacity(.28))),
+    return MCard(
+      margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Icon(Icons.group_add_rounded, color: _accent, size: 19),
-          const SizedBox(width: 8),
-          const Expanded(child: Text('ПРИГЛАСИТЕ ДРУГА', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.0))),
-          Text(invited > 0 ? 'приглашено: $invited' : '', style: TextStyle(color: _text, fontSize: 11)),
+          Text('Пригласите друга', style: mText(size: 13.5, weight: FontWeight.w500)),
+          const Spacer(),
+          if (invited > 0) Text('приглашено: $invited', style: mText(size: 12, color: M.muted)),
         ]),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text('Вы получаете $inviter, друг — $invitee после активации пробного доступа.',
-            style: TextStyle(color: _text, fontSize: 11, height: 1.35)),
-        const SizedBox(height: 10),
+            style: mText(size: 12, color: M.muted, height: 1.45)),
+        const SizedBox(height: 12),
         Row(children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(color: _accent.withOpacity(.14), borderRadius: BorderRadius.circular(10)),
-            child: Text(code, style: TextStyle(color: _accent, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+            decoration: BoxDecoration(color: M.accent.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+            child: Text(code, style: mText(size: 13, weight: FontWeight.w600, color: M.accent, spacing: 1.2)),
           ),
           const Spacer(),
-          TextButton.icon(
-            onPressed: _shareInvite,
-            icon: const Icon(Icons.ios_share_rounded, size: 16),
-            label: const Text('Пригласить', style: TextStyle(fontSize: 12)),
-          ),
-          TextButton(
-            onPressed: () => _showInviteDialog(),
-            child: const Text('Ввести код', style: TextStyle(fontSize: 12)),
-          ),
+          TextButton(onPressed: _shareInvite, child: const Text('Пригласить')),
+          TextButton(onPressed: () => _showInviteDialog(), child: const Text('Ввести код')),
         ]),
       ]),
     );
   }
 
-  Widget _errorCard() => Container(
-    margin: const EdgeInsets.only(bottom: 12),
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: const Color(0xFF5A2020).withOpacity(.28), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB65C5C).withOpacity(.5))),
-    child: Row(children: [
-      const Icon(Icons.error_outline_rounded, color: Color(0xFFE39A9A), size: 20),
-      const SizedBox(width: 10),
-      Expanded(child: Text(_error, style: const TextStyle(color: Color(0xFFF0C8C8), fontSize: 12, height: 1.35))),
-      TextButton(onPressed: _load, child: const Text('Повторить')),
-    ]),
-  );
+  Widget _errorCard() => MNote(
+        _error,
+        icon: Icons.error_outline_rounded,
+        action: 'Повторить',
+        onAction: _load,
+        margin: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+      );
 
   Widget _questCard(Map<String, dynamic> quest) {
     final id = quest['id']?.toString() ?? '';
@@ -360,36 +337,50 @@ class _QuestsPageState extends State<QuestsPage> {
     final done = once && used > 0;
     final caption = done ? 'Выполнено' : (available ? (once ? reward : '$reward · $used из $limit за сутки') : reason);
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: _line.withOpacity(.8))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+      padding: const EdgeInsets.fromLTRB(14, 13, 12, 13),
+      decoration: BoxDecoration(
+        color: M.card,
+        borderRadius: BorderRadius.circular(M.radius),
+        border: Border.all(color: M.line),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
         Container(
-          width: 40, height: 40,
-          decoration: BoxDecoration(color: _accent.withOpacity(available ? .14 : .07), borderRadius: BorderRadius.circular(12)),
-          child: Icon(_icons[id] ?? Icons.bolt_rounded, color: available ? _accent : _text, size: 20),
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(color: M.card2, borderRadius: BorderRadius.circular(10)),
+          child: Icon(_icons[id] ?? Icons.bolt_rounded, color: available ? M.accent : M.muted, size: 18),
         ),
         const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(quest['title']?.toString() ?? '', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: available ? null : _text)),
-          const SizedBox(height: 3),
-          Text(quest['description']?.toString() ?? '', style: TextStyle(color: _text, fontSize: 11, height: 1.3)),
-          const SizedBox(height: 5),
-          Text(caption, style: TextStyle(color: available ? _accent : _text.withOpacity(.85), fontSize: 11, fontWeight: FontWeight.w800)),
-        ])),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 104,
-          child: available
-              ? FilledButton(
-                  onPressed: busy || _busy.isNotEmpty ? null : () => _run(quest),
-                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10)),
-                  child: busy
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Text('ПОЛУЧИТЬ', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900)),
-                )
-              : Center(child: Icon(done ? Icons.check_circle_rounded : Icons.lock_outline_rounded, color: _text, size: 20)),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(quest['title']?.toString() ?? '',
+                style: mText(size: 13.5, weight: FontWeight.w500, color: available ? null : M.muted)),
+            const SizedBox(height: 2),
+            Text(quest['description']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: mText(size: 11.5, color: M.muted, height: 1.35)),
+            const SizedBox(height: 4),
+            Text(caption,
+                style: mText(size: 11.5, weight: FontWeight.w600, color: available ? M.accent : M.muted)),
+          ]),
         ),
+        const SizedBox(width: 10),
+        if (available)
+          SizedBox(
+            height: 34,
+            child: FilledButton(
+              onPressed: busy || _busy.isNotEmpty ? null : () => _run(quest),
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                textStyle: const TextStyle(fontFamily: 'GolosText', fontSize: 12.5, fontWeight: FontWeight.w600),
+              ),
+              child: busy
+                  ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Text('Получить'),
+            ),
+          )
+        else
+          Icon(done ? Icons.check_circle_rounded : Icons.lock_outline_rounded, color: M.muted, size: 18),
       ]),
     );
   }

@@ -69,14 +69,14 @@ void main() {
       await tester.tap(skip);
       await tester.pumpAndSettle();
     }
-    // The main tab uses the custom neo-memphis bar, the other tabs a NavigationBar.
+    // Every tab shares the same custom bottom bar.
     await tester.tap(find.text('Настройки').first);
     await tester.pumpAndSettle();
   }
 
   testWidgets('the tools tab shows the hub', (tester) async {
     await openTools(tester);
-    expect(find.text('Инструменты\nи управление.'), findsOneWidget);
+    expect(find.text('Инструменты, диагностика и параметры приложения'), findsOneWidget);
     expect(find.text('Раздельное туннелирование'), findsOneWidget);
   });
 
@@ -89,7 +89,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Назад'));
     await tester.pumpAndSettle();
-    expect(find.text('Инструменты\nи управление.'), findsOneWidget);
+    expect(find.text('Инструменты, диагностика и параметры приложения'), findsOneWidget);
   });
 
   testWidgets('the split tunnel tile opens the app list', (tester) async {

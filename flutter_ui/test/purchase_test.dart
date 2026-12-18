@@ -80,9 +80,9 @@ void main() {
     expect(find.text('1 месяц'), findsOneWidget);
     expect(find.text('1 год'), findsOneWidget);
     expect(find.text('1499 ₽'), findsOneWidget);
-    expect(find.text('КУПИТЬ ЗА 1499 ₽'), findsOneWidget);
+    expect(find.text('Купить за 1499 ₽'), findsOneWidget);
     expect(find.text('1490 ₽'), findsNothing);
-    expect(find.text('ХИТ'), findsOneWidget);
+    expect(find.text('Популярный'), findsOneWidget);
     expect(find.text('≈ 125 ₽/мес'), findsOneWidget);
   });
 
@@ -90,14 +90,14 @@ void main() {
     await pumpPurchase(tester);
 
     await tester.enterText(find.byKey(const ValueKey('promo-field')), 'alpha10');
-    await tester.tap(find.text('ПРИМЕНИТЬ'));
+    await tester.tap(find.text('Применить'));
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(find.text('−20%'), findsOneWidget);
     expect(find.text('159 ₽'), findsOneWidget);
     expect(find.text('1199 ₽'), findsOneWidget);
     expect(find.text('1499 ₽'), findsOneWidget); // struck-through original
-    expect(find.text('КУПИТЬ ЗА 1199 ₽'), findsOneWidget);
+    expect(find.text('Купить за 1199 ₽'), findsOneWidget);
   });
 
   testWidgets('an unknown promo code says why it was rejected', (tester) async {
@@ -105,17 +105,17 @@ void main() {
     await pumpPurchase(tester);
 
     await tester.enterText(find.byKey(const ValueKey('promo-field')), 'nope');
-    await tester.tap(find.text('ПРИМЕНИТЬ'));
+    await tester.tap(find.text('Применить'));
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(find.text('Промокод не найден'), findsWidgets);
-    expect(find.text('КУПИТЬ ЗА 199 ₽'), findsOneWidget);
+    expect(find.text('Купить за 199 ₽'), findsOneWidget);
   });
 
   testWidgets('a logged-out tap explains itself instead of doing nothing', (tester) async {
     await pumpPurchase(tester);
 
-    await tester.tap(find.text('КУПИТЬ ЗА 199 ₽'));
+    await tester.tap(find.text('Купить за 199 ₽'));
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(find.text('Войдите в аккаунт или создайте его — подписка привязана к аккаунту'), findsOneWidget);
@@ -127,9 +127,9 @@ void main() {
     await pumpPurchase(tester);
 
     await tester.enterText(find.byKey(const ValueKey('promo-field')), 'alpha10');
-    await tester.tap(find.text('ПРИМЕНИТЬ'));
+    await tester.tap(find.text('Применить'));
     await tester.pump(const Duration(milliseconds: 60));
-    await tester.tap(find.text('КУПИТЬ ЗА 159 ₽'));
+    await tester.tap(find.text('Купить за 159 ₽'));
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(lastOrder, isNotNull);
