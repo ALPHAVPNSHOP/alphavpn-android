@@ -94,7 +94,7 @@ jobs:
           ALPHAVPN_BUILD_MODE: release
           ALPHAVPN_ALLOW_DEBUG_RELEASE: "true"
           ALPHAVPN_VERSION_CODE: ${{ github.run_number }}
-          ALPHAVPN_VERSION_NAME: "3.19.3"
+          ALPHAVPN_VERSION_NAME: "3.19.4"
           ORG_GRADLE_PROJECT_STARTAPP_APP_ID: ${{ secrets.STARTAPP_APP_ID }}
           ALPHAVPN_TARGET_PLATFORM: android-arm
         run: |
