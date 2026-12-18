@@ -80,8 +80,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(probed, containsAll(<String>['vless://de', 'vless://dead']));
-    expect(find.text('210 мс'), findsWidgets);
+    expect(find.textContaining('210 мс'), findsWidgets);
     expect(find.text('нет ответа'), findsOneWidget);
+    expect(find.textContaining('повторить'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

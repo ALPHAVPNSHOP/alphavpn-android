@@ -906,9 +906,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       if (mounted && ms != null) setState(() {
         probeByServer[link] = ms;
         probeRevision.value++;
-        if (ms < 0) {
-          error = 'Сервер не отвечает: порт открыт, но трафик не проходит';
-        } else {
+        if (ms > 0) {
           latency = ms;
           latencyByServer[link] = ms;
           latencyRevision.value++;
@@ -1512,16 +1510,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
               const SizedBox(height: 14),
               _serverRow(serverName, latency, probeByServer[selectedLink]),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: (probing || probingAll) ? null : probeSelected,
-                  icon: Icon(Icons.speed_rounded, size: 15, color: cyan),
-                  label: Text(probing ? 'ПРОВЕРКА…' : 'ПРОВЕРИТЬ ТРАФИК',
-                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cyan)),
-                ),
-              ),
+              const SizedBox(height: 2),
+              _probeButton(probeByServer[selectedLink]),
             ])),
             const SizedBox(height: 12),
             _stateBlock(),
@@ -1587,6 +1577,32 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ),
       child: Text(dead ? 'нет ответа' : '$probe мс',
           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: tone)),
+    );
+  }
+
+  /// The verdict lives on the button itself, so it is visible without scrolling.
+  Widget _probeButton(int? probe) {
+    final busy = probing || probingAll;
+    final dead = probe != null && probe < 0;
+    final tone = probe == null ? cyan : (dead ? const Color(0xFFFF6B6B) : const Color(0xFF48D6A0));
+    final label = busy
+        ? 'ПРОВЕРКА…'
+        : (probe == null ? 'ПРОВЕРИТЬ ТРАФИК' : (dead ? 'НЕТ ОТВЕТА' : '$probe мс · повторить'));
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton.icon(
+        onPressed: busy ? null : probeSelected,
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 28),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: busy
+            ? SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 2, color: tone))
+            : Icon(dead ? Icons.error_outline_rounded : (probe == null ? Icons.speed_rounded : Icons.check_circle_outline_rounded),
+                size: 15, color: tone),
+        label: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: tone)),
+      ),
     );
   }
 
