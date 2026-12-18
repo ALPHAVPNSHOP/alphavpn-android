@@ -103,3 +103,18 @@ VPN-интерфейсов отдаёт нули. Внешний IP показы
 Смена версии — три места в `.github/workflows/build.yml`: `ALPHAVPN_VERSION_NAME`
 (дважды), строка проверки `versionName=` и имена артефактов `AlphaVPN-X.Y.Z-*`.
 versionCode берётся из `github.run_number`.
+
+## Тема «Пульс» (с 3.19.4)
+
+`lib/pulse.dart` — дизайн-система кислотного терминала: уголь `#0A0A0B`, лайм
+`#CCFF00` (входящий трафик), магента `#FF2E88` (исходящий), радиус 0, офсет-тени
+6 px, шрифт JetBrains Mono (`assets/fonts/JetBrainsMono-Variable.ttf`). Главный экран
+рисует `pulseDashboard()` из `main.dart` при `alphaPalette.terminal == true`, иначе
+остаётся прежний `dashboard()`. Палитра — третий элемент `alphaPalettes`; нативка
+(`theme_get`) один раз переводит существующие установки на неё по флагу
+`theme_pulse_intro`, дальше уважается выбор пользователя в «Настройках» → «Тема».
+
+Данные для экрана настоящие: скорость — `session_traffic` (счётчики hev, Мбит/с),
+`PING` — `latencyByServer`, `PROTO` — схема ссылки узла, журнал — `logs_get`
+(последние 6 строк `[дата время] [ТИП] текст`). Анимаций-циклов на экране нет:
+`pumpAndSettle` в тестах должен завершаться, поэтому LED и курсор статичны.
