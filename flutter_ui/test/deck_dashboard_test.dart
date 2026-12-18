@@ -194,4 +194,14 @@ void main() {
     expect(find.text('включено'), findsOneWidget);
     await shot(tester, 'poster_on');
   });
+
+  testWidgets('жёлтая тема «Пульс» на месте', (tester) async {
+    await pumpApp(tester, connected: false, theme: 2);
+    await shot(tester, 'pulse_off');
+  });
+
+  testWidgets('жёлтая тема «Пульс», подключено', (tester) async {
+    await pumpApp(tester, connected: true, theme: 2);
+    await shot(tester, 'pulse_on');
+  });
 }
