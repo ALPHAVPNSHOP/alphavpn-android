@@ -12,6 +12,7 @@ import libv2ray.Libv2ray
 object XrayCore {
     private var controller: CoreController? = null
 
+    @Synchronized
     fun start(ctx: Context, configJson: String) {
         stop()
         Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
@@ -25,6 +26,7 @@ object XrayCore {
         controller = c
     }
 
+    @Synchronized
     fun stop() {
         try { controller?.stopLoop() } catch (_: Throwable) { }
         controller = null

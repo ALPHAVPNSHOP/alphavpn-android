@@ -439,6 +439,45 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.error("PING_SERVER", "Не удалось связаться с выбранным сервером: ${e.message ?: "тайм-аут"}", null) }
                     }
                 }.start()
+                "probe_server" -> Thread {
+                    try {
+                        val link = call.argument<String>("link") ?: throw IllegalArgumentException("Сервер не выбран")
+                        // TCP connect only proves the port is open; Reality can accept
+                        // the socket and still drop the session. So run real traffic
+                        // through Xray and report what actually came back.
+                        // A starting tunnel owns the Xray core; restarting it here
+                        // would drop the user's connection mid-handshake.
+                        if (AlphaVpnService.starting && !AlphaVpnService.running) {
+                            var waited = 0
+                            while (!AlphaVpnService.running && waited < 3000) {
+                                Thread.sleep(200)
+                                waited += 200
+                            }
+                        }
+                        if (AlphaVpnService.running) {
+                            val ms = probeThroughSocks(XrayConfig.SOCKS_PORT, 6000)
+                            runOnUiThread { result.success(mapOf("ok" to true, "ms" to ms, "mode" to "tunnel")) }
+                        } else {
+                            XrayCore.start(applicationContext, XrayConfig.build(link))
+                            try {
+                                var ms = -1
+                                var lastError: Exception? = null
+                                for (attempt in 1..3) {
+                                    try { ms = probeThroughSocks(XrayConfig.SOCKS_PORT, 6000); break }
+                                    catch (e: Exception) { lastError = e; Thread.sleep(300) }
+                                }
+                                if (ms < 0) throw lastError ?: IllegalStateException("Сервер не отвечает")
+                                runOnUiThread { result.success(mapOf("ok" to true, "ms" to ms, "mode" to "probe")) }
+                            } finally {
+                                // The user may have pressed Connect mid-probe; in
+                                // that case the service owns the core now.
+                                if (!AlphaVpnService.running && !AlphaVpnService.starting) XrayCore.stop()
+                            }
+                        }
+                    } catch (e: Exception) {
+                        runOnUiThread { result.error("PROBE_SERVER", e.message ?: "Сервер не отвечает", null) }
+                    }
+                }.start()
                 else -> result.notImplemented()
             }
         }
@@ -553,6 +592,25 @@ class MainActivity : FlutterActivity() {
         } catch (e: Throwable) {
             Log.w("AlphaVPN", "Start.io init failed: " + e.message)
         }
+    }
+
+    /** Real end-to-end check: an HTTP request through Xray's local SOCKS port. */
+    private fun probeThroughSocks(port: Int, timeoutMs: Int): Int {
+        val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
+        val conn = java.net.URL("https://cp.cloudflare.com/generate_204")
+            .openConnection(proxy) as java.net.HttpURLConnection
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        conn.instanceFollowRedirects = false
+        conn.requestMethod = "GET"
+        val startedAt = System.nanoTime()
+        try {
+            val code = conn.responseCode
+            if (code != 204 && code != 200) throw IllegalStateException("HTTP $code")
+        } finally {
+            conn.disconnect()
+        }
+        return ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
     }
 
     companion object {

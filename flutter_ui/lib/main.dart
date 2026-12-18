@@ -230,6 +230,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   bool pingingAll = false;
   final Map<String, int> latencyByServer = {};
   final ValueNotifier<int> latencyRevision = ValueNotifier<int>(0);
+  /// Real traffic check results: ms, or -1 when the server accepted TCP but
+  /// could not carry traffic. Kept apart from latency so the UI can say both.
+  final Map<String, int> probeByServer = {};
+  final ValueNotifier<int> probeRevision = ValueNotifier<int>(0);
   String logs = 'Загрузка журнала…';
   Stopwatch? sessionClock;
   Timer? sessionTicker;
@@ -876,6 +880,73 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     }
   }
 
+  bool probing = false;
+  bool probingAll = false;
+
+  /// Runs a real request through the tunnel. Returns ms, or -1 when the server
+  /// accepts the socket but cannot carry traffic (dead Xray, bad keys, block).
+  Future<int?> _probeLink(String link) async {
+    if (link.isEmpty) return null;
+    try {
+      final res = await native.invokeMethod<Map>('probe_server', {'link': link});
+      final ms = (res?['ms'] as num?)?.toInt();
+      return ms ?? -1;
+    } catch (e) {
+      logUiError('ui', e);
+      return -1;
+    }
+  }
+
+  Future<void> probeSelected() async {
+    if (probing || probingAll || servers.isEmpty || selected >= servers.length) return;
+    final link = servers[selected]['link']?.toString() ?? '';
+    setState(() { probing = true; error = null; });
+    try {
+      final ms = await _probeLink(link);
+      if (mounted && ms != null) setState(() {
+        probeByServer[link] = ms;
+        probeRevision.value++;
+        if (ms < 0) {
+          error = 'Сервер не отвечает: порт открыт, но трафик не проходит';
+        } else {
+          latency = ms;
+          latencyByServer[link] = ms;
+          latencyRevision.value++;
+        }
+      });
+    } finally {
+      if (mounted) setState(() => probing = false);
+    }
+  }
+
+  Future<void> probeAll() async {
+    if (probingAll || probing || servers.isEmpty) return;
+    setState(() { probingAll = true; error = null; });
+    try {
+      final links = servers
+          .take(12)
+          .map((s) => s['link']?.toString() ?? '')
+          .where((l) => l.isNotEmpty)
+          .toList();
+      // Sequential: every probe boots the single shared Xray core, so running
+      // them in parallel would make them fight over the same controller.
+      for (final link in links) {
+        final ms = await _probeLink(link);
+        if (!mounted) return;
+        if (ms != null) {
+          setState(() {
+            probeByServer[link] = ms;
+            if (ms > 0) latencyByServer[link] = ms;
+          });
+        }
+        probeRevision.value++;
+        latencyRevision.value++;
+      }
+    } finally {
+      if (mounted) setState(() => probingAll = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: Container(
@@ -1235,15 +1306,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             child: Row(children: [
               const Expanded(child: Text('Выберите локацию', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900))),
               TextButton(
-                onPressed: pingingAll ? null : pingAll,
-                child: Text(pingingAll ? 'ПИНГ…' : 'ПИНГ ВСЕХ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                onPressed: (pingingAll || probingAll) ? null : pingAll,
+                child: Text(pingingAll ? 'ПИНГ…' : 'ПИНГ', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+              ),
+              TextButton(
+                onPressed: (probingAll || pingingAll || connected) ? null : probeAll,
+                child: Text(probingAll ? 'ПРОВЕРКА…' : 'ПРОВЕРКА',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: cyan)),
               ),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close_rounded)),
             ]),
           ),
-          Expanded(child: ValueListenableBuilder<int>(
-            valueListenable: latencyRevision,
-            builder: (context, _, __) {
+          Expanded(child: AnimatedBuilder(
+            animation: Listenable.merge([latencyRevision, probeRevision]),
+            builder: (context, _) {
               final order = _sortedServerOrder();
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -1253,7 +1329,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   final index = order[position];
                   final name = servers[index]['name']?.toString() ?? 'Сервер';
                   final chosen = selected == index;
-                  final ms = latencyByServer[servers[index]['link']?.toString() ?? ''];
+                  final link = servers[index]['link']?.toString() ?? '';
+                  final ms = latencyByServer[link];
+                  final probe = probeByServer[link];
                   return ListTile(
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: chosen ? cyan : line)),
                     tileColor: chosen ? cyan.withOpacity(.10) : bg,
@@ -1262,7 +1340,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                     subtitle: Text(chosen ? 'Выбрана' : 'Нажмите, чтобы выбрать', style: TextStyle(fontSize: 12, color: muted)),
                     trailing: chosen
                         ? Icon(Icons.check_circle_rounded, color: cyan)
-                        : (ms == null ? null : Text('$ms мс', style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w700))),
+                        : _probeBadge(probe, ms),
                     onTap: connected ? null : () {
                       setState(() { selected = index; latency = null; });
                       Navigator.pop(sheetContext);
@@ -1433,7 +1511,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
             ),
             ),
               const SizedBox(height: 14),
-              _serverRow(serverName, latency),
+              _serverRow(serverName, latency, probeByServer[selectedLink]),
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: (probing || probingAll) ? null : probeSelected,
+                  icon: Icon(Icons.speed_rounded, size: 15, color: cyan),
+                  label: Text(probing ? 'ПРОВЕРКА…' : 'ПРОВЕРИТЬ ТРАФИК',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: cyan)),
+                ),
+              ),
             ])),
             const SizedBox(height: 12),
             _stateBlock(),
@@ -1482,8 +1570,27 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     return 'дней';
   }
 
-  /// Строка выбранного сервера: тап открывает выбор страны.
-  Widget _serverRow(String name, int? latency) => Material(
+  /// Real-traffic verdict when present, otherwise the plain TCP latency.
+  Widget? _probeBadge(int? probe, int? ms) {
+    if (probe == null) {
+      if (ms == null) return null;
+      return Text('$ms мс', style: TextStyle(fontSize: 12, color: muted, fontWeight: FontWeight.w700));
+    }
+    final dead = probe < 0;
+    final tone = dead ? const Color(0xFFFF6B6B) : const Color(0xFF48D6A0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: tone.withOpacity(.10),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: tone.withOpacity(.35)),
+      ),
+      child: Text(dead ? 'нет ответа' : '$probe мс',
+          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: tone)),
+    );
+  }
+
+  Widget _serverRow(String name, int? latency, int? probe) => Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: openServerPicker,
@@ -1510,17 +1617,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   ),
                 ]),
               ),
-              if (latency != null)
-                Container(
-                  margin: const EdgeInsets.only(left: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF48D6A0).withOpacity(.10),
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: const Color(0xFF48D6A0).withOpacity(.30)),
-                  ),
-                  child: Text('$latency мс',
-                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF48D6A0))),
+              if (probe != null || latency != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: _probeBadge(probe, latency)!,
                 ),
               Icon(Icons.keyboard_arrow_down_rounded, color: muted, size: 20),
             ]),
