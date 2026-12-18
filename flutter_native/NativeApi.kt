@@ -437,7 +437,12 @@ object NativeApi {
     )
 
     /** Exit address of the current connection; empty when the request fails. */
-    fun exitIp(): String = try { Api.myIp() } catch (_: Exception) { "" }
+    fun exitIp(context: Context): String = try {
+        Api.myIp()
+    } catch (e: Exception) {
+        AppEventLog.record(context, "СЕТЬ", "Не удалось узнать внешний IP: ${e.message ?: e.javaClass.simpleName}")
+        ""
+    }
 
     fun getFavorites(context: Context): List<String> =
         prefs(context).getStringSet("favorite_servers", emptySet())?.toList() ?: emptyList()

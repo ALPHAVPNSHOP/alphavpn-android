@@ -96,9 +96,9 @@ class MainActivity : FlutterActivity() {
                 }
                 "session_traffic" -> result.success(NativeApi.sessionTraffic())
                 "exit_ip" -> Thread {
-                    val value = NativeApi.exitIp()
+                    val value = NativeApi.exitIp(this)
                     runOnUiThread { result.success(value) }
-                }
+                }.start()
                 "refresh" -> Thread {
                     try { val value = NativeApi.refresh(this); runOnUiThread { result.success(value) } }
                     catch (e: Exception) { runOnUiThread { result.error("API", e.message, null) } }

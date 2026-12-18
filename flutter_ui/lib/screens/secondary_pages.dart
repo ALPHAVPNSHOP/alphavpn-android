@@ -22,78 +22,6 @@ extension _SecondaryPages on _HomeState {
 
   Widget _hairline() => Container(height: 1, color: M.line, margin: const EdgeInsets.only(left: 16));
 
-  Widget statisticsPage() => ListView(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.only(bottom: 26),
-        children: [
-          _moreHeader('Статистика'),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 2, 20, 0),
-            child: Text('Текущее состояние клиента: сессия, трафик и доступ.',
-                style: mText(size: 12.5, color: M.muted, height: 1.4)),
-          ),
-          MCard(
-            margin: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                MPill(active: connected, text: connected ? 'Туннель активен' : connecting ? 'Подключение' : 'Не активен'),
-                const Spacer(),
-                Icon(connected ? Icons.shield_rounded : Icons.shield_outlined, size: 18, color: connected ? M.accent : M.muted),
-              ]),
-              const SizedBox(height: 16),
-              Text(connected ? sessionLabel : '00:00:00',
-                  style: mText(size: 34, weight: FontWeight.w500, spacing: -1.2, height: 1.1)),
-              const SizedBox(height: 4),
-              Text('длительность текущей сессии', style: mText(size: 12, color: M.muted)),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-            child: Row(children: [
-              Expanded(
-                child: MCard(
-                  margin: EdgeInsets.zero,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: MKeyValue(label: 'использовано', value: traffic),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: MCard(
-                  margin: EdgeInsets.zero,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: MKeyValue(label: 'остаток', value: usage),
-                ),
-              ),
-            ]),
-          ),
-          MRows(children: [
-            _detailLine('Тариф', access),
-            _hairline(),
-            _detailLine('Действует до', expiry),
-            _hairline(),
-            _detailLine('Локация', servers.isEmpty ? 'Не выбрана' : servers[selected]['name']?.toString() ?? 'Сервер'),
-            _hairline(),
-            _detailLine('Пинг', latency == null ? 'Не измерен' : '$latency мс'),
-            _hairline(),
-            _detailLine('Тип доступа', guest ? 'Гостевой' : accountEmail.isNotEmpty ? 'Аккаунт' : 'Не авторизован'),
-          ]),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
-            child: Column(children: [
-              SizedBox(width: double.infinity, height: 50, child: FilledButton(onPressed: refresh, child: const Text('Обновить статистику'))),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: OutlinedButton(onPressed: busy ? null : ping, child: const Text('Измерить пинг')),
-              ),
-            ]),
-          ),
-        ],
-      );
-
   Widget diagnosticsPage() => ListView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 26),
@@ -213,16 +141,16 @@ extension _SecondaryPages on _HomeState {
           ),
           const MSection('Частые вопросы'),
           _faq('Не удаётся подключиться',
-              'Проверьте доступ в разделе «Подписка», выберите сервер, отключите другие VPN-приложения и повторите попытку. Если ошибка повторяется, откройте «Диагностика» и скопируйте журнал событий.'),
+              'Проверьте доступ в разделе «Подписка», выберите сервер, отключите другие VPN-приложения и повторите попытку. Если ошибка повторяется, откройте «Настройки» → «Поддержка» → «Журнал событий» и приложите его к обращению.'),
           _faq('Кнопка долго показывает подключение',
               'Откройте журнал событий. Убедитесь, что Android не ограничивает работу AlphaVPN в фоне. Не запускайте одновременно несколько VPN-клиентов.'),
           _faq('Как включить Kill Switch?', 'Откройте «Настройки» → «Kill Switch» и включите оба системных параметра Android.'),
           _faq('Как сменить сервер?',
               'Нажмите на строку локации на главном экране, выберите страну и подключитесь. Частые локации можно добавить в избранное.'),
           _faq('Где посмотреть трафик и срок доступа?',
-              'На главном экране под статусом и в разделе «Статистика». Данные обновляются кнопкой в шапке.'),
+              'На главном экране под статусом и в разделе «Подписка». Данные обновляются кнопкой в шапке.'),
           _faq('Как отправить журнал для поддержки?',
-              'Перейдите в «Настройки» → «Диагностика» и нажмите «Скопировать журнал». Перед отправкой проверьте содержимое и удалите личные данные, если они присутствуют.'),
+              'Перейдите в «Настройки» → «Поддержка» → «Журнал событий» и нажмите «Скопировать журнал». Перед отправкой проверьте содержимое и удалите личные данные, если они присутствуют.'),
         ],
       );
 

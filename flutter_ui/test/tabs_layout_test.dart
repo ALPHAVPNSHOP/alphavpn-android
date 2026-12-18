@@ -86,7 +86,7 @@ void main() {
     testWidgets('settings tab fits ${size.width.toInt()} width', (tester) async {
       await openTab(tester, size, 'Настройки');
       expect(tester.takeException(), isNull);
-      expect(find.text('Мониторинг'), findsOneWidget);
+      expect(find.text('Приложение'), findsOneWidget);
       expect(find.text('Тема и соединение'), findsOneWidget);
     });
 

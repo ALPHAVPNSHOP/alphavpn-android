@@ -270,7 +270,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   String exitIp = '';
   String trafficUsed = '—', trafficLimit = '—';
   String trafficLine = '', daysText = '', devicesText = '';
-  int _trafficPolls = 0, _ipAttempts = 0;
+  int _trafficPolls = 0;
   List<Map<String, dynamic>> servers = [];
   final email = TextEditingController(), password = TextEditingController(), serverSearch = TextEditingController();
   StreamSubscription<dynamic>? vpnEvents;
@@ -561,13 +561,13 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (sessionClock != null) return;
     sessionClock = Stopwatch()..start();
     _trafficPolls = 0;
-    _ipAttempts = 0;
     _pollSessionTraffic();
     sessionTicker = Timer.periodic(Duration(seconds: 1), (_) {
       if (!mounted || sessionClock == null) return;
       setState(() => sessionDuration = sessionClock!.elapsed);
       _trafficPolls++;
-      if (_trafficPolls % 5 == 0) _pollSessionTraffic();
+      // Пока счётчики только появились, читаем чаще: цифры должны ожить сразу после подключения.
+      if (_trafficPolls % (_trafficPolls <= 15 ? 1 : 5) == 0) _pollSessionTraffic();
     });
   }
 
@@ -581,18 +581,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         sessionRxRate = (value['rxRate'] as num?)?.toInt() ?? 0;
         sessionTxRate = (value['txRate'] as num?)?.toInt() ?? 0;
       });
-      // The first request often leaves before the tunnel carries traffic, so retry for a while.
-      if (exitIp.isEmpty && _ipAttempts < 24) {
-        _ipAttempts++;
-        await _loadExitIp();
-      }
+      // Первый запрос часто уходит раньше, чем туннель начнёт пропускать трафик,
+      // поэтому адрес перезапрашиваем всё время, пока он неизвестен.
+      if (exitIp.isEmpty) await _loadExitIp();
     } catch (e) { logUiError('ui', e); }
   }
 
   Future<void> _loadExitIp() async {
     try {
       final value = await native.invokeMethod<String>('exit_ip');
-      if (mounted && (value ?? '').isNotEmpty) setState(() { exitIp = value!; _ipAttempts = 0; });
+      if (mounted && (value ?? '').isNotEmpty) setState(() => exitIp = value!);
     } catch (e) { logUiError('ui', e); }
   }
 
@@ -1404,17 +1402,27 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                 margin: const EdgeInsets.fromLTRB(14, 4, 14, 0),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(color: M.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: M.line)),
-                child: Row(children: [
-                  Icon(Icons.bolt_rounded, size: 17, color: M.muted),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Автовыбор', style: mText(size: 13.5, weight: FontWeight.w500)),
-                      Text('самый быстрый узел при подключении', style: mText(size: 11.5, color: M.muted)),
-                    ]),
-                  ),
-                  _mSwitch(autoConnect, (v) => setAutoConnect(v)),
-                ]),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    setAutoConnect(!autoConnect);
+                    setSheetState(() {});
+                  },
+                  child: Row(children: [
+                    Icon(Icons.bolt_rounded, size: 17, color: M.muted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Автовыбор', style: mText(size: 13.5, weight: FontWeight.w500)),
+                        Text('самый быстрый узел при подключении', style: mText(size: 11.5, color: M.muted)),
+                      ]),
+                    ),
+                    _mSwitch(autoConnect, (v) {
+                      setAutoConnect(v);
+                      setSheetState(() {});
+                    }),
+                  ]),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
@@ -1717,26 +1725,31 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   }
 
   Widget _mSwitch(bool value, ValueChanged<bool> onChanged) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: () => onChanged(!value),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          width: 40,
-          height: 24,
-          decoration: BoxDecoration(
-            color: value ? M.accent : (M.dark ? Colors.white.withValues(alpha: .16) : M.card2),
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: AnimatedAlign(
+        // Область нажатия больше самого переключателя: 40×24 в строке нащупать сложно.
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+          child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-            child: Container(
-              width: 18,
-              height: 18,
-              margin: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-                boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 3, offset: Offset(0, 1))],
+            width: 40,
+            height: 24,
+            decoration: BoxDecoration(
+              color: value ? M.accent : (M.dark ? Colors.white.withValues(alpha: .16) : M.card2),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: AnimatedAlign(
+              duration: const Duration(milliseconds: 180),
+              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                width: 18,
+                height: 18,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 3, offset: Offset(0, 1))],
+                ),
               ),
             ),
           ),
@@ -1764,7 +1777,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ]),
       );
 
-  String _mbps(int bytesPerSecond) => (bytesPerSecond / 1048576).toStringAsFixed(1);
+  String _mbps(int bytesPerSecond) {
+    final mb = bytesPerSecond / 1048576;
+    return mb >= 1 ? mb.toStringAsFixed(1) : mb.toStringAsFixed(2);
+  }
 
   String _countryCode(String name) {
     final n = name.toLowerCase();
@@ -2213,13 +2229,17 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
   Widget splitTunnelPage() => SplitTunnelPage(header: _moreHeader('Раздельное туннелирование'), connected: connected);
 
-  Widget supportPage() => SupportPage(header: _moreHeader('Поддержка'), signedIn: !guest, accountEmail: accountEmail);
+  Widget supportPage() => SupportPage(
+        header: _moreHeader('Поддержка'),
+        signedIn: !guest,
+        accountEmail: accountEmail,
+        onOpenLog: () => setState(() => morePage = 3),
+      );
 
 
   Widget morePagePage() {
     switch (morePage) {
       case 1: return settingsPage();
-      case 2: return statisticsPage();
       case 3: return diagnosticsPage();
       case 4: return securityPage();
       case 5: return helpPage();
@@ -2253,11 +2273,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
           icon: Icon(Icons.refresh_rounded, size: 20, color: M.muted),
         ),
       ),
-      const MSection('Мониторинг'),
-      MRows(children: [
-        _mToolRow('Статистика', 'Трафик, длительность сессии и срок доступа', Icons.query_stats_rounded, 2),
-        _mToolRow('Диагностика', 'Состояние VPN и журнал событий', Icons.monitor_heart_outlined, 3),
-      ]),
       const MSection('Приложение'),
       MRows(children: [
         _mToolRow('Тема и соединение', 'Оформление, автоподключение и Kill Switch', Icons.tune_rounded, 1),

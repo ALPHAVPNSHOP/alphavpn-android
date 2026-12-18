@@ -17,11 +17,13 @@ class SupportPage extends StatefulWidget {
     required this.header,
     required this.signedIn,
     required this.accountEmail,
+    this.onOpenLog,
   });
 
   final Widget header;
   final bool signedIn;
   final String accountEmail;
+  final VoidCallback? onOpenLog;
 
   @override
   State<SupportPage> createState() => _SupportPageState();
@@ -226,6 +228,34 @@ class _SupportPageState extends State<SupportPage> {
             ),
           ]),
         ),
+        if (widget.onOpenLog != null) ...[
+          const SizedBox(height: 10),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.onOpenLog,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              decoration: BoxDecoration(
+                color: _panel,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: _line),
+              ),
+              child: Row(children: [
+                Icon(Icons.receipt_long_rounded, size: 18, color: _text),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Журнал событий', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text('Приложите к обращению, если поддержка попросит',
+                        style: TextStyle(fontSize: 11.5, color: _text, height: 1.3)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 18, color: _text),
+              ]),
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         FilledButton.icon(
           onPressed: () => setState(() {

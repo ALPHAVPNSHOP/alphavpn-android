@@ -92,6 +92,25 @@ void main() {
     expect(find.text('Инструменты, диагностика и параметры приложения'), findsOneWidget);
   });
 
+  testWidgets('the hub no longer lists statistics and diagnostics', (tester) async {
+    await openTools(tester);
+    expect(find.text('Статистика'), findsNothing);
+    expect(find.text('Диагностика'), findsNothing);
+    expect(find.text('Мониторинг'), findsNothing);
+  });
+
+  testWidgets('the event log is reachable from the support screen', (tester) async {
+    await openTools(tester);
+    await tester.tap(find.text('Поддержка'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Журнал событий'), findsOneWidget);
+    await tester.tap(find.text('Журнал событий'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Скопировать журнал'), findsOneWidget);
+  });
+
   testWidgets('the split tunnel tile opens the app list', (tester) async {
     await openTools(tester);
     await tester.tap(find.text('Раздельное туннелирование'));
