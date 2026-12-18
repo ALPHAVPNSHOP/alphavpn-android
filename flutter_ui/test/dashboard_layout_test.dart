@@ -69,4 +69,18 @@ void main() {
           reason: 'power button must sit above the tab bar');
     });
   }
+
+  testWidgets('the main card keeps only the subscription row', (tester) async {
+    tester.view.physicalSize = const Size(393, 851);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(AlphaVpnApp());
+    await tester.pump(const Duration(milliseconds: 50));
+
+    // Автоподключение и Kill Switch переехали в «Настройки» → «Тема и соединение».
+    expect(find.text('Автоподключение'), findsNothing);
+    expect(find.text('Kill Switch'), findsNothing);
+    expect(find.text('Подписка'), findsWidgets);
+  });
 }

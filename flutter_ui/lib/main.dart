@@ -583,15 +583,24 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       });
       // Первый запрос часто уходит раньше, чем туннель начнёт пропускать трафик,
       // поэтому адрес перезапрашиваем всё время, пока он неизвестен.
-      if (exitIp.isEmpty) await _loadExitIp();
+      if (exitIp.isEmpty && _trafficPolls % 3 == 0) await _loadExitIp();
     } catch (e) { logUiError('ui', e); }
   }
 
+  bool _exitIpLoading = false;
+
   Future<void> _loadExitIp() async {
+    // Запрос идёт через туннель и может занять секунды: без флага опросы копились бы.
+    if (_exitIpLoading) return;
+    _exitIpLoading = true;
     try {
       final value = await native.invokeMethod<String>('exit_ip');
       if (mounted && (value ?? '').isNotEmpty) setState(() => exitIp = value!);
-    } catch (e) { logUiError('ui', e); }
+    } catch (e) {
+      logUiError('ui', e);
+    } finally {
+      _exitIpLoading = false;
+    }
   }
 
   void stopSessionClock() {
@@ -1707,19 +1716,6 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         subtitle: expiryLine,
         trailing: Icon(Icons.chevron_right_rounded, size: 20, color: M.muted.withValues(alpha: .5)),
         onTap: () => setState(() => tab = 1),
-      ),
-      MRow(
-        icon: Icons.bolt_rounded,
-        title: 'Автоподключение',
-        subtitle: autoConnect ? 'включено при запуске' : 'при запуске и в Wi-Fi',
-        trailing: _mSwitch(autoConnect, (v) => setAutoConnect(v)),
-      ),
-      MRow(
-        icon: Icons.shield_moon_outlined,
-        title: 'Kill Switch',
-        subtitle: killAlwaysOn ? 'блокирует сеть при обрыве' : 'выключен — трафик уйдёт открыто',
-        trailing: Icon(Icons.chevron_right_rounded, size: 20, color: M.muted.withValues(alpha: .5)),
-        onTap: openKillSwitchSettings,
       ),
     ]);
   }

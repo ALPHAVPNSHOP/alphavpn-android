@@ -14,6 +14,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.net.TrafficStats
+import org.json.JSONObject
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -84,6 +85,7 @@ class AlphaVpnService : VpnService() {
     private fun startVpn(config: String) {
         if (running) return
         activeConfig = config
+        serverAddress = serverAddressOf(config)
         AppEventLog.record(this, "VPN", "Начато подключение")
         try {
             CrashLog.step("xray-start")
@@ -154,6 +156,15 @@ class AlphaVpnService : VpnService() {
             stopVpn(e.javaClass.simpleName)
         }
     }
+
+    /** Outbound address of the active config: vnext for vless/vmess, servers for trojan/shadowsocks. */
+    private fun serverAddressOf(config: String): String = try {
+        val settings = JSONObject(config).optJSONArray("outbounds")
+            ?.optJSONObject(0)?.optJSONObject("settings")
+        settings?.optJSONArray("vnext")?.optJSONObject(0)?.optString("address")
+            ?: settings?.optJSONArray("servers")?.optJSONObject(0)?.optString("address")
+            ?: ""
+    } catch (_: Exception) { "" }
 
     private fun beginTrafficMonitoring() {
         val initial = readTunCounters()
@@ -272,7 +283,27 @@ class AlphaVpnService : VpnService() {
         } catch (_: Exception) { null }
     }
 
+    /**
+     * hev-socks5-tunnel keeps its own byte counters (tx = from the tunnel to apps, rx = from apps
+     * into the tunnel). They are the only source that works on Android 10+, where /proc/net/dev
+     * and /sys/class/net are closed to apps, so they are tried first.
+     */
+    private fun readTunnelCounters(): Pair<Long, Long>? {
+        return try {
+            val stats = TProxyService.TProxyGetStats() ?: return null
+            if (stats.size < 4) return null
+            Pair(stats[3], stats[1])
+        } catch (_: Throwable) { null }
+    }
+
     private fun readTunCounters(): Pair<Long, Long>? {
+        readTunnelCounters()?.let { counters ->
+            if (lastTrafficSource != "tunnel") {
+                lastTrafficSource = "tunnel"
+                AppEventLog.record(this, "ТРАФИК", "Счётчики получены из туннеля")
+            }
+            return counters
+        }
         return try {
             val interfaceName = tunInterfaceName ?: findTunInterfaceName()?.also { tunInterfaceName = it }
             val sysfs = interfaceName?.let { readSysfsCounters(it) }
@@ -504,6 +535,8 @@ class AlphaVpnService : VpnService() {
         @Volatile var liveSessionTx = 0L
         @Volatile var liveRxRate = 0L
         @Volatile var liveTxRate = 0L
+        /** Адрес узла из активной конфигурации: по нему видно, чей IP показывать на главной. */
+        @Volatile var serverAddress = ""
         var listener: ((Boolean, String?) -> Unit)? = null
     }
 }

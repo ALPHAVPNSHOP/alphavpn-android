@@ -4,6 +4,9 @@ import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -160,8 +163,22 @@ object Api {
     }
 
     /** GET /api/myip -> exit address as the server sees it; through the tunnel this is the VPN address. */
-    fun myIp(): String {
-        val c = open(BuildConfig.BASE_URL + "/api/myip", "GET", null, null)
+    fun myIp(): String = myIp(null)
+
+    /**
+     * Same call, but routed through the local SOCKS inbound of the tunnel, so the server sees
+     * the address of the VPN node instead of the phone's own address.
+     */
+    fun myIpThroughTunnel(socksPort: Int): String =
+        myIp(Proxy(Proxy.Type.SOCKS, InetSocketAddress(InetAddress.getLoopbackAddress(), socksPort)))
+
+    private fun myIp(proxy: Proxy?): String {
+        val c = if (proxy == null) open(BuildConfig.BASE_URL + "/api/myip", "GET", null, null)
+        else URL(BuildConfig.BASE_URL + "/api/myip").openConnection(proxy) as HttpURLConnection
+        c.connectTimeout = 12000
+        c.readTimeout = 12000
+        c.setRequestProperty("User-Agent", UA)
+        c.setRequestProperty("Cache-Control", "no-store")
         val text = readBody(c)
         if (c.responseCode !in 200..299) throw ApiException("Не удалось узнать IP (" + c.responseCode + ")")
         return JSONObject(text).optString("ip")

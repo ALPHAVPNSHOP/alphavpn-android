@@ -1,6 +1,7 @@
 package com.alphavpn.app
 
 import android.content.Context
+import java.net.InetAddress
 import android.os.Build
 import android.provider.Settings
 import org.json.JSONArray
@@ -436,12 +437,69 @@ object NativeApi {
         "running" to AlphaVpnService.running
     )
 
-    /** Exit address of the current connection; empty when the request fails. */
-    fun exitIp(context: Context): String = try {
-        Api.myIp()
-    } catch (e: Exception) {
-        AppEventLog.record(context, "СЕТЬ", "Не удалось узнать внешний IP: ${e.message ?: e.javaClass.simpleName}")
-        ""
+    /**
+     * Exit address of the current connection. The plain /api/myip call leaves the phone outside
+     * the tunnel (the app excludes itself from the VPN), so it reports the operator or LAN
+     * address; the tunnel-routed call and the node address are tried first.
+     */
+    fun exitIp(context: Context): String {
+        val notes = mutableListOf<String>()
+        if (AlphaVpnService.running) {
+            try {
+                val ip = Api.myIpThroughTunnel(XrayConfig.SOCKS_PORT)
+                if (isPublicAddress(ip)) {
+                    AppEventLog.record(context, "СЕТЬ", "Внешний IP узла: $ip")
+                    return ip
+                }
+                notes += "туннель вернул $ip"
+            } catch (e: Exception) {
+                notes += "туннель: ${e.message ?: e.javaClass.simpleName}"
+            }
+            val node = AlphaVpnService.serverAddress
+            if (node.isNotBlank()) {
+                try {
+                    val ip = InetAddress.getByName(node).hostAddress ?: ""
+                    if (isPublicAddress(ip)) {
+                        AppEventLog.record(context, "СЕТЬ", "IP узла $node: $ip")
+                        return ip
+                    }
+                } catch (e: Exception) {
+                    notes += "узел $node: ${e.message ?: e.javaClass.simpleName}"
+                }
+            }
+        }
+        try {
+            val ip = Api.myIp()
+            if (isPublicAddress(ip)) return ip
+            notes += "myip вернул $ip"
+        } catch (e: Exception) {
+            notes += "myip: ${e.message ?: e.javaClass.simpleName}"
+        }
+        AppEventLog.record(context, "СЕТЬ", "Не удалось узнать внешний IP: " + notes.joinToString("; "))
+        return ""
+    }
+
+    /** Loopback, LAN, CGNAT and other reserved ranges are not an exit address worth showing. */
+    private fun isPublicAddress(raw: String): Boolean {
+        val ip = raw.trim().removeSurrounding("[", "]").substringBefore('%')
+        if (ip.isEmpty()) return false
+        if (ip.contains(':')) {
+            val lower = ip.lowercase()
+            return !(lower == "::1" || lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80"))
+        }
+        val parts = ip.split('.').mapNotNull { it.toIntOrNull() }
+        if (parts.size != 4) return false
+        val a = parts[0]
+        val b = parts[1]
+        return when {
+            a == 0 || a == 10 || a == 127 || a >= 224 -> false
+            a == 172 && b in 16..31 -> false
+            a == 192 && b == 168 -> false
+            a == 169 && b == 254 -> false
+            a == 100 && b in 64..127 -> false
+            a == 198 && b in 18..19 -> false
+            else -> true
+        }
     }
 
     fun getFavorites(context: Context): List<String> =

@@ -88,6 +88,10 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('Приложение'), findsOneWidget);
       expect(find.text('Тема и соединение'), findsOneWidget);
+      await tester.tap(find.text('Тема и соединение'));
+      await tester.pumpAndSettle();
+      expect(find.text('Автоподключение'), findsOneWidget);
+      expect(find.text('Kill Switch'), findsOneWidget);
     });
 
     testWidgets('quests tab fits ${size.width.toInt()} width', (tester) async {
