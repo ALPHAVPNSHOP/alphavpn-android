@@ -22,3 +22,6 @@ apk/
 # Local Flutter tooling artifacts
 flutter_ui/.dart_tool/
 flutter_ui/pubspec.lock
+
+# renders from widget tests
+flutter_ui/shots/

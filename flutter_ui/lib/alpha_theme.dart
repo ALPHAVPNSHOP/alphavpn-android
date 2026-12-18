@@ -8,8 +8,12 @@ class AlphaPalette {
   /// Terminal styling: mono type, square corners, hard offset shadows.
   final bool terminal;
 
+  /// Deck styling: one ring in the middle of the shield screen, everything else
+  /// in bottom sheets.
+  final bool deck;
+
   const AlphaPalette(this.name, this.background, this.panel, this.accent, this.muted, this.secondary, this.line, this.brightness,
-      {this.terminal = false});
+      {this.terminal = false, this.deck = false});
 }
 
 /// Calm light, calm dark and the Пульс terminal theme. Every screen builds from
@@ -21,6 +25,8 @@ const alphaPalettes = <AlphaPalette>[
       Color(0xFF8D95A3), Color(0xFFF2F4F7), Color(0xFF23262C), Brightness.dark),
   AlphaPalette('Пульс', Color(0xFF0A0A0B), Color(0xFF121214), Color(0xFFCCFF00),
       Color(0xFF9BA0A6), Color(0xFFFF2E88), Color(0xFF26262A), Brightness.dark, terminal: true),
+  AlphaPalette('Диск', Color(0xFF0B0C0F), Color(0xFF14161B), Color(0xFF5BE7A9),
+      Color(0xFF7A8290), Color(0xFFF2F4F7), Color(0xFF23262D), Brightness.dark, deck: true),
 ];
 
 final ValueNotifier<int> appThemeNotifier = ValueNotifier<int>(0);

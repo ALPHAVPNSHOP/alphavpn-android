@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:startapp_sdk/startapp.dart';
@@ -10,6 +11,7 @@ import 'split_tunnel_page.dart';
 import 'support_page.dart';
 import 'update_dialog.dart';
 import 'brand.dart';
+import 'deck.dart';
 import 'alpha_theme.dart';
 import 'modern.dart';
 import 'pulse.dart';
@@ -938,21 +940,26 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: IndexedStack(index: tab, children: [
-        alphaPalette.terminal ? pulseDashboard() : dashboard(),
+        alphaPalette.deck
+            ? deckDashboard()
+            : (alphaPalette.terminal ? pulseDashboard() : dashboard()),
         profilePage(),
         morePage == 0 ? toolsHubPage() : morePagePage(),
         _questsVisited ? questsPage() : const SizedBox.shrink(),
       ])),
     ),
-    bottomNavigationBar: MTabBar(
-      index: tab,
-      onTap: (v) => setState(() {
-        tab = v;
-        if (v == 3) _questsVisited = true;
-        // Leaving the tools tab should not reopen the last subpage next time.
-        if (v != 2) morePage = 0;
-      }),
-    ),
+    // Диск держит навигацию в нижних пилюлях, поэтому системный таббар скрыт.
+    bottomNavigationBar: alphaPalette.deck
+        ? null
+        : MTabBar(
+            index: tab,
+            onTap: (v) => setState(() {
+              tab = v;
+              if (v == 3) _questsVisited = true;
+              // Leaving the tools tab should not reopen the last subpage next time.
+              if (v != 2) morePage = 0;
+            }),
+          ),
   );
 
   Future<void> _loadAutoConnect() async {
@@ -1338,6 +1345,43 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
                   _mSegment('Избранное', 2, setSheetState),
                 ]),
               ),
+              if (alphaPalette.deck && order.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Ближайшие', style: mText(size: 11.5, color: M.muted)),
+                  ),
+                ),
+                DeckCityRail(children: [
+                  for (final index in order.take(8))
+                    Builder(builder: (context) {
+                      final name = servers[index]['name']?.toString() ?? 'Локация';
+                      final parts = name.split('·');
+                      final city = parts.length > 1 ? parts.sublist(1).join('·').trim() : name;
+                      final ms = latencyByServer[servers[index]['link']?.toString() ?? ''];
+                      return DeckCityCard(
+                        country: _countryCode(name),
+                        city: city,
+                        ping: ms == null ? '— мс' : '$ms мс',
+                        selected: selected == index,
+                        onTap: connected
+                            ? () {}
+                            : () {
+                                setState(() {
+                                  selected = index;
+                                  latency = null;
+                                });
+                                Navigator.pop(sheetContext);
+                                Future.delayed(const Duration(milliseconds: 250), () {
+                                  if (mounted && !connected) ping();
+                                });
+                              },
+                      );
+                    }),
+                ]),
+                const SizedBox(height: 6),
+              ],
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                 child: Align(
@@ -1644,6 +1688,140 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ),
     );
   }
+
+  /// Диск: один объект по центру, остальное — в шторках и вкладках.
+  Widget deckDashboard() {
+    final P = alphaPalette;
+    final inRate = sessionRxRate * 8 / 1000000;
+    final outRate = sessionTxRate * 8 / 1000000;
+    final nodeName = (servers.isNotEmpty && selected >= 0 && selected < servers.length)
+        ? (servers[selected]['name']?.toString() ?? 'Узел не выбран')
+        : 'Узел не выбран';
+    final pingLabel = latency != null ? '$latency мс' : '—';
+    final proto = (servers.isNotEmpty && selected >= 0 && selected < servers.length)
+        ? _protoLabel(servers[selected]['link']?.toString() ?? '')
+        : '—';
+    final state = connecting
+        ? 'Подключаемся…'
+        : connected
+            ? (latency != null ? 'Подключено · $pingLabel' : 'Подключено')
+            : 'Отключено · нажмите на круг';
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: Row(children: [
+          Text('ALPHAVPN',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 2.6, color: P.secondary)),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: connected ? P.accent.withValues(alpha: .14) : P.panel,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: connected ? P.accent.withValues(alpha: .45) : P.line),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: connected ? P.accent : (connecting ? const Color(0xFFFFB020) : P.muted),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(connected ? 'ON' : (connecting ? 'SYNC' : 'OFF'),
+                  style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                      color: connected ? P.accent : P.muted)),
+            ]),
+          ),
+        ]),
+      ),
+      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: DeckNodeBar(
+          badge: _countryCode(nodeName),
+          title: nodeName,
+          subtitle: connected
+              ? (latency != null ? 'Reality · $pingLabel' : 'Reality')
+              : 'Тап, чтобы сменить узел',
+          onTap: openServerPicker,
+        ),
+      ),
+      Expanded(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final side = math.min(math.min(340.0, constraints.maxWidth - 40), constraints.maxHeight - 60);
+            return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              DeckDial(
+                size: math.max(side, 180),
+                connected: connected,
+                connecting: connecting,
+                inRate: inRate,
+                outRate: outRate,
+                ping: latency,
+                onTap: busy ? () {} : toggle,
+              ),
+              const SizedBox(height: 12),
+              Text(state,
+                  style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: connected ? P.accent : P.muted)),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                _deckLegend(P.accent, 'IN', connected ? _mbit(sessionRxRate) : '—'),
+                const SizedBox(width: 18),
+                _deckLegend(const Color(0xFFFF8A5B), 'OUT', connected ? _mbit(sessionTxRate) : '—'),
+              ]),
+            ]);
+          },
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: DeckMetrics(items: [
+          ('Сессия', sessionLabel),
+          ('Трафик', trafficUsed == '—' ? '—' : '$trafficUsed из $trafficLimit'),
+          ('Пинг', pingLabel),
+        ]),
+      ),
+      const SizedBox(height: 6),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Text('Протокол $proto · ${devicesText.isEmpty ? '3 устройства' : devicesText}',
+            style: TextStyle(fontSize: 11, color: P.muted)),
+      ),
+      const SizedBox(height: 16),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: Row(children: [
+          DeckPill(
+            label: 'Подписка',
+            badge: daysLeft != null ? '$daysLeft дн.' : null,
+            primary: true,
+            onTap: () => setState(() => tab = 1),
+          ),
+          const SizedBox(width: 8),
+          DeckPill(label: 'Квесты', onTap: () => setState(() { _questsVisited = true; tab = 3; })),
+          const SizedBox(width: 8),
+          DeckPill(label: 'Настройки', onTap: () => setState(() => tab = 2)),
+        ]),
+      ),
+    ]);
+  }
+
+  /// Легенда колец: входящий и исходящий поток.
+  Widget _deckLegend(Color color, String label, String value) => Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Text('$label $value', style: TextStyle(fontSize: 11.5, color: alphaPalette.muted, fontWeight: FontWeight.w600)),
+      ]);
 
   Widget _pHeader() => Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
