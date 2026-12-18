@@ -33,14 +33,14 @@ void main() {
   const events = EventChannel('alphavpn/events');
   final calls = <String>[];
 
-  void mockNative({required bool connected}) {
+  void mockNative({required bool connected, int theme = 3}) {
     calls.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(native, (call) async {
       calls.add(call.method);
       switch (call.method) {
         case 'theme_get':
-          return 3;
+          return theme;
         case 'onboarding_seen':
           return true;
         case 'app_version':
@@ -98,12 +98,13 @@ void main() {
         .setMockStreamHandler(events, null);
   });
 
-  Future<void> pumpApp(WidgetTester tester, {required bool connected, Size size = const Size(390, 844)}) async {
+  Future<void> pumpApp(WidgetTester tester,
+      {required bool connected, int theme = 3, Size size = const Size(390, 844)}) async {
     if (!fontsLoaded) {
       await _loadFonts();
       fontsLoaded = true;
     }
-    mockNative(connected: connected);
+    mockNative(connected: connected, theme: theme);
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -174,5 +175,23 @@ void main() {
     await tester.tap(find.text('Подписка'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Подписка'), findsWidgets);
+  });
+
+  testWidgets('плакат показывает остаток трафика и одну кнопку', (tester) async {
+    await pumpApp(tester, connected: false, theme: 4);
+
+    expect(find.text('ОСТАЛОСЬ ТРАФИКА'), findsOneWidget);
+    expect(find.text('42.9'), findsOneWidget);
+    expect(find.text('ВКЛЮЧИТЬ ТУННЕЛЬ'), findsOneWidget);
+    expect(find.text('Локации'), findsOneWidget);
+    await shot(tester, 'poster_off');
+  });
+
+  testWidgets('плакат в подключённом состоянии', (tester) async {
+    await pumpApp(tester, connected: true, theme: 4);
+
+    expect(find.text('ВЫКЛЮЧИТЬ ТУННЕЛЬ'), findsOneWidget);
+    expect(find.text('включено'), findsOneWidget);
+    await shot(tester, 'poster_on');
   });
 }

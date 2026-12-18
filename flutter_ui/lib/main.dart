@@ -12,6 +12,7 @@ import 'support_page.dart';
 import 'update_dialog.dart';
 import 'brand.dart';
 import 'deck.dart';
+import 'poster.dart';
 import 'alpha_theme.dart';
 import 'modern.dart';
 import 'pulse.dart';
@@ -940,16 +941,18 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: IndexedStack(index: tab, children: [
-        alphaPalette.deck
-            ? deckDashboard()
-            : (alphaPalette.terminal ? pulseDashboard() : dashboard()),
+        alphaPalette.poster
+            ? posterDashboard()
+            : alphaPalette.deck
+                ? deckDashboard()
+                : (alphaPalette.terminal ? pulseDashboard() : dashboard()),
         profilePage(),
         morePage == 0 ? toolsHubPage() : morePagePage(),
         _questsVisited ? questsPage() : const SizedBox.shrink(),
       ])),
     ),
     // Диск держит навигацию в нижних пилюлях, поэтому системный таббар скрыт.
-    bottomNavigationBar: alphaPalette.deck
+    bottomNavigationBar: (alphaPalette.deck || alphaPalette.poster)
         ? null
         : MTabBar(
             index: tab,
@@ -1687,6 +1690,86 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// Плакат: остаток трафика огромной цифрой, одна кнопка, остальное — ссылки.
+  Widget posterDashboard() {
+    final P = alphaPalette;
+    final left = _trafficLeftGb();
+    final pingLabel = latency != null ? '$latency мс' : '—';
+    final country = _countryCode((servers.isNotEmpty && selected < servers.length)
+        ? (servers[selected]['name']?.toString() ?? '')
+        : '');
+    final note = trafficUsed == '—'
+        ? 'Лимит и остаток подтянутся после входа'
+        : '$trafficUsed из $trafficLimit${expiry == '—' ? '' : ' · до $expiry'}';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        PosterHeader(
+          country: country,
+          connected: connected,
+          connecting: connecting,
+          onTap: openServerPicker,
+        ),
+        const Spacer(),
+        PosterFigure(
+          value: left == null ? '—' : (left >= 100 ? left.toStringAsFixed(0) : left.toStringAsFixed(1)),
+          unit: left == null ? '' : 'ГБ',
+          caption: 'ОСТАЛОСЬ ТРАФИКА',
+          note: note,
+        ),
+        const Spacer(),
+        Container(height: 2, color: P.secondary),
+        const SizedBox(height: 14),
+        PosterFacts(items: [
+          ('СЕССИЯ', sessionLabel),
+          ('ПИНГ', pingLabel),
+          ('ПРОТОКОЛ', (servers.isNotEmpty && selected < servers.length)
+              ? _protoLabel(servers[selected]['link']?.toString() ?? '')
+              : '—'),
+        ]),
+        const SizedBox(height: 20),
+        PosterButton(
+          label: connecting
+              ? 'ПОДКЛЮЧАЕМСЯ…'
+              : connected
+                  ? 'ВЫКЛЮЧИТЬ ТУННЕЛЬ'
+                  : 'ВКЛЮЧИТЬ ТУННЕЛЬ',
+          busy: busy,
+          onTap: toggle,
+        ),
+        const SizedBox(height: 14),
+        PosterLinks(items: [
+          ('Локации', openServerPicker),
+          ('Подписка', () => setState(() => tab = 1)),
+          ('Квесты', () => setState(() { _questsVisited = true; tab = 3; })),
+          ('Настройки', () => setState(() => tab = 2)),
+        ]),
+        const SizedBox(height: 6),
+      ]),
+    );
+  }
+
+  /// Остаток трафика в гигабайтах: лимит минус израсходованное.
+  double? _trafficLeftGb() {
+    final used = _parseGb(trafficUsed);
+    final limit = _parseGb(trafficLimit);
+    if (used == null || limit == null || limit <= 0) return null;
+    final left = limit - used;
+    return left < 0 ? 0 : left;
+  }
+
+  double? _parseGb(String text) {
+    final match = RegExp(r'([\d]+[.,]?[\d]*)\s*(ТБ|TB|ГБ|GB|МБ|MB)?', caseSensitive: false).firstMatch(text);
+    if (match == null) return null;
+    final value = double.tryParse(match.group(1)!.replaceAll(',', '.'));
+    if (value == null) return null;
+    final unit = (match.group(2) ?? 'ГБ').toUpperCase();
+    if (unit.startsWith('М')) return value / 1024;
+    if (unit.startsWith('Т')) return value * 1024;
+    return value;
   }
 
   /// Диск: один объект по центру, остальное — в шторках и вкладках.
