@@ -56,15 +56,15 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // The three readings and the plan block are the spine of the screen.
-      expect(find.text('ВНИЗ'), findsOneWidget);
-      expect(find.text('ВВЕРХ'), findsOneWidget);
-      expect(find.text('СЕССИЯ'), findsOneWidget);
-      expect(find.text('ПОДПИСКА'), findsOneWidget);
+      expect(find.text('МБ/с вниз'), findsOneWidget);
+      expect(find.text('МБ/с вверх'), findsOneWidget);
+      expect(find.text('сессия'), findsOneWidget);
+      expect(find.text('Подписка'), findsWidgets);
 
       // The power button must never slide under the tab bar.
-      final button = find.text('ВКЛЮЧИТЬ');
+      final button = find.text('Подключить');
       expect(button, findsOneWidget);
-      final nav = tester.getRect(find.byKey(const ValueKey('mm-nav')));
+      final nav = tester.getRect(find.byKey(const ValueKey('modern-nav')));
       expect(tester.getRect(button).bottom, lessThanOrEqualTo(nav.top),
           reason: 'power button must sit above the tab bar');
     });

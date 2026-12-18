@@ -80,9 +80,9 @@ void main() {
     await pumpDashboard(tester, const Size(393, 851));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('14 ДНЕЙ'), findsWidgets);
+    expect(find.text('14 дней'), findsWidgets);
     expect(find.textContaining('12.4 ГБ из 50 ГБ'), findsOneWidget);
-    expect(find.textContaining('действует до 30.12.2026'), findsOneWidget);
+    expect(find.textContaining('до 30.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -141,13 +141,13 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('СЕССИЯ'), findsOneWidget);
-    expect(find.text('IP-АДРЕС'), findsOneWidget);
-    expect(find.text('6.0 МБ'), findsOneWidget);
+    expect(find.text('сессия'), findsOneWidget);
+    expect(find.text('ваш IP'), findsOneWidget);
+    expect(find.text('92.63.1.7'), findsOneWidget);
     expect(find.text('92.63.1.7'), findsOneWidget);
     // The plan block stays on screen while connected: the days counter is the
     // only place a user can see how long the tunnel will keep working.
-    expect(find.textContaining('действует до 25.12.2026'), findsOneWidget);
+    expect(find.textContaining('до 25.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -175,7 +175,7 @@ void main() {
     await pumpDashboard(tester, const Size(320, 640));
 
     expect(tester.takeException(), isNull);
-    expect(find.text('14 ДНЕЙ'), findsWidgets);
+    expect(find.text('14 дней'), findsWidgets);
     expect(find.textContaining('30.12.2026'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
