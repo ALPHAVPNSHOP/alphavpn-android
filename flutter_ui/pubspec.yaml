@@ -1,7 +1,7 @@
 name: alphavpn
 description: AlphaVPN Flutter client
 publish_to: none
-version: 3.5.0+19
+version: 3.20.0+80
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:
