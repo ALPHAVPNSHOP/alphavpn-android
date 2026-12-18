@@ -216,4 +216,15 @@ void main() {
     await pumpApp(tester, connected: true, theme: 5);
     await shot(tester, 'memphis_on');
   });
+
+  testWidgets('solar: янтарный экран с кругом', (tester) async {
+    await pumpApp(tester, connected: false, theme: 6);
+    expect(find.text('ПОДКЛЮЧИТЬ'), findsOneWidget);
+    await shot(tester, 'solar_off');
+  });
+
+  testWidgets('solar: подключено', (tester) async {
+    await pumpApp(tester, connected: true, theme: 6);
+    await shot(tester, 'solar_on');
+  });
 }

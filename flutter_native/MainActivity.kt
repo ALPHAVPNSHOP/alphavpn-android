@@ -77,9 +77,9 @@ class MainActivity : FlutterActivity() {
                     if (!prefs.getBoolean("theme_pulse_intro", false)) {
                         prefs.edit().putInt("theme_id", 2).putBoolean("theme_pulse_intro", true).apply()
                     }
-                    // 3.19.5 brings back the yellow neo-memphis screen (theme 5) once.
-                    if (!prefs.getBoolean("theme_memphis_restore", false)) {
-                        prefs.edit().putInt("theme_id", 5).putBoolean("theme_memphis_restore", true).apply()
+                    // 3.19.5 brings back the amber Solar screen (theme 6) once.
+                    if (!prefs.getBoolean("theme_solar_restore", false)) {
+                        prefs.edit().putInt("theme_id", 6).putBoolean("theme_solar_restore", true).apply()
                     }
                     result.success(prefs.getInt("theme_id", 2))
                 }

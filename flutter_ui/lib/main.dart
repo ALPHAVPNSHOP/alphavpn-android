@@ -13,6 +13,7 @@ import 'update_dialog.dart';
 import 'brand.dart';
 import 'deck.dart';
 import 'memphis.dart';
+import 'solar.dart';
 import 'poster.dart';
 import 'alpha_theme.dart';
 import 'modern.dart';
@@ -942,8 +943,10 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     body: Container(
       decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [bg, Color.lerp(bg, panel, .35)!])),
       child: SafeArea(child: IndexedStack(index: tab, children: [
-        alphaPalette.memphis
-            ? memphisDashboard()
+        alphaPalette.solar
+            ? solarDashboard()
+            : alphaPalette.memphis
+                ? memphisDashboard()
             : alphaPalette.poster
                 ? posterDashboard()
             : alphaPalette.deck
@@ -955,7 +958,16 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       ])),
     ),
     // Диск держит навигацию в нижних пилюлях, поэтому системный таббар скрыт.
-    bottomNavigationBar: alphaPalette.memphis
+    bottomNavigationBar: alphaPalette.solar
+        ? (tab == 0
+            ? SolarTabs(items: [
+                ('Подключение', Icons.power_settings_new_rounded, true, () {}),
+                ('Покупка', Icons.shopping_bag_outlined, false, () => setState(() => tab = 1)),
+                ('Настройки', Icons.tune_rounded, false, () => setState(() { tab = 2; morePage = 0; })),
+                ('Квесты', Icons.emoji_events_outlined, false, () => setState(() { tab = 3; _questsVisited = true; })),
+              ])
+            : _tabs())
+        : alphaPalette.memphis
         ? (tab == 0 ? _mmNav() : _tabs())
         : (alphaPalette.deck || alphaPalette.poster)
             ? null
@@ -1757,6 +1769,88 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 
 
   // ── Neo-memphis main screen ────────────────────────────────────────────────
+  Widget solarDashboard() {
+    final on = connected;
+    final serverName = servers.isEmpty ? 'Выбрать сервер' : (servers[selected]['name']?.toString() ?? 'Сервер');
+    final days = daysLeft;
+    final dayText = days == null ? access : (days <= 0 ? 'истёк' : '$days ${_pluralDays(days)}');
+    final pingText = (() {
+      if (servers.isEmpty) return '—';
+      final link = servers[selected]['link']?.toString() ?? '';
+      final ms = latencyByServer[link];
+      return ms == null ? '—' : '$ms мс';
+    })();
+    final chips = <(String, bool, VoidCallback)>[
+      for (var i = 0; i < servers.length && i < 8; i++)
+        (
+          () {
+            final ms = latencyByServer[servers[i]['link']?.toString() ?? ''];
+            final name = servers[i]['name']?.toString() ?? 'Сервер';
+            return ms == null ? name : '$name · $ms мс';
+          }(),
+          i == selected,
+          () => setState(() => selected = i),
+        ),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [alphaPalette.background, Color.lerp(alphaPalette.background, alphaPalette.panel, .42)!],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: RefreshIndicator(
+          onRefresh: refresh,
+          color: alphaPalette.accent,
+          backgroundColor: alphaPalette.panel,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 16),
+            children: [
+              SolarHeader(
+                country: '',
+                server: serverName,
+                onPick: openServerPicker,
+                onBolt: toggle,
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 286,
+                child: SolarPowerCircle(
+                  connected: on,
+                  connecting: connecting,
+                  label: on ? 'ОТКЛЮЧИТЬ' : (connecting ? 'ПОДКЛЮЧЕНИЕ…' : 'ПОДКЛЮЧИТЬ'),
+                  note: on ? sessionLabel : '',
+                  onTap: toggle,
+                ),
+              ),
+              const SizedBox(height: 12),
+              SolarPlan(
+                days: dayText,
+                traffic: usage,
+                expiry: expiry == '—' ? '' : 'действует до $expiry',
+                onRenew: () => setState(() => tab = 1),
+              ),
+              if (chips.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SolarChips(items: chips),
+              ],
+              const SizedBox(height: 14),
+              SolarStats(ping: pingText, traffic: traffic, onPing: pingingAll ? () {} : pingAll),
+              if (error != null && !trialExpired) ...[
+                const SizedBox(height: 12),
+                Text(error!, style: TextStyle(fontSize: 12, color: const Color(0xFFFF8A65))),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget memphisDashboard() {
     final on = connected;
     final serverName = servers.isEmpty ? 'Выбрать сервер' : (servers[selected]['name']?.toString() ?? 'Сервер');
