@@ -36,10 +36,15 @@ function normalize(data: Partial<Account> | null | undefined): Account {
   return { ...EMPTY, ...(data ?? {}), servers: data?.servers ?? [] };
 }
 
+async function fetchAccount(): Promise<Account> {
+  // bootstrap включает гостевой режим, refresh тянет подписку и список узлов.
+  await call('bootstrap').catch(() => undefined);
+  return normalize(await call<Partial<Account>>('refresh'));
+}
+
 function load(force: boolean): Promise<Account> {
   if (force || !inflight) {
-    inflight = call<Partial<Account>>('bootstrap')
-      .then(normalize)
+    inflight = fetchAccount()
       .catch(e => {
         inflight = null;
         throw e;
@@ -53,7 +58,7 @@ export function useAccount(): {
   account: Account;
   loading: boolean;
   error: string | null;
-  reload: () => Promise<void>;
+  reload: (force?: boolean) => Promise<void>;
 } {
   const [account, setAccount] = useState<Account>(EMPTY);
   const [loading, setLoading] = useState(true);

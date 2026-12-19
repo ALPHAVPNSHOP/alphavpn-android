@@ -9,6 +9,7 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
 import { UpdateProvider } from './src/update/UpdateProvider';
 import { Icon, IconName } from './src/ui/kit';
+import { ScreenBoundary } from './src/ui/ScreenBoundary';
 
 type Tab = 'main' | 'servers' | 'quests' | 'settings';
 
@@ -46,16 +47,30 @@ function Root(): React.JSX.Element {
 
       <View style={{ flex: 1 }}>
         {tab === 'main' ? (
-          <MainScreen
-            questCount={questCount}
-            onOpenQuests={() => setTab('quests')}
-            onOpenServers={() => setTab('servers')}
-            onOpenSettings={() => setTab('settings')}
-          />
+          <ScreenBoundary name="Главная">
+            <MainScreen
+              questCount={questCount}
+              onOpenQuests={() => setTab('quests')}
+              onOpenServers={() => setTab('servers')}
+              onOpenSettings={() => setTab('settings')}
+            />
+          </ScreenBoundary>
         ) : null}
-        {tab === 'servers' ? <ServersScreen /> : null}
-        {tab === 'quests' ? <QuestsScreen /> : null}
-        {tab === 'settings' ? <SettingsScreen /> : null}
+        {tab === 'servers' ? (
+          <ScreenBoundary name="Серверы">
+            <ServersScreen />
+          </ScreenBoundary>
+        ) : null}
+        {tab === 'quests' ? (
+          <ScreenBoundary name="Квесты">
+            <QuestsScreen />
+          </ScreenBoundary>
+        ) : null}
+        {tab === 'settings' ? (
+          <ScreenBoundary name="Настройки">
+            <SettingsScreen />
+          </ScreenBoundary>
+        ) : null}
       </View>
 
       <View

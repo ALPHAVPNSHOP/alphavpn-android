@@ -69,7 +69,7 @@ function ServerRow({
 
 export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): React.JSX.Element {
   const { theme } = useTheme();
-  const { account, loading, error } = useAccount();
+  const { account, loading, error, reload } = useAccount();
   const list = servers ?? account.servers;
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState<string | null>(null);
@@ -132,11 +132,12 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
         ) : visible.length === 0 ? (
           <Row
             last
+            onPress={() => reload(true)}
             title={query.trim() ? 'Ничего не нашлось' : 'Список пуст'}
             subtitle={
               query.trim()
                 ? 'попробуйте другое название'
-                : error ?? 'узлы появятся, когда подписка загрузится'
+                : error ?? 'нажмите, чтобы запросить узлы ещё раз'
             }
           />
         ) : (
