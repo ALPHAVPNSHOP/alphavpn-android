@@ -66,6 +66,12 @@ jobs:
         working-directory: rn_app
         run: npx tsc --noEmit
 
+      # Нажатия по всем кнопкам проверяются здесь: без тестов дефекты вида
+      # «кнопка ведёт в пустоту» снова доедут до пользователя.
+      - name: Jest tests
+        working-directory: rn_app
+        run: npx jest --ci --silent
+
       - name: Build release APK
         working-directory: rn_app/android
         env:
