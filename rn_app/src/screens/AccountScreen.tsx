@@ -305,8 +305,8 @@ export function AccountScreen(): React.JSX.Element {
         />
         <Row
           icon="list"
-          title="Исключения"
-          subtitle="какие приложения идут мимо VPN"
+          title="Через VPN"
+          subtitle="какие приложения ходят только через туннель"
           onPress={() => push({ name: 'split' })}
         />
         <Row

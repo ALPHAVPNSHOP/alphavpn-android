@@ -399,8 +399,8 @@ export function MainScreen({
         />
         <Row
           icon="list"
-          title="Исключения"
-          subtitle="какие приложения идут напрямую"
+          title="Через VPN"
+          subtitle="какие приложения ходят только через туннель"
           onPress={() => push({ name: 'split' })}
         />
         <Row

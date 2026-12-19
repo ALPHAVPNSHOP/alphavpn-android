@@ -53,7 +53,7 @@ export const routeTitle: RouteTitle = route => {
     case 'plans':
       return 'Подписка';
     case 'split':
-      return 'Исключения';
+      return 'Через VPN';
     case 'support':
       return 'Поддержка';
     case 'logs':

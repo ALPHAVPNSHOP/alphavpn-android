@@ -61,8 +61,8 @@ export function SplitTunnelScreen(): React.JSX.Element {
       setSelected(saved ?? selected);
       setNotice(
         (saved ?? []).length === 0
-          ? 'Список очищен: весь трафик идёт через VPN'
-          : `Сохранено: ${(saved ?? []).length} прил. идут мимо VPN`,
+          ? 'Список пуст: через VPN идёт весь трафик'
+          : `Сохранено: ${(saved ?? []).length} прил. ходят только через VPN. Переподключите VPN, чтобы применить`,
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -74,11 +74,11 @@ export function SplitTunnelScreen(): React.JSX.Element {
   return (
     <Screen>
       <View style={{ paddingTop: 10 }}>
-        <Title>Исключения</Title>
+        <Title>Через VPN</Title>
       </View>
       <Hint>
-        Отмеченные приложения работают напрямую, мимо туннеля. Обычно так делают для банков,
-        которые блокируют VPN, и для локальных сервисов.
+        Отмеченные приложения ходят в интернет только через туннель, остальные — напрямую.
+        Ничего не отмечено — через VPN идёт весь трафик.
       </Hint>
 
       <Notice text={notice} tone="ok" />

@@ -245,7 +245,7 @@ test('разделы из настроек и главной открывают�
   const renderer = await mount();
 
   await press(renderer, 'Настройки');
-  await press(renderer, 'Исключения');
+  await press(renderer, 'Через VPN');
   expect(screenText(renderer)).toContain('Выбрано: 1');
   await press(renderer, '‹');
   expect(screenText(renderer)).toContain('Автоподключение');
@@ -307,11 +307,11 @@ test('переключатели настроек пишут в ядро', async
   expect(callsTo('dns_set')).toEqual([{ value: '9.9.9.9' }]);
 });
 
-test('исключения сохраняются списком пакетов', async () => {
+test('список «через VPN» сохраняется пакетами', async () => {
   const renderer = await mount();
 
   await press(renderer, 'Настройки');
-  await press(renderer, 'Исключения');
+  await press(renderer, 'Через VPN');
   await press(renderer, 'Банк');
   await press(renderer, 'Сохранить');
   expect(callsTo('split_set')).toEqual([{ packages: [] }]);

@@ -228,8 +228,8 @@ export function SettingsScreen(): React.JSX.Element {
       <Card>
         <Row
           icon="list"
-          title="Исключения"
-          subtitle="какие приложения идут мимо VPN"
+          title="Через VPN"
+          subtitle="какие приложения ходят только через туннель"
           onPress={() => push({ name: 'split' })}
         />
         <Row
