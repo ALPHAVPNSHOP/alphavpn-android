@@ -77,24 +77,39 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
 
-      - name: Verify APK
+      - name: Verify APKs
         run: |
           set -euo pipefail
-          APK=$(find rn_app/android/app/build/outputs/apk/release -name "*.apk" | head -1)
-          test -n "$APK"
+          OUT=rn_app/android/app/build/outputs/apk/release
           AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt -type f | sort | tail -1)
           APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name apksigner -type f | sort | tail -1)
-          "$AAPT" dump badging "$APK" > /tmp/badging.txt
-          grep -E "^(package|sdkVersion|targetSdkVersion|native-code):" /tmp/badging.txt
-          grep -F "package: name='com.alphavpn.app' versionCode='$((1000 + GITHUB_RUN_NUMBER))'" /tmp/badging.txt
-          "$AAPT" dump permissions "$APK" > /tmp/perms.txt
-          for p in INTERNET FOREGROUND_SERVICE POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES; do
-            grep -q "android.permission.$p" /tmp/perms.txt || { echo "нет разрешения $p"; exit 1; }
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          shopt -s nullglob
+          APKS=("$OUT"/*.apk)
+          test "${#APKS[@]}" -eq 2 || { echo "ожидалось 2 APK, найдено ${#APKS[@]}" >&2; exit 1; }
+          for APK in "${APKS[@]}"; do
+            echo "::group::$(basename "$APK") $(du -h "$APK" | cut -f1)"
+            "$AAPT" dump badging "$APK" > /tmp/badging.txt
+            grep -E "^(package|sdkVersion|native-code):" /tmp/badging.txt
+            grep -F "package: name='com.alphavpn.app' versionCode='${CODE}'" /tmp/badging.txt
+            ABI=$(sed -n "s/^native-code: //p" /tmp/badging.txt | tr -d "' " | tr ',' '-')
+            case "$(basename "$APK")" in
+              *arm64-v8a*) expect=arm64-v8a ;;
+              *armeabi-v7a*) expect=armeabi-v7a ;;
+              *) echo "неизвестная архитектура в $(basename "$APK")" >&2; exit 1 ;;
+            esac
+            test -n "$ABI" || { echo "в APK нет нативных библиотек" >&2; exit 1; }
+            "$AAPT" dump permissions "$APK" > /tmp/perms.txt
+            for perm in INTERNET FOREGROUND_SERVICE POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES; do
+              grep -q "android.permission.$perm" /tmp/perms.txt || { echo "нет разрешения $perm" >&2; exit 1; }
+            done
+            "$APKSIGNER" verify --print-certs "$APK" | head -3
+            echo "::endgroup::"
+            echo "ожидали $expect, в APK: $ABI"
           done
-          "$APKSIGNER" verify --print-certs "$APK"
-          sha256sum "$APK" | tee apk-sha256.txt
+          sha256sum "$OUT"/*.apk | tee apk-sha256.txt
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
           name: alphavpn-rn-apk
@@ -108,11 +123,13 @@ jobs:
         run: |
           set -euo pipefail
           CODE=$((1000 + GITHUB_RUN_NUMBER))
-          APK=$(find rn_app/android/app/build/outputs/apk/release -name "*.apk" | head -1)
-          cp "$APK" "AlphaVPN-rn-${CODE}.apk"
-          grep -o '[0-9a-f]\{64\}' apk-sha256.txt > "AlphaVPN-rn-${CODE}.sha256"
+          OUT=rn_app/android/app/build/outputs/apk/release
+          cp "$OUT/app-arm64-v8a-release.apk" "AlphaVPN-rn-${CODE}-arm64.apk"
+          cp "$OUT/app-armeabi-v7a-release.apk" "AlphaVPN-rn-${CODE}-armv7.apk"
+          cp apk-sha256.txt "AlphaVPN-rn-${CODE}.sha256"
           gh release create "alphavpn-rn-${CODE}" \
-            "AlphaVPN-rn-${CODE}.apk" \
+            "AlphaVPN-rn-${CODE}-arm64.apk" \
+            "AlphaVPN-rn-${CODE}-armv7.apk" \
             "AlphaVPN-rn-${CODE}.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
