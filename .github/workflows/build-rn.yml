@@ -69,12 +69,11 @@ jobs:
       - name: Build release APK
         working-directory: rn_app/android
         env:
-          # Счётчик RN-сборок начинается с 1000: так APK встаёт поверх Flutter-сборки,
-          # у которой versionCode равен номеру запуска своего workflow (сейчас 87–91).
-          ALPHAVPN_VERSION_CODE: ${{ 1000 + github.run_number }}
           ALPHAVPN_VERSION_NAME: "4.0.0-rn"
         run: |
           set -euo pipefail
+          # Счётчик RN-сборок начинается с 1000, чтобы APK вставал поверх Flutter-сборки.
+          export ALPHAVPN_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
 
@@ -87,7 +86,7 @@ jobs:
           APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name apksigner -type f | sort | tail -1)
           "$AAPT" dump badging "$APK" > /tmp/badging.txt
           grep -E "^(package|sdkVersion|targetSdkVersion|native-code):" /tmp/badging.txt
-          grep -F "package: name='com.alphavpn.app' versionCode='${{ 1000 + github.run_number }}'" /tmp/badging.txt
+          grep -F "package: name='com.alphavpn.app' versionCode='$((1000 + GITHUB_RUN_NUMBER))'" /tmp/badging.txt
           "$AAPT" dump permissions "$APK" > /tmp/perms.txt
           for p in INTERNET FOREGROUND_SERVICE POST_NOTIFICATIONS RECEIVE_BOOT_COMPLETED REQUEST_INSTALL_PACKAGES; do
             grep -q "android.permission.$p" /tmp/perms.txt || { echo "нет разрешения $p"; exit 1; }
