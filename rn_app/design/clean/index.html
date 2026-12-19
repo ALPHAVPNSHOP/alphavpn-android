@@ -147,6 +147,20 @@
   .switch.on{background:var(--ok)}
   .switch.on:after{transform:translateX(18px)}
 
+  .guard-row{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);padding:8px 0}
+  .guard-row + .guard-row{border-top:1px solid var(--line)}
+  .tick{width:18px;height:18px;border-radius:50%;background:var(--ok-soft);color:var(--ok);
+    display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+
+  .promo{display:flex;align-items:center;gap:12px;margin-top:12px;padding:14px 16px;border-radius:18px;
+    background:var(--accent-soft);border:1px solid transparent}
+  .promo-title{display:block;font-size:14px;font-weight:600}
+  .promo-sub{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .promo-btn{padding:10px 15px;border:0;border-radius:12px;background:var(--accent);color:#fff;
+    font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;flex:none}
+
+  .srv.auto{background:var(--accent-soft)}
+  .srv.auto .flag{background:var(--card);color:var(--accent)}
   nav{display:flex;justify-content:space-around;padding:10px 8px calc(env(safe-area-inset-bottom) + 10px);
     background:var(--bg);border-top:1px solid var(--line)}
   nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:5px;
@@ -208,6 +222,23 @@
         </svg>
       </div>
 
+      <div class="card">
+        <div class="card-head"><span>Защита</span><b id="guardScore">3 из 3</b></div>
+        <div style="margin-top:4px">
+          <div class="guard-row"><span class="tick">✓</span> IP-адрес скрыт</div>
+          <div class="guard-row"><span class="tick">✓</span> DNS без утечек</div>
+          <div class="guard-row"><span class="tick">✓</span> Защита при обрыве связи</div>
+        </div>
+      </div>
+
+      <div class="promo">
+        <span class="grow">
+          <span class="promo-title">+1 день подписки</span>
+          <span class="promo-sub">за ролик · 30 секунд</span>
+        </span>
+        <button class="promo-btn" id="promoWatch">Смотреть</button>
+      </div>
+
       <div class="list">
         <button class="item" id="q-split">
           <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 4v6a4 4 0 0 0 4 4h8"/><path d="M14 10l4 4-4 4"/></svg></span>
@@ -222,11 +253,28 @@
 
     <section class="screen" id="v-servers">
       <div class="h"><h2>Серверы</h2><span id="srvCount">5 доступно</span></div>
+      <div class="srv auto" data-i="-1">
+        <span class="flag">★</span>
+        <span class="grow">
+          <span class="s-name">Автоматически</span>
+          <span class="s-sub">ближайший узел · 42 мс</span>
+        </span>
+        <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </div>
       <div id="srvList"></div>
+      <button class="btn ghost" id="pingAll">Проверить скорость узлов</button>
+      <div class="s-sub" style="text-align:center;margin-top:10px">пинг измеряется при подключении</div>
     </section>
 
     <section class="screen" id="v-quests">
-      <div class="h"><h2>Квесты</h2><span>награда за ролик</span></div>
+      <div class="h"><h2>Квесты</h2><span>заработано 12 дней</span></div>
+      <div class="quest">
+        <div class="quest-top">
+          <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12l5 5L20 6"/></svg></span>
+          <div class="grow"><div class="s-name">Ежедневный вход</div><div class="rw">+50 МБ трафика</div></div>
+          <span class="badge">готово</span>
+        </div>
+      </div>
       <div class="quest">
         <div class="quest-top">
           <span class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v12H5z"/><path d="M10 20h4"/></svg></span>
@@ -242,6 +290,20 @@
         <div class="progress"><i style="width:33%"></i></div>
         <button class="btn ghost" id="invite">Скопировать ссылку</button>
       </div>
+
+      <div class="h"><h2>Статистика</h2><span>за всё время</span></div>
+      <div class="row2">
+        <div class="stat-card"><span>Роликов</span><b>8</b></div>
+        <div class="stat-card"><span>Дней получено</span><b>12</b></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>Как это работает</span></div>
+        <div class="s-sub" style="margin-top:9px;line-height:1.55">
+          Ролик смотрится до конца, награда приходит сразу. Один ролик в сутки,
+          остальные квесты обновляются утром.
+        </div>
+      </div>
     </section>
 
     <section class="screen" id="v-account">
@@ -255,6 +317,25 @@
           <span class="badge">активна</span>
         </div>
         <div class="progress"><i style="width:64%"></i></div>
+      </div>
+
+      <div class="h"><h2>Трафик</h2><span>12,4 из 100 ГБ</span></div>
+      <div class="plan">
+        <div class="big" style="font-size:26px">12,4<small>ГБ</small></div>
+        <div class="progress"><i style="width:12%"></i></div>
+        <div class="s-sub" style="margin-top:9px">счётчик обновится 1 января</div>
+      </div>
+
+      <div class="h"><h2>Устройства</h2><span>2 из 5</span></div>
+      <div class="list">
+        <div class="item">
+          <span class="ico"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></span>
+          Pixel 8 Pro<span class="val">это устройство</span>
+        </div>
+        <div class="item">
+          <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="11" rx="2"/><path d="M2 19h20"/></svg></span>
+          MacBook Air<span class="val">2 часа назад</span>
+        </div>
       </div>
 
       <div class="h"><h2>Тема</h2><span id="themeName">Тёмная</span></div>

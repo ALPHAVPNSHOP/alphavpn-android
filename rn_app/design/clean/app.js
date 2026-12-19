@@ -162,11 +162,29 @@
     const card = e.target.closest('[data-i]');
     if (!card) return;
     const s = servers[+card.dataset.i];
-    [...list.children].forEach(el => el.classList.toggle('picked', el === card));
+    document.querySelectorAll('.srv').forEach(el => el.classList.toggle('picked', el === card));
     document.getElementById('flag').textContent = s.code;
     document.getElementById('sName').textContent = s.name;
     document.getElementById('sSub').textContent = s.sub + ' · ' + s.ping;
     say('Выбран ' + s.name);
+  });
+
+  document.querySelector('.srv.auto').addEventListener('click', () => {
+    document.querySelectorAll('.srv').forEach(el => el.classList.toggle('picked', el.classList.contains('auto')));
+    document.getElementById('flag').textContent = '★';
+    document.getElementById('sName').textContent = 'Автоматически';
+    document.getElementById('sSub').textContent = 'ближайший узел · 42 мс';
+    say('Включён автовыбор узла');
+  });
+
+  document.getElementById('promoWatch').addEventListener('click', () => {
+    say('Запрос ролика Start.io…');
+    setTimeout(() => say('Награда начислена: +1 день'), 2200);
+  });
+
+  document.getElementById('pingAll').addEventListener('click', () => {
+    say('Проверяем узлы…');
+    setTimeout(() => say('Лучший узел: Амстердам · 42 мс'), 1500);
   });
 
   document.getElementById('serverCard').addEventListener('click', () => {
@@ -184,12 +202,21 @@
   document.getElementById('q-split').addEventListener('click', () => say('3 приложения в обход VPN'));
   document.getElementById('q-support').addEventListener('click', () => say('Чат поддержки откроется в приложении'));
 
+  function openScreen(id) {
+    document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x.dataset.go === id));
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  }
+
   document.querySelectorAll('nav button').forEach(b =>
     b.addEventListener('click', () => {
-      document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
-      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === b.dataset.go));
+      openScreen(b.dataset.go);
+      history.replaceState(null, '', '#' + b.dataset.go);
     }),
   );
+
+  if (location.hash.length > 1) {
+    openScreen(location.hash.slice(1));
+  }
 
   const swAuto = document.getElementById('swAuto');
   swAuto.addEventListener('click', () => {
