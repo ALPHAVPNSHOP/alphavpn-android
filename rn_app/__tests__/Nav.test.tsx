@@ -36,7 +36,17 @@ const mockAnswers: Record<string, unknown> = {
   promo_check: { valid: true, percent: 10, reason: '' },
   create_order: { id: 'o1', order_id: 'o1', amount: '269', status: 'created', payment_url: 'https://pay.example/1' },
   pay_order: { order_id: 'o1', payment_url: 'https://pay.example/1', reused: false },
-  quests_list: { quests: [{ id: 'ad', title: 'Ролик', description: 'смотрите', reward_label: '+1 день', limit: 3, used: 1, once: false, available: true, reason: '', reward_seconds: 86400 }], bonus_seconds_today: 0, bonus_seconds_total: 7200, day_cap_seconds: 10800 },
+  quests_list: {
+    signed_in: false,
+    quests: [
+      { id: 'ad', title: 'Ролик', description: 'смотрите до конца', reward_label: '1 ч', limit: 2, used: 0, once: false, available: true, reason: '', reward_seconds: 3600 },
+      { id: 'daily', title: 'Заходить каждый день', description: 'раз в сутки', reward_label: '1 ч', limit: 1, used: 0, once: false, available: true, reason: '', reward_seconds: 3600 },
+      { id: 'telegram', title: 'Подписаться на канал', description: 'новости', reward_label: '3 ч', limit: 1, used: 0, once: true, available: true, reason: '', reward_seconds: 10800 },
+    ],
+    bonus_seconds_today: 0,
+    bonus_seconds_total: 7200,
+    day_cap_seconds: 10800,
+  },
   ads_available: true,
   ads_ready: true,
   split_apps: [{ package: 'ru.bank', label: 'Банк', system: false }],
@@ -53,9 +63,19 @@ const mockAnswers: Record<string, unknown> = {
   take_ref_code: '',
 };
 
+const eventHandlers: ((event: Record<string, unknown>) => void)[] = [];
+
 jest.mock('../src/native', () => ({
   EVENT_NAME: 'alphavpnEvent',
-  onEvent: () => () => undefined,
+  onEvent: (handler: (event: Record<string, unknown>) => void) => {
+    eventHandlers.push(handler);
+    return () => {
+      const index = eventHandlers.indexOf(handler);
+      if (index >= 0) {
+        eventHandlers.splice(index, 1);
+      }
+    };
+  },
   call: jest.fn((method: string) => Promise.resolve(mockAnswers[method] ?? null)),
 }));
 
@@ -86,6 +106,12 @@ function callsTo(method: string): Record<string, unknown>[] {
   return bridge.mock.calls
     .filter(([name]) => name === method)
     .map(([, params]) => (params ?? {}) as Record<string, unknown>);
+}
+
+async function flush(): Promise<void> {
+  await ReactTestRenderer.act(async () => {
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+  });
 }
 
 async function fill(renderer: ReactTestRenderer.ReactTestRenderer, placeholder: string, text: string): Promise<void> {
@@ -130,6 +156,33 @@ async function mount(): Promise<ReactTestRenderer.ReactTestRenderer> {
   await ReactTestRenderer.act(async () => {});
   mounted.push(renderer);
   return renderer;
+}
+
+async function pressIn(
+  renderer: ReactTestRenderer.ReactTestRenderer,
+  rowText: string,
+  label: string,
+): Promise<void> {
+  const textsOf = (node: ReactTestRenderer.ReactTestInstance): string[] =>
+    node
+      .findAll(child => typeof child.props?.children === 'string')
+      .map(child => String(child.props.children));
+
+  // Самая маленькая нода, где есть и заголовок строки, и подпись кнопки — это строка списка.
+  const row = renderer.root
+    .findAll(node => {
+      const texts = textsOf(node);
+      return texts.some(text => text.includes(rowText)) && texts.some(text => text.includes(label));
+    })
+    .sort((a, b) => a.findAll(() => true).length - b.findAll(() => true).length)[0];
+  const target = row?.findAll(node => typeof node.props?.onPress === 'function')[0];
+  if (!target) {
+    throw new Error(`в строке «${rowText}» нет кнопки «${label}»`);
+  }
+  await ReactTestRenderer.act(async () => {
+    target.props.onPress();
+  });
+  await ReactTestRenderer.act(async () => {});
 }
 
 function screenText(renderer: ReactTestRenderer.ReactTestRenderer): string {
@@ -321,5 +374,60 @@ test('техработы на сервере видны баннером на в
     expect(screenText(renderer)).toContain('Идут работы до 20:00');
   } finally {
     target.fetch = original;
+  }
+});
+
+test('квест «ролик»: без досмотра награды нет, после досмотра — начисляется', async () => {
+  const renderer = await mount();
+  await press(renderer, 'Квесты');
+  await flush();
+  bridge.mockClear();
+
+  await press(renderer, 'Смотреть и получить 1 ч');
+  expect(callsTo('ads_show_rewarded')).toHaveLength(1);
+  expect(callsTo('quest_claim')).toHaveLength(0);
+
+  eventHandlers.forEach(handler => handler({ adEvent: 'completed' }));
+  await flush();
+
+  const claims = callsTo('quest_claim');
+  expect(claims).toHaveLength(1);
+  expect(claims[0].quest_id).toBe('ad');
+});
+
+test('квест «telegram» открывает канал и только потом начисляет', async () => {
+  const renderer = await mount();
+  await press(renderer, 'Квесты');
+  await flush();
+  bridge.mockClear();
+
+  await pressIn(renderer, 'Подписаться на канал', 'выполнить');
+  const opened = callsTo('open_url');
+  expect(opened).toHaveLength(1);
+  expect(String(opened[0].url)).toContain('t.me/alphavpnshop');
+  expect(callsTo('quest_claim').map(item => item.quest_id)).toContain('telegram');
+});
+
+test('если сервер требует доступ — предлагаем активировать пробный', async () => {
+  const original = bridge.getMockImplementation();
+  bridge.mockImplementation((method: string) => {
+    if (method === 'quest_claim') {
+      return Promise.reject(new Error('Сначала активируйте подписку или пробный доступ'));
+    }
+    return Promise.resolve(mockAnswers[method] ?? null);
+  });
+
+  try {
+    const renderer = await mount();
+    await press(renderer, 'Квесты');
+    await flush();
+    await press(renderer, 'выполнить');
+    expect(screenText(renderer)).toContain('Активируйте бесплатный доступ');
+
+    bridge.mockClear();
+    await press(renderer, 'Активировать бесплатно');
+    expect(callsTo('guest')).toHaveLength(1);
+  } finally {
+    bridge.mockImplementation(original!);
   }
 });

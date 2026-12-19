@@ -126,7 +126,7 @@ class VpnBridge(private val host: Host) {
 }.start()
 "account_identity" -> promise.resolveAny(NativeApi.accountIdentity(ctx))
 "ads_available" -> promise.resolveAny(ads.available())
-"ads_init" -> { ads.init(); promise.resolveAny(ads.available()) }
+"ads_init" -> ads.init(promise)
 "ads_load_rewarded" -> ads.loadRewarded(promise)
 "ads_show_rewarded" -> ads.showRewarded(promise)
 "ads_ready" -> promise.resolveAny(ads.isReady())

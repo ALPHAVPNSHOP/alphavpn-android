@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { call } from '../native';
+import { useAccount } from '../data/account';
+import { call, onEvent } from '../native';
 import { DISPLAY_FONT } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
-import { Field, Notice } from '../ui/field';
+import { Field, Hint, Notice } from '../ui/field';
 import { Bar, Card, PrimaryButton, Row, Screen, SectionTitle, Tag, Title } from '../ui/kit';
 
 type Quest = {
@@ -38,6 +39,12 @@ type QuestsResponse = {
   quests?: Quest[];
 };
 
+const TELEGRAM_URL = 'https://t.me/alphavpnshop';
+const PLAY_STORE_URL = 'market://details?id=com.alphavpn.app';
+const PLAY_STORE_WEB = 'https://play.google.com/store/apps/details?id=com.alphavpn.app';
+/** Сколько ждём сигнал «ролик досмотрен» от Start.io. */
+const AD_COMPLETION_TIMEOUT_MS = 90000;
+
 function formatBonus(seconds: number): string {
   if (seconds >= 3600) {
     const hours = Math.round((seconds / 3600) * 10) / 10;
@@ -46,14 +53,20 @@ function formatBonus(seconds: number): string {
   return `${Math.round(seconds / 60)} мин`;
 }
 
+function needsTrial(message: string): boolean {
+  return /пробн|подписк/i.test(message);
+}
+
 export function QuestsScreen(): React.JSX.Element {
   const { theme } = useTheme();
+  const { reload: reloadAccount } = useAccount();
   const [data, setData] = useState<QuestsResponse | null>(null);
   const [adsAvailable, setAdsAvailable] = useState(true);
   const [adReady, setAdReady] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [trialOffer, setTrialOffer] = useState(false);
   const [inviteCode, setInviteCode] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -67,7 +80,8 @@ export function QuestsScreen(): React.JSX.Element {
 
   const load = useCallback(async () => {
     try {
-      setData(await call<QuestsResponse>('quests_list'));
+      const next = await call<QuestsResponse>('quests_list');
+      setData(next);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -83,7 +97,7 @@ export function QuestsScreen(): React.JSX.Element {
   const watchAdReadiness = useCallback(() => {
     stopPolling();
     let attempts = 0;
-    poll.current = setInterval(async () => {
+    const check = async () => {
       attempts += 1;
       try {
         const ready = Boolean(await call<boolean>('ads_ready'));
@@ -97,7 +111,10 @@ export function QuestsScreen(): React.JSX.Element {
       } catch {
         stopPolling();
       }
-    }, 3000);
+    };
+    // Первая проверка сразу: ролик мог остаться в кэше SDK с прошлого захода.
+    check();
+    poll.current = setInterval(check, 3000);
   }, [stopPolling]);
 
   useEffect(() => {
@@ -108,23 +125,40 @@ export function QuestsScreen(): React.JSX.Element {
     return stopPolling;
   }, [load, watchAdReadiness, stopPolling]);
 
-  const watchAd = useCallback(async () => {
-    setNote(null);
-    setError(null);
-    try {
-      await call('ads_show_rewarded');
-      setNote('Ролик засчитан, бонус начислен');
-      setAdReady(false);
-      await load();
-      call('ads_load_rewarded').catch(() => undefined);
-      watchAdReadiness();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      setAdReady(false);
-      call('ads_load_rewarded').catch(() => undefined);
-      watchAdReadiness();
-    }
-  }, [load, watchAdReadiness]);
+  /**
+   * Ролик считается просмотренным только по сигналу Start.io `completed`:
+   * `ads_show_rewarded` отвечает, что показ начался, а не что его досмотрели.
+   */
+  const watchRewarded = useCallback(
+    () =>
+      new Promise<boolean>(resolve => {
+        let done = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        let off: () => void = () => undefined;
+        const finish = (watched: boolean) => {
+          if (done) {
+            return;
+          }
+          done = true;
+          if (timer) {
+            clearTimeout(timer);
+          }
+          off();
+          resolve(watched);
+        };
+        off = onEvent(event => {
+          if (event.adEvent === 'completed') {
+            finish(true);
+          }
+          if (event.adEvent === 'failed') {
+            finish(false);
+          }
+        });
+        timer = setTimeout(() => finish(false), AD_COMPLETION_TIMEOUT_MS);
+        call('ads_show_rewarded').catch(() => finish(false));
+      }),
+    [],
+  );
 
   const claim = useCallback(
     async (quest: Quest) => {
@@ -136,15 +170,91 @@ export function QuestsScreen(): React.JSX.Element {
           quest_id: quest.id,
         });
         setNote(result?.granted_label ? `Начислено: ${result.granted_label}` : 'Награда получена');
+        setTrialOffer(false);
         await load();
+        await reloadAccount(true);
       } catch (e) {
-        setError(e instanceof Error ? e.message : String(e));
+        const message = e instanceof Error ? e.message : String(e);
+        setError(message);
+        setTrialOffer(needsTrial(message));
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, reloadAccount],
   );
+
+  /** Квест выполняется действием: ролик, репост, канал, оценка — и только потом награда. */
+  const runQuest = useCallback(
+    async (quest: Quest) => {
+      if (busyId) {
+        return;
+      }
+      setNote(null);
+      setError(null);
+      if (quest.id === 'ad') {
+        setBusyId('ad');
+        setNote('Загружаем ролик…');
+        const watched = await watchRewarded();
+        setBusyId(null);
+        setNote(null);
+        setAdReady(false);
+        call('ads_load_rewarded').catch(() => undefined);
+        watchAdReadiness();
+        if (!watched) {
+          setError('Ролик не досмотрен — награда не начислена. Попробуйте ещё раз.');
+          return;
+        }
+        await claim(quest);
+        return;
+      }
+      if (quest.id === 'share') {
+        setBusyId('share');
+        try {
+          await call('share_text', {
+            text: 'AlphaVPN — быстрый VPN за 3 дня бесплатно: https://alphavpnshop.ru/',
+          });
+        } catch (e) {
+          setError(e instanceof Error ? e.message : String(e));
+          setBusyId(null);
+          return;
+        }
+        setBusyId(null);
+        await claim(quest);
+        return;
+      }
+      if (quest.id === 'telegram') {
+        await call('open_url', { url: TELEGRAM_URL }).catch(() => undefined);
+        await claim(quest);
+        return;
+      }
+      if (quest.id === 'review') {
+        await call('open_url', { url: PLAY_STORE_URL })
+          .catch(() => call('open_url', { url: PLAY_STORE_WEB }).catch(() => undefined));
+        await claim(quest);
+        return;
+      }
+      await claim(quest);
+    },
+    [busyId, claim, watchAdReadiness, watchRewarded],
+  );
+
+  const startTrial = useCallback(async () => {
+    setBusyId('trial');
+    setError(null);
+    setNote(null);
+    try {
+      await call('guest');
+      setTrialOffer(false);
+      setNote('Бесплатный доступ активирован. Теперь квесты начисляют часы.');
+      await reloadAccount(true);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyId(null);
+    }
+  }, [load, reloadAccount]);
 
   const applyInvite = useCallback(async () => {
     setInviteBusy(true);
@@ -166,6 +276,8 @@ export function QuestsScreen(): React.JSX.Element {
   const referral = data?.referral ?? {};
   const inviteLink = referral.link || (referral.code ? `alphavpn://ref?code=${referral.code}` : '');
   const todayShare = (data?.bonus_seconds_today ?? 0) / Math.max(1, data?.day_cap_seconds ?? 1);
+  const adQuest = quests.find(quest => quest.id === 'ad' && quest.available);
+  const signedIn = data?.signed_in === true;
 
   return (
     <Screen>
@@ -179,9 +291,30 @@ export function QuestsScreen(): React.JSX.Element {
       <Notice text={note} tone="ok" />
       <Notice text={error} tone="error" />
 
+      {trialOffer ? (
+        <Card style={{ marginTop: 14, padding: 16 }}>
+          <Tag label="нужен доступ" />
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
+            Активируйте бесплатный доступ
+          </Text>
+          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+            Награды начисляются к активной подписке. Пробный доступ на 3 дня даётся один раз на
+            устройство.
+          </Text>
+          <PrimaryButton
+            label={busyId === 'trial' ? 'Активируем…' : 'Активировать бесплатно'}
+            onPress={busyId ? undefined : startTrial}
+            style={{ marginTop: 12 }}
+          />
+        </Card>
+      ) : null}
+
       <Card style={{ marginTop: 14 }}>
         <View style={{ padding: 16 }}>
-          <Tag label={adReady ? 'доступен' : adsAvailable ? 'загружается' : 'недоступен'} tone={adReady ? 'red' : 'grey'} />
+          <Tag
+            label={adReady ? 'доступен' : adsAvailable ? 'загружается' : 'недоступен'}
+            tone={adReady ? 'red' : 'grey'}
+          />
           <Text
             style={{
               color: theme.text,
@@ -195,11 +328,23 @@ export function QuestsScreen(): React.JSX.Element {
             Посмотри рекламу
           </Text>
           <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>
-            Короткий ролик внутри приложения — и вы получаете бонусные часы VPN.
+            {adQuest
+              ? `Досмотрите ролик до конца — и ${adQuest.reward_label} доступа начислит сервер.`
+              : 'Короткий ролик внутри приложения. Награда начисляется за досмотренный ролик.'}
           </Text>
           <PrimaryButton
-            label={adReady ? 'Смотреть' : adsAvailable ? 'Ролик загружается' : 'Реклама недоступна'}
-            onPress={adReady ? watchAd : undefined}
+            label={
+              busyId === 'ad'
+                ? 'Ролик идёт…'
+                : adReady
+                  ? adQuest
+                    ? `Смотреть и получить ${adQuest.reward_label}`
+                    : 'Смотреть'
+                  : adsAvailable
+                    ? 'Ролик загружается'
+                    : 'Реклама недоступна'
+            }
+            onPress={adReady && !busyId ? () => (adQuest ? runQuest(adQuest) : watchRewarded()) : undefined}
             style={{ marginTop: 12 }}
           />
           {!adReady ? (
@@ -221,10 +366,12 @@ export function QuestsScreen(): React.JSX.Element {
           <SectionTitle>Бонус сегодня</SectionTitle>
           <Card>
             <View style={{ padding: 16 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>Получено</Text>
                 <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
-                  {formatBonus(data.bonus_seconds_today ?? 0)} из {formatBonus(data.day_cap_seconds ?? 0)}
+                  {formatBonus(data.bonus_seconds_today ?? 0)} из{' '}
+                  {formatBonus(data.day_cap_seconds ?? 0)}
                 </Text>
               </View>
               <View style={{ marginTop: 10 }}>
@@ -270,7 +417,9 @@ export function QuestsScreen(): React.JSX.Element {
                 {referral.code}
               </Text>
               {(referral.invited ?? 0) > 0 ? (
-                <Text style={{ color: theme.muted, fontSize: 12 }}>приглашено: {referral.invited}</Text>
+                <Text style={{ color: theme.muted, fontSize: 12 }}>
+                  приглашено: {referral.invited}
+                </Text>
               ) : null}
             </View>
             <PrimaryButton
@@ -283,7 +432,12 @@ export function QuestsScreen(): React.JSX.Element {
                 }).catch(() => undefined)
               }
             />
-            <Field label="Код друга" value={inviteCode} onChangeText={setInviteCode} placeholder="например AB12CD" />
+            <Field
+              label="Код друга"
+              value={inviteCode}
+              onChangeText={setInviteCode}
+              placeholder="например AB12CD"
+            />
             <PrimaryButton
               label={inviteBusy ? 'Проверяем…' : 'Применить код'}
               tone="ghost"
@@ -307,7 +461,9 @@ export function QuestsScreen(): React.JSX.Element {
       ) : (
         <Card>
           {quests.map((quest, index) => {
-            const progress = quest.limit > 1 ? `${Math.min(quest.used, quest.limit)}/${quest.limit}` : null;
+            const progress =
+              quest.limit > 1 ? `${Math.min(quest.used, quest.limit)}/${quest.limit}` : null;
+            const busy = busyId === quest.id;
             return (
               <Row
                 key={quest.id}
@@ -324,9 +480,9 @@ export function QuestsScreen(): React.JSX.Element {
                 trailing={
                   quest.available ? (
                     <Text
-                      onPress={() => claim(quest)}
+                      onPress={busyId ? undefined : () => runQuest(quest)}
                       style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
-                      {busyId === quest.id ? '…' : 'получить'}
+                      {busy ? '…' : quest.id === 'ad' ? 'смотреть' : 'выполнить'}
                     </Text>
                   ) : (
                     <Tag label="недоступен" tone="grey" />
@@ -337,6 +493,21 @@ export function QuestsScreen(): React.JSX.Element {
           })}
         </Card>
       )}
+
+      <Hint>
+        Награду проверяет сервер: повторные и параллельные начисления блокируются. Лимиты
+        обнуляются в 00:00 по Москве.
+      </Hint>
+      {!signedIn ? (
+        <Text style={{ color: theme.muted, fontSize: 12, marginTop: 8 }}>
+          Гостевой режим: доступны ролик и ежедневный вход. Войдите, чтобы открыть остальные квесты.{' '}
+          <Text
+            onPress={busyId ? undefined : startTrial}
+            style={{ color: theme.red, fontWeight: '700' }}>
+            Активировать пробный доступ
+          </Text>
+        </Text>
+      ) : null}
     </Screen>
   );
 }

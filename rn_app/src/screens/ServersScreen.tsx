@@ -174,6 +174,9 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
 
   const fastest = useCallback(async () => {
     if (list.length === 0) {
+      // Пустой список — не «ничего не произошло», а повод перезапросить узлы.
+      setFailure('Список узлов пуст — обновляем подписку');
+      await reload(true);
       return;
     }
     setAutoBusy(true);
@@ -198,7 +201,7 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
       return;
     }
     await connectTo(best.server);
-  }, [connectTo, list]);
+  }, [connectTo, list, reload]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();

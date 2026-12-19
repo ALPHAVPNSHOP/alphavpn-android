@@ -17,6 +17,8 @@ class AdsBridge(private val host: VpnBridge.Host) {
     private var ad: StartAppAd? = null
     private var ready = false
 
+    @Volatile private var initialized = false
+
     /** App ID лежит в манифесте; aapt может сохранить его как int, поэтому читаем любой тип. */
     fun appId(): String = try {
         val info = host.ctx.packageManager.getApplicationInfo(host.ctx.packageName, PackageManager.GET_META_DATA)
@@ -32,13 +34,27 @@ class AdsBridge(private val host: VpnBridge.Host) {
 
     fun available(): Boolean = appId().isNotEmpty()
 
-    fun init() {
+    /**
+     * Start.io инициализируется только на главном потоке: SDK строит UI-обработчики,
+     * и вызов из потока JS молча падал в catch — реклама после этого не грузилась никогда.
+     */
+    fun init(promise: Promise? = null) {
         val id = appId()
-        if (id.isEmpty()) return
-        try {
-            StartAppSDK.init(host.ctx, id, false)
-        } catch (e: Throwable) {
-            // Без инициализации квесты просто остаются без рекламной награды.
+        if (id.isEmpty()) {
+            promise?.resolveAny(false)
+            return
+        }
+        host.runOnUi {
+            try {
+                if (!initialized) {
+                    StartAppSDK.init(host.ctx, id, false)
+                    initialized = true
+                }
+                promise?.resolveAny(true)
+            } catch (e: Throwable) {
+                initialized = false
+                promise?.reject("ADS", "Start.io не инициализировался: " + (e.message ?: e.javaClass.simpleName))
+            }
         }
     }
 
@@ -49,6 +65,10 @@ class AdsBridge(private val host: VpnBridge.Host) {
         }
         host.runOnUi {
             try {
+                if (!initialized) {
+                    StartAppSDK.init(host.ctx, appId(), false)
+                    initialized = true
+                }
                 val ad = StartAppAd(host.ctx)
                 ad.setVideoListener(object : VideoListener {
                     override fun onVideoCompleted() {
