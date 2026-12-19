@@ -101,3 +101,22 @@ jobs:
           path: |
             rn_app/android/app/build/outputs/apk/release/*.apk
             apk-sha256.txt
+
+      - name: Publish the verified APK as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CODE=$((1000 + GITHUB_RUN_NUMBER))
+          APK=$(find rn_app/android/app/build/outputs/apk/release -name "*.apk" | head -1)
+          cp "$APK" "AlphaVPN-rn-${CODE}.apk"
+          grep -o '[0-9a-f]\{64\}' apk-sha256.txt > "AlphaVPN-rn-${CODE}.sha256"
+          gh release create "alphavpn-rn-${CODE}" \
+            "AlphaVPN-rn-${CODE}.apk" \
+            "AlphaVPN-rn-${CODE}.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "AlphaVPN RN build ${CODE}" \
+            --notes "RN APK, versionCode ${CODE}, versionName 4.0.0-rn, commit ${GITHUB_SHA}. Signed with the same debug key as the Flutter build, so it installs over it." \
+            --prerelease \
+            --latest=false

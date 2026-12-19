@@ -185,6 +185,9 @@ SMTP из настроек. Telegram в коде подключён, но с э�
 - `versionCode` RN-сборки — `1000 + номер запуска workflow`. Без смещения APK получал
   код 3 и не вставал поверх Flutter-сборки (у неё код равен номеру запуска `build.yml`,
   сейчас 87–91): Android отказывает в установке более старой версии.
+- RN-сборка кладёт APK в prerelease `alphavpn-rn-<versionCode>` — так же, как Flutter
+  в `alphavpn-no-account-<номер>`. Дальше публикация на сервер и правка `version.json`
+  остаются ручными, как и раньше: CI сервер не трогает.
 - Проверка обновлений — `src/update/`: манифест `https://alphavpnshop.ru/download/version.json`
   и `app-config.json`, сравнение с `app_version`, выбор 32-битного файла по ABI,
   предзагрузка через `update_prefetch`, установка через `update_install`.
