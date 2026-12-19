@@ -172,6 +172,16 @@ SMTP из настроек. Telegram в коде подключён, но с э�
 - Сборка: `.github/workflows/build-rn.yml` — Java 17, Node 22, Xray AAR `v26.12.2`,
   подпись `ci/debug.keystore`, `versionCode` = номер запуска CI, пакет `com.alphavpn.app`.
   Ключ и пакет совпадают с Flutter-сборкой, поэтому обновление встаёт поверх.
+- Первая сборка APK (2026-12-19) вскрыла, что перенос тела `when` был неполным:
+  не хватало `when (method)`, часть веток ещё звала `intent` из Activity и
+  `methods.invokeMethod` из Flutter-моста, `probeThroughSocks` остался в `MainActivity`.
+  Всё это исправлено, сборка зелёная; прогресс обновления теперь идёт событием
+  `updateEvent` (`progress` с `done`/`total`, `error` с `message`).
+- `minSdk` в `rn_app/android/build.gradle` — 29: меньше не даёт `hev-socks5-tunnel.aar`,
+  и это совпадает с Flutter-сборкой. Токен лежит в `EncryptedSharedPreferences`,
+  поэтому нужна зависимость `androidx.security:security-crypto`.
+- В RN 0.89 `getCurrentActivity()` у модуля `protected` — активность берём как
+  `reactContext.currentActivity`.
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
 - Deep link `alphavpn://` объявлен в манифесте; разбор — `VpnBridge.handleDeepLink`,
   из JS вызывается как `handle_deep_link` с `{url}`.
