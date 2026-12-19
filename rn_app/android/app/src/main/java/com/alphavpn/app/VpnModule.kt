@@ -3,6 +3,7 @@ package com.alphavpn.app
 import android.app.Activity
 import android.content.Intent
 import androidx.core.app.ActivityCompat
+import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
@@ -25,26 +26,26 @@ class VpnModule(private val reactContext: ReactApplicationContext) :
     private val bridge = VpnBridge(object : VpnBridge.Host {
         override val ctx get() = reactContext
 
-        override fun activity(): Activity? = currentActivity
+        override fun activity(): Activity? = reactContext.currentActivity
 
         override fun runOnUi(block: () -> Unit) {
             UiThreadUtil.runOnUiThread { block() }
         }
 
         override fun startActivity(intent: Intent) {
-            val act = currentActivity
+            val act = reactContext.currentActivity
             if (act != null) act.startActivity(intent)
             else reactContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
         override fun startActivityForResult(intent: Intent, code: Int) {
-            val act = currentActivity
+            val act = reactContext.currentActivity
             if (act != null) act.startActivityForResult(intent, code)
             else reactContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
         override fun requestPermissions(permissions: Array<String>, code: Int) {
-            val act = currentActivity ?: return
+            val act = reactContext.currentActivity ?: return
             ActivityCompat.requestPermissions(act, permissions, code)
         }
 

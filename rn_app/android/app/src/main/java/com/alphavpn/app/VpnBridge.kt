@@ -40,7 +40,8 @@ class VpnBridge(private val host: Host) {
     }
 
     private fun dispatch(method: String, args: Map<String, Any?>, promise: Promise) {
-"request_notification_permission" -> {
+        when (method) {
+            "request_notification_permission" -> {
     if (Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         host.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_POST_NOTIFICATIONS)
@@ -533,8 +534,9 @@ class VpnBridge(private val host: Host) {
         host.runOnUi { promise.reject3("PROVE_SITES", e.message ?: "Проверка не удалась", null) }
     }
 }.start()
-"handle_deep_link" -> promise.resolve(handleDeepLink(arg<String>(args, "url")))
-else -> promise.reject("E_NOT_IMPLEMENTED", "Метод не реализован")
+            "handle_deep_link" -> promise.resolve(handleDeepLink(arg<String>(args, "url")))
+            else -> promise.reject("E_NOT_IMPLEMENTED", "Метод не реализован")
+        }
     }
 
     /**

@@ -124,6 +124,8 @@ dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
     implementation("androidx.core:core-ktx:1.13.1")
+    // Токен доступа в Keystore: TokenStore использует EncryptedSharedPreferences
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     // Start.io: ролик за вознаграждение (квесты)
     implementation("com.startapp:inapp-sdk:5.5.2")

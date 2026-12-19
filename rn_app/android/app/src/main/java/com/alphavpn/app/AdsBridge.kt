@@ -62,7 +62,7 @@ class AdsBridge(private val host: VpnBridge.Host) {
                         host.emit(mapOf("adEvent" to "loaded"))
                     }
 
-                    override fun onFailedToReceiveAd(failed: Ad) {
+                    override fun onFailedToReceiveAd(failed: Ad?) {
                         ready = false
                         this@AdsBridge.ad = null
                         host.emit(mapOf("adEvent" to "failed"))
