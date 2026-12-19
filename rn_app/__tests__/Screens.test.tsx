@@ -9,6 +9,7 @@ import { MainScreen } from '../src/screens/MainScreen';
 import { QuestsScreen } from '../src/screens/QuestsScreen';
 import { ServersScreen } from '../src/screens/ServersScreen';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
+import { NavProvider } from '../src/nav';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { UpdateProvider } from '../src/update/UpdateProvider';
 
@@ -31,7 +32,9 @@ async function mount(element: React.ReactElement): Promise<ReactTestRenderer.Rea
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
       <ThemeProvider>
-        <UpdateProvider>{element}</UpdateProvider>
+        <NavProvider>
+          <UpdateProvider>{element}</UpdateProvider>
+        </NavProvider>
       </ThemeProvider>,
     );
   });
@@ -45,7 +48,6 @@ test('главный экран показывает состояние подк
       questCount={3}
       onOpenQuests={noop}
       onOpenServers={noop}
-      onOpenSettings={noop}
     />,
   );
   const text = textsOf(renderer);

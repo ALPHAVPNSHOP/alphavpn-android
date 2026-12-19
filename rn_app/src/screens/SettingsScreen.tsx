@@ -1,20 +1,30 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
+import { useAccount } from '../data/account';
+import { useNav } from '../nav';
 import { call } from '../native';
+import { DISPLAY_FONT, RADIUS } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
 import { useUpdate } from '../update/UpdateProvider';
-import { DISPLAY_FONT, RADIUS } from '../theme/theme';
-import { Bar, Card, Icon, Row, Screen, SectionTitle, Toggle } from '../ui/kit';
+import { Field, Notice } from '../ui/field';
+import { Bar, Card, PrimaryButton, Row, Screen, SectionTitle, Toggle } from '../ui/kit';
 
 const PRIVACY_URL = 'https://alphavpn.pro/privacy';
 
 export function SettingsScreen(): React.JSX.Element {
   const { theme, mode, toggle } = useTheme();
   const update = useUpdate();
+  const { push } = useNav();
+  const { account, reload } = useAccount();
+
   const [version, setVersion] = useState('');
   const [killSwitch, setKillSwitch] = useState(false);
-  const [devices, setDevices] = useState<{ total: number; limit: number } | null>(null);
   const [autoConnect, setAutoConnect] = useState(false);
+  const [ipv6, setIpv6] = useState(false);
+  const [batteryOk, setBatteryOk] = useState(true);
+  const [dns, setDns] = useState('');
+  const [dnsDraft, setDnsDraft] = useState('');
+  const [notice, setNotice] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -22,15 +32,21 @@ export function SettingsScreen(): React.JSX.Element {
       setVersion([info?.name, info?.code ? `(${info.code})` : null].filter(Boolean).join(' '));
     } catch {}
     try {
-      const state = await call<{ enabled?: boolean }>('kill_switch_status');
-      setKillSwitch(Boolean(state?.enabled));
-    } catch {}
-    try {
-      const list = await call<{ total?: number; limit?: number }>('devices');
-      setDevices({ total: list?.total ?? 0, limit: list?.limit ?? 0 });
+      setKillSwitch(Boolean((await call<{ enabled?: boolean }>('kill_switch_status'))?.enabled));
     } catch {}
     try {
       setAutoConnect(Boolean(await call<boolean>('auto_connect_get')));
+    } catch {}
+    try {
+      setIpv6(Boolean(await call<boolean>('ipv6_get')));
+    } catch {}
+    try {
+      setBatteryOk(Boolean(await call<boolean>('battery_status')));
+    } catch {}
+    try {
+      const value = await call<string>('dns_get');
+      setDns(value ?? '');
+      setDnsDraft(value ?? '');
     } catch {}
   }, []);
 
@@ -40,12 +56,14 @@ export function SettingsScreen(): React.JSX.Element {
 
   const goKillSwitch = useCallback(async () => {
     try {
-      const state = await call<{ enabled?: boolean }>('kill_switch_status');
-      if (state?.enabled) {
+      if (killSwitch) {
         Alert.alert(
           'Kill Switch',
-          'Включён в системных настройках Android. Выключить можно там же.',
-          [{ text: 'Открыть настройки', onPress: () => call('open_kill_switch_settings').catch(() => undefined) }, { text: 'Закрыть', style: 'cancel' }],
+          'Уже включён в настройках Android: туннель не пропускает трафик мимо себя. Выключить можно там же.',
+          [
+            { text: 'Открыть настройки', onPress: () => call('open_kill_switch_settings').catch(() => undefined) },
+            { text: 'Закрыть', style: 'cancel' },
+          ],
         );
         return;
       }
@@ -53,7 +71,7 @@ export function SettingsScreen(): React.JSX.Element {
     } catch (e) {
       Alert.alert('Kill Switch', e instanceof Error ? e.message : String(e));
     }
-  }, []);
+  }, [killSwitch]);
 
   const runCheck = useCallback(async () => {
     const result = await update.checkNow();
@@ -69,157 +87,193 @@ export function SettingsScreen(): React.JSX.Element {
     }
   }, [update, version]);
 
-  const deviceLabel = devices ? `${devices.total}/${devices.limit}` : '—';
-  const devicesShare = devices && devices.limit > 0 ? devices.total / devices.limit : 0;
+  const usagePercent = Number.parseFloat(account.usage);
 
   return (
     <Screen>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          paddingTop: 10,
-        }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 }}>
         <Text
           style={{
             color: theme.text,
             fontFamily: DISPLAY_FONT,
             fontSize: 30,
+            lineHeight: 34,
             fontWeight: '700',
             letterSpacing: 0.6,
             textTransform: 'uppercase',
           }}>
           Настройки
         </Text>
-        <Pressable
-          onPress={() => call('open_web_cabinet').catch(() => undefined)}
+        <Text
+          onPress={() => push({ name: 'account' })}
           style={{
+            color: theme.text,
+            fontSize: 11.5,
+            fontWeight: '700',
+            letterSpacing: 0.7,
+            textTransform: 'uppercase',
             paddingHorizontal: 15,
             paddingVertical: 9,
             borderRadius: RADIUS.pill,
             borderWidth: 1,
             borderColor: theme.line,
+            overflow: 'hidden',
           }}>
-          <Text
-            style={{
-              color: theme.text,
-              fontSize: 11.5,
-              fontWeight: '700',
-              letterSpacing: 0.7,
-              textTransform: 'uppercase',
-            }}>
-            Кабинет
-          </Text>
-        </Pressable>
+          Аккаунт
+        </Text>
       </View>
 
-      <Card style={{ marginTop: 14 }}>
-        <View style={{ padding: 16 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Icon name="shield" color={theme.text} />
-            <View style={{ flex: 1 }}>
-              <Text style={{ color: theme.text, fontSize: 13.5, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' }}>
-                Бесплатная
-              </Text>
-              <Text style={{ color: theme.muted, fontSize: 12, marginTop: 3 }}>
-                лимит трафика и устройств
-              </Text>
-            </View>
-            <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}>{deviceLabel}</Text>
-          </View>
-          <View style={{ marginTop: 12 }}>
-            <Bar value={devicesShare} />
-          </View>
-          <Pressable
-            onPress={() => call('open_web_cabinet').catch(() => undefined)}
-            style={{
-              marginTop: 12,
-              paddingVertical: 13,
-              borderRadius: RADIUS.pill,
-              backgroundColor: theme.red,
-              alignItems: 'center',
-            }}>
-            <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700', letterSpacing: 0.7, textTransform: 'uppercase' }}>
-              Безлимитная подписка
-            </Text>
-          </Pressable>
-        </View>
+      <Notice text={notice} tone="ok" />
 
+      <SectionTitle>Подписка</SectionTitle>
+      <Card>
         <Row
-          last
-          icon="device"
+          title={account.access || 'Нет данных о подписке'}
+          subtitle={account.traffic || 'нажмите, чтобы обновить'}
+          onPress={() => {
+            reload(true).then(() => setNotice('Данные подписки обновлены'));
+          }}
+        />
+        <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+          <Bar value={Number.isFinite(usagePercent) ? Math.min(1, Math.max(0, usagePercent / 100)) : 0} />
+        </View>
+        <Row
           title="Устройства"
-          subtitle={devices ? `подключено ${devices.total} из ${devices.limit}` : 'войдите, чтобы увидеть список'}
-          trailing={<Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>{deviceLabel}</Text>}
+          subtitle={account.devicesText || 'из подписки'}
+          trailing={<Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>{account.expiry || '—'}</Text>}
+        />
+        <Row
+          title="Купить или продлить"
+          subtitle="тарифы, промокод, оплата"
+          onPress={() => push({ name: 'plans' })}
+          last
         />
       </Card>
 
-      <SectionTitle>Защита</SectionTitle>
+      <SectionTitle>Соединение</SectionTitle>
       <Card>
         <Row
-          icon="shield"
-          title="Kill Switch"
-          subtitle="Интернет останавливается при обрыве VPN"
-          onPress={goKillSwitch}
-          trailing={<Toggle value={killSwitch} onChange={goKillSwitch} />}
-        />
-        <Row
-          icon="list"
-          title="Исключения"
-          subtitle="Какие приложения идут напрямую"
-          onPress={() => {
-            call('split_selected')
-              .then(value => {
-                const list = Array.isArray(value) ? value : [];
-                Alert.alert('Исключения', `Приложений в обход VPN: ${list.length}`);
-              })
-              .catch(() => Alert.alert('Исключения', 'Список пока недоступен'));
-          }}
-        />
-        <Row
-          icon="gear"
           title="Автоподключение"
-          subtitle="Включать VPN при запуске приложения"
+          subtitle="включать VPN при запуске приложения"
           trailing={
             <Toggle
               value={autoConnect}
-              onChange={next => {
+              onChange={async next => {
                 setAutoConnect(next);
-                call('auto_connect_set', { enabled: next }).catch(() => undefined);
+                await call('auto_connect_set', { enabled: next }).catch(() => undefined);
               }}
             />
           }
         />
         <Row
-          icon="gear"
-          title="Тёмная тема"
-          subtitle={mode === 'dark' ? 'Включена' : 'Выключена'}
-          onPress={toggle}
-          trailing={<Toggle value={mode === 'dark'} onChange={toggle} />}
+          title="IPv6"
+          subtitle="пропускать IPv6 через туннель"
+          trailing={
+            <Toggle
+              value={ipv6}
+              onChange={async next => {
+                setIpv6(next);
+                await call('ipv6_set', { enabled: next }).catch(() => undefined);
+              }}
+            />
+          }
+        />
+        <Row
+          title="Kill Switch"
+          subtitle={killSwitch ? 'включён в Android' : 'блокировать трафик без VPN'}
+          onPress={goKillSwitch}
+        />
+        <Row
+          title="Экономия батареи"
+          subtitle={batteryOk ? 'приложение не выгружается' : 'разрешите работу в фоне'}
+          onPress={async () => {
+            await call('request_battery_exemption').catch(() => undefined);
+            setBatteryOk(Boolean(await call<boolean>('battery_status').catch(() => false)));
+          }}
           last
         />
       </Card>
 
-      <SectionTitle>Поддержка</SectionTitle>
+      <SectionTitle>DNS</SectionTitle>
+      <Card style={{ padding: 16 }}>
+        <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17 }}>
+          Пусто — системный DNS. Можно указать свои через запятую, например 1.1.1.1, 8.8.8.8.
+          Сейчас: {dns || 'системный'}
+        </Text>
+        <Field label="Серверы DNS" value={dnsDraft} onChangeText={setDnsDraft} placeholder="1.1.1.1, 8.8.8.8" />
+        <PrimaryButton
+          label="Сохранить DNS"
+          tone="ghost"
+          onPress={async () => {
+            await call('dns_set', { value: dnsDraft.trim() }).catch(() => undefined);
+            setDns(dnsDraft.trim());
+            setNotice('DNS сохранён, применится при следующем подключении');
+          }}
+          style={{ marginTop: 12 }}
+        />
+      </Card>
+
+      <SectionTitle>Приложения</SectionTitle>
+      <Card>
+        <Row
+          icon="list"
+          title="Исключения"
+          subtitle="какие приложения идут мимо VPN"
+          onPress={() => push({ name: 'split' })}
+        />
+        <Row
+          icon="shield"
+          title="Поддержка"
+          subtitle="обращения и переписка"
+          onPress={() => push({ name: 'support' })}
+        />
+        <Row
+          icon="doc"
+          title="Журнал событий"
+          subtitle="диагностика подключений"
+          onPress={() => push({ name: 'logs' })}
+          last
+        />
+      </Card>
+
+      <SectionTitle>Внешний вид</SectionTitle>
+      <Card>
+        <Row
+          title="Тёмная тема"
+          subtitle={mode === 'dark' ? 'включена' : 'выключена'}
+          trailing={<Toggle value={mode === 'dark'} onChange={() => toggle()} />}
+          last
+        />
+      </Card>
+
+      <SectionTitle>Обновление</SectionTitle>
+      <Card>
+        <Row
+          title="Версия приложения"
+          subtitle={version || '—'}
+          trailing={
+            <Text style={{ color: theme.red, fontSize: 12, fontWeight: '700' }} onPress={runCheck}>
+              проверить
+            </Text>
+          }
+          onPress={runCheck}
+          last
+        />
+      </Card>
+
+      <SectionTitle>О приложении</SectionTitle>
       <Card>
         <Row
           icon="doc"
-          title="Написать в поддержку"
-          subtitle="Откроется почта с темой обращения"
-          onPress={() => call('open_support_email').catch(() => undefined)}
-        />
-        <Row
-          icon="doc"
           title="Политика конфиденциальности"
-          subtitle="Что мы храним и чего не храним"
+          subtitle="что мы храним и чего не храним"
           onPress={() => call('open_url', { url: PRIVACY_URL }).catch(() => undefined)}
         />
         <Row
-          icon="gear"
-          title="Обновление"
-          subtitle={update.available ? `доступна версия ${update.label}` : 'нажмите, чтобы проверить'}
-          onPress={runCheck}
+          icon="shield"
+          title="Написать в поддержку"
+          subtitle="alphavpn@bk.ru"
+          onPress={() => call('open_support_email').catch(() => undefined)}
           last
         />
       </Card>

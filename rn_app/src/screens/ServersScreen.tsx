@@ -1,69 +1,109 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
-import { useAccount, ServerLink } from '../data/account';
+import { ServerLink, useAccount } from '../data/account';
 import { describeServer, ServerEntry } from '../data/servers';
 import { call } from '../native';
-import { useTheme } from '../theme/ThemeProvider';
 import { RADIUS } from '../theme/theme';
+import { useTheme } from '../theme/ThemeProvider';
+import { Notice } from '../ui/field';
 import { Card, Row, Screen, SectionTitle, Title } from '../ui/kit';
 
 function ServerRow({
   server,
   selected,
+  favorite,
+  ping,
   busy,
   onSelect,
+  onFavorite,
+  onPing,
   last,
 }: {
   server: ServerEntry;
   selected: boolean;
+  favorite: boolean;
+  ping: number | null;
   busy: boolean;
   onSelect: () => void;
+  onFavorite: () => void;
+  onPing: () => void;
   last: boolean;
 }): React.JSX.Element {
   const { theme } = useTheme();
   const { code, title, subtitle } = describeServer(server.name);
   return (
-    <Row
-      last={last}
-      onPress={onSelect}
-      leading={
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 13,
+        paddingVertical: 13,
+        paddingHorizontal: 16,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: theme.line,
+      }}>
+      <View
+        style={{
+          width: 34,
+          height: 24,
+          borderRadius: RADIUS.flag,
+          backgroundColor: theme.card2,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}>
+        <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 }}>
+          {code}
+        </Text>
+      </View>
+
+      <Text
+        onPress={onSelect}
+        style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: '600' }}
+        numberOfLines={1}>
+        {title}
+        <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '400' }}>
+          {subtitle ? `\n${subtitle}` : ''}
+          {ping === -1 ? ' · проверяем…' : ping !== null ? ` · ${ping} мс` : ''}
+        </Text>
+      </Text>
+
+      <Text
+        onPress={onPing}
+        style={{ color: theme.muted, fontSize: 11.5, fontWeight: '600', paddingHorizontal: 4 }}>
+        пинг
+      </Text>
+
+      <Text
+        onPress={onFavorite}
+        style={{
+          color: favorite ? theme.red : theme.dim,
+          fontSize: 17,
+          lineHeight: 20,
+          paddingHorizontal: 2,
+        }}>
+        {favorite ? '★' : '☆'}
+      </Text>
+
+      {busy ? (
+        <ActivityIndicator size="small" color={theme.red} />
+      ) : (
         <View
+          onTouchEnd={onSelect}
           style={{
-            width: 34,
-            height: 24,
-            borderRadius: RADIUS.flag,
-            backgroundColor: theme.card2,
+            width: 16,
+            height: 16,
+            borderRadius: 8,
+            borderWidth: 1.6,
+            borderColor: selected ? theme.red : theme.dim,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
-          <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 }}>
-            {code}
-          </Text>
+          {selected ? (
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red }} />
+          ) : null}
         </View>
-      }
-      title={title}
-      subtitle={subtitle || 'сервер подписки'}
-      trailing={
-        busy ? (
-          <ActivityIndicator size="small" color={theme.red} />
-        ) : (
-          <View
-            style={{
-              width: 16,
-              height: 16,
-              borderRadius: 8,
-              borderWidth: 1.6,
-              borderColor: selected ? theme.red : theme.dim,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            {selected ? (
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red }} />
-            ) : null}
-          </View>
-        )
-      }
-    />
+      )}
+    </View>
   );
 }
 
@@ -71,35 +111,106 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
   const { theme } = useTheme();
   const { account, loading, error, reload } = useAccount();
   const list = servers ?? account.servers;
+
   const [query, setQuery] = useState('');
   const [current, setCurrent] = useState<string | null>(null);
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [pings, setPings] = useState<Record<string, number>>({});
   const [busyLink, setBusyLink] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
 
   useEffect(() => {
     call<string | null>('last_link')
       .then(link => setCurrent(link))
       .catch(() => undefined);
+    call<string[]>('favorites_get')
+      .then(items => setFavorites(items ?? []))
+      .catch(() => undefined);
   }, []);
 
   const connectTo = useCallback(async (server: ServerLink) => {
     setBusyLink(server.link);
+    setFailure(null);
     try {
       await call('connect', { link: server.link });
       setCurrent(server.link);
+      setNotice(`Подключаемся: ${describeServer(server.name).title}`);
     } catch (e) {
-      Alert.alert('Не удалось подключиться', e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      setFailure(message);
+      Alert.alert('Не удалось подключиться', message);
     } finally {
       setBusyLink(null);
     }
   }, []);
 
+  const pingOne = useCallback(async (server: ServerLink) => {
+    setPings(current => ({ ...current, [server.link]: -1 }));
+    try {
+      const ms = await call<number>('ping_server', { link: server.link });
+      setPings(current => ({ ...current, [server.link]: ms }));
+    } catch {
+      setPings(current => {
+        const next = { ...current };
+        delete next[server.link];
+        return next;
+      });
+      setFailure(`${describeServer(server.name).title}: не отвечает`);
+    }
+  }, []);
+
+  const toggleFavorite = useCallback(
+    async (link: string) => {
+      const next = favorites.includes(link)
+        ? favorites.filter(item => item !== link)
+        : [link, ...favorites];
+      setFavorites(next);
+      await call('favorites_set', { values: next }).catch(() => undefined);
+    },
+    [favorites],
+  );
+
+  const fastest = useCallback(async () => {
+    if (list.length === 0) {
+      return;
+    }
+    setAutoBusy(true);
+    setFailure(null);
+    setNotice('Проверяем узлы…');
+    const sample = list.slice(0, 8);
+    const results = await Promise.all(
+      sample.map(async server => {
+        try {
+          const ms = await call<number>('ping_server', { link: server.link });
+          setPings(current => ({ ...current, [server.link]: ms }));
+          return { server, ms };
+        } catch {
+          return { server, ms: Number.POSITIVE_INFINITY };
+        }
+      }),
+    );
+    const best = results.sort((a, b) => a.ms - b.ms)[0];
+    setAutoBusy(false);
+    if (!best || !Number.isFinite(best.ms)) {
+      setFailure('Ни один узел не ответил. Проверьте интернет.');
+      return;
+    }
+    await connectTo(best.server);
+  }, [connectTo, list]);
+
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return list;
-    }
-    return list.filter(server => server.name.toLowerCase().includes(needle));
-  }, [list, query]);
+    const filtered = needle
+      ? list.filter(server => server.name.toLowerCase().includes(needle))
+      : list;
+    return [...filtered].sort((a, b) => {
+      const aFav = favorites.includes(a.link) ? 0 : 1;
+      const bFav = favorites.includes(b.link) ? 0 : 1;
+      return aFav - bFav;
+    });
+  }, [favorites, list, query]);
 
   return (
     <Screen>
@@ -125,6 +236,19 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
         }}
       />
 
+      <Notice text={notice} tone="ok" />
+      <Notice text={failure} tone="error" />
+
+      <Card style={{ marginTop: 14 }}>
+        <Row
+          icon="globe"
+          title={autoBusy ? 'Ищем быстрейший узел…' : 'Подключиться к быстрейшему'}
+          subtitle="проверим отклик восьми узлов и выберем лучший"
+          onPress={autoBusy ? undefined : fastest}
+          last
+        />
+      </Card>
+
       <SectionTitle>Ваши узлы</SectionTitle>
       <Card>
         {loading && !servers ? (
@@ -146,8 +270,12 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
               key={`${server.name}-${index}`}
               server={server}
               selected={current === server.link}
+              favorite={favorites.includes(server.link)}
+              ping={pings[server.link] ?? null}
               busy={busyLink === server.link}
               onSelect={() => connectTo(server)}
+              onFavorite={() => toggleFavorite(server.link)}
+              onPing={() => pingOne(server)}
               last={index === visible.length - 1}
             />
           ))
@@ -155,7 +283,7 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
       </Card>
 
       <Text style={{ color: theme.muted, fontSize: 12, marginTop: 14, textAlign: 'center' }}>
-        Нажатие на узел переключает туннель на него
+        Нажатие на узел переключает туннель, звёздочка закрепляет наверху
       </Text>
     </Screen>
   );

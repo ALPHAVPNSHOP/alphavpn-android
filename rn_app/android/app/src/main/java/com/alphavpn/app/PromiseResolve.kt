@@ -13,8 +13,12 @@ internal fun Promise.resolveAny(value: Any?) {
         when (value) {
             is Map<*, *> -> Arguments.makeNativeMap(value as Map<String, Any?>)
             is List<*> -> Arguments.makeNativeArray(value)
+            is Set<*> -> Arguments.makeNativeArray(value.toList())
             is Array<*> -> Arguments.makeNativeArray(value.toList())
-            else -> value
+            // Байты и прочие типы JS не примет: отдаём строкой, а не роняем процесс.
+            is ByteArray -> android.util.Base64.encodeToString(value, android.util.Base64.NO_WRAP)
+            null, is String, is Number, is Boolean -> value
+            else -> value.toString()
         },
     )
 }

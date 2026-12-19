@@ -1,0 +1,202 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Text, View } from 'react-native';
+import { useAccount } from '../data/account';
+import { useNav } from '../nav';
+import { call } from '../native';
+import { useTheme } from '../theme/ThemeProvider';
+import { Field, Hint, Notice } from '../ui/field';
+import { Card, PrimaryButton, Row, Screen, SectionTitle, Tag, Title } from '../ui/kit';
+
+type Plan = {
+  id: string;
+  name: string;
+  days: number;
+  price: number;
+  description: string;
+  popular: boolean;
+};
+
+type Order = {
+  id?: string;
+  order_id?: string;
+  plan_name?: string;
+  amount?: string;
+  status?: string;
+  payment_url?: string;
+};
+
+type Payment = { order_id?: string; payment_url?: string; reused?: boolean };
+
+const PAID = ['paid', 'active', 'succeeded', 'provisioned'];
+
+export function PlansScreen(): React.JSX.Element {
+  const { theme } = useTheme();
+  const { pop } = useNav();
+  const { reload } = useAccount();
+
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [promo, setPromo] = useState('');
+  const [promoPercent, setPromoPercent] = useState(0);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const stopPolling = useCallback(() => {
+    if (timer.current) {
+      clearInterval(timer.current);
+      timer.current = null;
+    }
+  }, []);
+
+  useEffect(() => stopPolling, [stopPolling]);
+
+  useEffect(() => {
+    call<Plan[]>('plans')
+      .then(list => {
+        setPlans(list ?? []);
+        const popular = (list ?? []).find(plan => plan.popular) ?? (list ?? [])[0];
+        setSelected(popular ? popular.id : null);
+      })
+      .catch(e => setError(e instanceof Error ? e.message : String(e)));
+  }, []);
+
+  const run = useCallback(async (key: string, action: () => Promise<void>) => {
+    setBusy(key);
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  const checkPromo = () =>
+    run('promo', async () => {
+      const result = await call<{ valid: boolean; percent: number; reason: string }>('promo_check', {
+        code: promo.trim(),
+      });
+      if (result?.valid) {
+        setPromoPercent(result.percent);
+        setNotice(`Промокод принят: скидка ${result.percent}%`);
+      } else {
+        setPromoPercent(0);
+        setError(result?.reason || 'Промокод не подошёл');
+      }
+    });
+
+  const watchOrder = useCallback(
+    (orderId: string) => {
+      stopPolling();
+      const startedAt = Date.now();
+      timer.current = setInterval(async () => {
+        try {
+          const order = await call<Order>('check_order', { order_id: orderId });
+          const status = (order?.status ?? '').toLowerCase();
+          if (PAID.includes(status)) {
+            stopPolling();
+            await reload(true);
+            setNotice('Оплата прошла, подписка активна. Можно подключаться.');
+          } else if (['cancelled', 'failed', 'refunded'].includes(status)) {
+            stopPolling();
+            setError(`Заказ ${status === 'cancelled' ? 'отменён' : 'не прошёл'}. Попробуйте ещё раз.`);
+          } else if (Date.now() - startedAt > 180000) {
+            stopPolling();
+            setNotice('Платёж ещё обрабатывается. Вернитесь в раздел «Аккаунт» через пару минут.');
+          }
+        } catch {
+          // сеть отвалилась — продолжаем ждать
+        }
+      }, 3000);
+    },
+    [reload, stopPolling],
+  );
+
+  const buy = () =>
+    run('buy', async () => {
+      if (!selected) {
+        throw new Error('Выберите тариф');
+      }
+      const order = await call<Order>('create_order', {
+        plan_id: selected,
+        promo: promoPercent > 0 ? promo.trim().toUpperCase() : '',
+      });
+      const orderId = order?.order_id || order?.id || '';
+      if (!orderId) {
+        throw new Error('Сервер не вернул номер заказа');
+      }
+      const payment = await call<Payment>('pay_order', { order_id: orderId });
+      const url = payment?.payment_url || order?.payment_url || '';
+      if (url) {
+        await call('open_payment', { url });
+        setNotice('Открыли страницу оплаты в браузере. Вернитесь сюда после оплаты — статус обновится сам.');
+        watchOrder(orderId);
+      } else {
+        setNotice('Заказ создан, ссылка на оплату не пришла. Откройте личный кабинет и оплатите там.');
+      }
+    });
+
+  return (
+    <Screen>
+      <View style={{ paddingTop: 10 }}>
+        <Title>Подписка</Title>
+      </View>
+
+      <Notice text={notice} tone="ok" />
+      <Notice text={error} tone="error" />
+
+      <SectionTitle>Тарифы</SectionTitle>
+      <Card>
+        {plans.length === 0 ? (
+          <Row last title="Загружаем тарифы" subtitle="если пусто — проверьте связь" />
+        ) : (
+          plans.map((plan, index) => {
+            const active = plan.id === selected;
+            return (
+              <Row
+                key={plan.id}
+                last={index === plans.length - 1}
+                onPress={() => setSelected(plan.id)}
+                title={`${plan.name}${plan.days ? ` · ${plan.days} дн` : ''}`}
+                subtitle={plan.description || (plan.popular ? 'выбор большинства' : '')}
+                trailing={
+                  <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                    <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
+                      {plan.price} ₽
+                    </Text>
+                    {active ? <Tag label="выбран" /> : plan.popular ? <Tag label="хит" tone="grey" /> : null}
+                  </View>
+                }
+              />
+            );
+          })
+        )}
+      </Card>
+
+      <SectionTitle>Промокод</SectionTitle>
+      <Field label="Код" value={promo} onChangeText={setPromo} placeholder="например WINTER" />
+      <PrimaryButton
+        label={busy === 'promo' ? 'Проверяем…' : 'Применить промокод'}
+        tone="ghost"
+        onPress={busy ? undefined : checkPromo}
+        style={{ marginTop: 12 }}
+      />
+
+      <PrimaryButton
+        label={busy === 'buy' ? 'Создаём заказ…' : 'Перейти к оплате'}
+        onPress={busy ? undefined : buy}
+        style={{ marginTop: 20 }}
+      />
+      <Hint>
+        Оплата открывается в браузере. После неё вернитесь в приложение: статус заказа проверяется
+        автоматически, подписка включится сама.
+      </Hint>
+
+      <PrimaryButton label="Назад" tone="ghost" onPress={pop} style={{ marginTop: 16 }} />
+    </Screen>
+  );
+}

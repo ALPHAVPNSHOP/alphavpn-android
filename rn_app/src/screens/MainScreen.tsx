@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useAccount } from '../data/account';
+import { useNav } from '../nav';
 import { describeServer } from '../data/servers';
 import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
@@ -14,20 +15,38 @@ type Props = {
   questCount: number;
   onOpenQuests: () => void;
   onOpenServers: () => void;
-  onOpenSettings: () => void;
 };
 
 export function MainScreen({
   questCount,
   onOpenQuests,
   onOpenServers,
-  onOpenSettings,
 }: Props): React.JSX.Element {
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const { status, busy, error, traffic, toggle } = useVpn();
   const { account } = useAccount();
+  const { push } = useNav();
   const [currentLink, setCurrentLink] = useState<string | null>(null);
+  const [exitIp, setExitIp] = useState('');
+
+  useEffect(() => {
+    if (status !== 'on') {
+      setExitIp('');
+      return;
+    }
+    let alive = true;
+    const read = () =>
+      call<string>('exit_ip')
+        .then(ip => alive && setExitIp(ip || ''))
+        .catch(() => undefined);
+    read();
+    const timer = setInterval(read, 10000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [status]);
 
   useEffect(() => {
     call<string | null>('last_link')
@@ -47,7 +66,9 @@ export function MainScreen({
   const tag = connected ? 'Защищено' : status === 'connecting' ? 'Подключение' : 'Не защищено';
   const action = connected ? 'Отключить' : status === 'connecting' ? 'Подождите' : 'Подключить';
   const sub = connected
-    ? formatDuration(elapsed)
+    ? exitIp
+      ? `выход: ${exitIp}`
+      : formatDuration(elapsed)
     : status === 'connecting'
       ? 'проверка туннеля'
       : 'бесплатная';
@@ -268,16 +289,22 @@ export function MainScreen({
 
       <Card style={{ marginBottom: 12 }}>
         <Row
-          icon="shield"
-          title="Расширенные функции"
-          subtitle="Раздельное туннелирование, Kill Switch"
-          onPress={onOpenSettings}
+          icon="device"
+          title={account.email || 'Аккаунт и подписка'}
+          subtitle={account.access || 'войти, продлить, посмотреть устройства'}
+          onPress={() => push({ name: 'account' })}
         />
         <Row
           icon="list"
           title="Исключения"
-          subtitle="Какие приложения идут напрямую"
-          onPress={onOpenSettings}
+          subtitle="какие приложения идут напрямую"
+          onPress={() => push({ name: 'split' })}
+        />
+        <Row
+          icon="shield"
+          title="Поддержка"
+          subtitle="обращения и переписка"
+          onPress={() => push({ name: 'support' })}
           last
         />
       </Card>

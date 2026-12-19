@@ -1,7 +1,10 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StatusBar, Text, View } from 'react-native';
+import { AppState, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { call } from './src/native';
+import { useAccount } from './src/data/account';
+import { NavProvider, useNav } from './src/nav';
+import { Routes } from './src/nav/Routes';
+import { call, onEvent } from './src/native';
 import { MainScreen } from './src/screens/MainScreen';
 import { QuestsScreen } from './src/screens/QuestsScreen';
 import { ServersScreen } from './src/screens/ServersScreen';
@@ -23,6 +26,8 @@ const TABS: { id: Tab; label: string; icon: IconName }[] = [
 function Root(): React.JSX.Element {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { stack, push } = useNav();
+  const { reload: reloadAccount } = useAccount();
   const [tab, setTab] = useState<Tab>('main');
   const [questCount, setQuestCount] = useState(0);
 
@@ -39,7 +44,45 @@ function Root(): React.JSX.Element {
     call('request_notification_permission').catch(() => undefined);
     call('ads_init').catch(() => undefined);
     refreshQuests();
-  }, [refreshQuests]);
+
+    // Первый запуск: короткое знакомство. Гость по ссылке получает пригласившего.
+    call<boolean>('onboarding_seen')
+      .then(seen => {
+        if (!seen) {
+          push({ name: 'onboarding' });
+        }
+      })
+      .catch(() => undefined);
+    call<string>('take_ref_code')
+      .then(code => {
+        if (code) {
+          return call('referral_apply', { code });
+        }
+        return undefined;
+      })
+      .catch(() => undefined);
+  }, [push, refreshQuests]);
+
+  useEffect(
+    () =>
+      onEvent(event => {
+        if (event.importedSubscription || event.inviteCode) {
+          refreshQuests();
+        }
+      }),
+    [refreshQuests],
+  );
+
+  // Возврат из браузера после оплаты и переход по ссылке: подписка могла измениться.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        reloadAccount(true);
+        refreshQuests();
+      }
+    });
+    return () => subscription.remove();
+  }, [reloadAccount, refreshQuests]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
@@ -52,7 +95,6 @@ function Root(): React.JSX.Element {
               questCount={questCount}
               onOpenQuests={() => setTab('quests')}
               onOpenServers={() => setTab('servers')}
-              onOpenSettings={() => setTab('settings')}
             />
           </ScreenBoundary>
         ) : null}
@@ -121,6 +163,8 @@ function Root(): React.JSX.Element {
           );
         })}
       </View>
+
+      <Routes stack={stack} />
     </View>
   );
 }
@@ -129,9 +173,11 @@ export default function App(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <UpdateProvider>
-          <Root />
-        </UpdateProvider>
+        <NavProvider>
+          <UpdateProvider>
+            <Root />
+          </UpdateProvider>
+        </NavProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
