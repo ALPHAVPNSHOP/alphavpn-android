@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070a">
+<title>AlphaVPN — техно</title>
+<style>
+  :root{
+    --bg:#05070a; --line:#1b2430; --text:#e8f0f8; --muted:#6b7a8c; --dim:#3d4a59;
+    --cyan:#00e5ff; --lime:#a8ff3e; --magenta:#ff2e88; --amber:#ffb020;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Roboto Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:#000;color:var(--text);font-family:var(--mono);
+       display:flex;justify-content:center;align-items:center;min-height:100dvh}
+  .phone{position:relative;width:100%;max-width:430px;height:100dvh;max-height:932px;
+    background:radial-gradient(120% 60% at 50% -10%,#0b1a24 0%,transparent 60%),
+               radial-gradient(80% 50% at 50% 110%,#101a12 0%,transparent 55%),var(--bg);
+    overflow:hidden;display:flex;flex-direction:column;
+    border-left:1px solid #0e1620;border-right:1px solid #0e1620}
+  .grid{position:absolute;inset:0;pointer-events:none;opacity:.5;
+    background-image:linear-gradient(to right,rgba(0,229,255,.045) 1px,transparent 1px),
+                     linear-gradient(to bottom,rgba(0,229,255,.045) 1px,transparent 1px);
+    background-size:34px 34px;
+    -webkit-mask-image:radial-gradient(75% 60% at 50% 40%,#000 30%,transparent 100%);
+    mask-image:radial-gradient(75% 60% at 50% 40%,#000 30%,transparent 100%)}
+  header{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 16px) 18px 8px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .brand b{font-size:13px;letter-spacing:.22em;font-weight:700}
+  .brand span{color:var(--dim);font-size:10px;letter-spacing:.14em}
+  .led{display:flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.16em;color:var(--muted)}
+  .led i{width:6px;height:6px;border-radius:50%;background:var(--dim);transition:.3s}
+  .led.on i{background:var(--lime);box-shadow:0 0 10px var(--lime)}
+  .led.warn i{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+  main{position:relative;z-index:2;flex:1;overflow:hidden}
+  .screen{position:absolute;inset:0;padding:0 18px 12px;overflow-y:auto;scrollbar-width:none;
+    opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .22s,transform .22s}
+  .screen::-webkit-scrollbar{display:none}
+  .screen.active{opacity:1;transform:none;pointer-events:auto}
+  .hero{display:flex;flex-direction:column;align-items:center;justify-content:space-between;min-height:100%;padding:6px 0 4px}
+  .dial{position:relative;width:min(300px,80vw);height:min(300px,80vw);margin-top:4px}
+  .dial > svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .ring-track{fill:none;stroke:#121b25;stroke-width:2}
+  .ring-dash{fill:none;stroke:#1d2a38;stroke-width:2;stroke-dasharray:1 7;stroke-linecap:round}
+  .ring-live{fill:none;stroke:var(--cyan);stroke-width:2.5;stroke-linecap:round;
+    stroke-dasharray:340;stroke-dashoffset:340;transition:stroke-dashoffset .6s ease}
+  .spin{transform-origin:50% 50%;animation:spin 9s linear infinite;animation-play-state:paused}
+  .spin.rev{animation-direction:reverse;animation-duration:14s}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .dial-core{position:absolute;inset:44px;border-radius:50%;
+    background:radial-gradient(circle at 50% 35%,#0f1a24,#070b10 70%);border:1px solid var(--line);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:.35s}
+  .dial-btn{position:absolute;inset:0;border:0;background:none;cursor:pointer;border-radius:50%}
+  .state{font-size:10px;letter-spacing:.28em;color:var(--muted);text-transform:uppercase}
+  .timer{font-size:38px;font-weight:600;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1}
+  .node{font-size:10px;letter-spacing:.1em;color:var(--dim);max-width:150px;text-align:center;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .power{width:44px;height:44px;margin-top:4px;flex:none}
+  .power path{fill:none;stroke:var(--cyan);stroke-width:2.2;stroke-linecap:round;transition:.3s}
+  .phone.on .dial-core{border-color:rgba(168,255,62,.45);
+    box-shadow:0 0 40px rgba(168,255,62,.10),inset 0 0 30px rgba(168,255,62,.05)}
+  .phone.on .ring-live{stroke:var(--lime)}
+  .phone.on .power path{stroke:var(--lime)}
+  .phone.on .state{color:var(--lime)}
+  .phone.on .timer{text-shadow:0 0 22px rgba(168,255,62,.35)}
+  .phone.busy .state{color:var(--amber)}
+  .phone.busy .ring-live{stroke:var(--amber)}
+  .phone.busy .spin{animation-play-state:running}
+  .chips{display:flex;gap:8px;margin-top:22px;flex-wrap:wrap;justify-content:center}
+  .chip{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:6px 11px;background:rgba(10,15,21,.7)}
+  .chip b{color:var(--text);font-weight:600}
+  .chip.ok{color:var(--lime);border-color:rgba(168,255,62,.3)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px;width:100%}
+  .stat{background:linear-gradient(180deg,rgba(13,20,28,.9),rgba(8,12,17,.9));
+    border:1px solid var(--line);border-radius:14px;padding:12px 13px}
+  .stat span{display:block;font-size:9px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+  .stat b{display:block;margin-top:6px;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}
+  .stat b small{font-size:11px;color:var(--muted);font-weight:400;margin-left:3px}
+  .graph{margin-top:10px;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    background:linear-gradient(180deg,rgba(10,16,22,.95),rgba(6,9,13,.95));position:relative;width:100%}
+  .graph svg{display:block;width:100%;height:112px}
+  .graph .lbl{position:absolute;top:9px;left:12px;font-size:9px;letter-spacing:.18em;color:var(--dim)}
+  .graph .val{position:absolute;top:7px;right:12px;font-size:11px;color:var(--cyan);font-variant-numeric:tabular-nums}
+  .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;width:100%}
+  .quick button{background:rgba(10,15,21,.8);border:1px solid var(--line);border-radius:13px;
+    padding:11px 6px;display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer;
+    color:var(--muted);font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;text-transform:uppercase}
+  .quick button svg{width:17px;height:17px;fill:none;stroke:var(--cyan);stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+  .h{display:flex;align-items:baseline;justify-content:space-between;margin:14px 0 10px}
+  .h h2{margin:0;font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  .h span{font-size:10px;color:var(--dim)}
+  .card{background:linear-gradient(180deg,rgba(13,20,28,.92),rgba(8,12,17,.92));
+    border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+  .row{display:flex;align-items:center;gap:12px}
+  .row + .row{margin-top:12px;padding-top:12px;border-top:1px solid rgba(27,36,48,.7)}
+  .grow{flex:1;min-width:0}
+  .name{font-size:13px;font-weight:600;letter-spacing:.02em}
+  .sub{font-size:10px;color:var(--dim);letter-spacing:.06em;margin-top:3px}
+  .bars{display:flex;gap:2px;align-items:flex-end;height:14px}
+  .bars i{width:3px;background:var(--line);border-radius:1px}
+  .bars i:nth-child(1){height:5px}.bars i:nth-child(2){height:8px}
+  .bars i:nth-child(3){height:11px}.bars i:nth-child(4){height:14px}
+  .bars[data-l="4"] i{background:var(--lime)}
+  .bars[data-l="3"] i:nth-child(-n+3){background:var(--cyan)}
+  .bars[data-l="2"] i:nth-child(-n+2){background:var(--amber)}
+  .bars[data-l="1"] i:nth-child(1){background:var(--magenta)}
+  .ping{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:46px;text-align:right}
+  .tag{font-size:9px;letter-spacing:.14em;padding:3px 7px;border-radius:5px;text-transform:uppercase}
+  .tag.best{color:#05070a;background:var(--lime);font-weight:700}
+  .tag.pro{color:var(--cyan);border:1px solid rgba(0,229,255,.35)}
+  .btn{display:block;width:100%;border:0;border-radius:13px;padding:14px;cursor:pointer;
+    font-family:var(--mono);font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:700;
+    color:#05070a;background:linear-gradient(180deg,#b9ff5c,#96e82f);box-shadow:0 0 24px rgba(168,255,62,.22)}
+  .btn.ghost{background:transparent;color:var(--cyan);border:1px solid rgba(0,229,255,.35);box-shadow:none}
+  .quest{display:flex;gap:12px;align-items:flex-start}
+  .quest .ico{width:36px;height:36px;border-radius:10px;border:1px solid rgba(0,229,255,.25);
+    display:grid;place-items:center;color:var(--cyan);background:rgba(0,229,255,.06);flex:none}
+  .quest .rw{font-size:11px;color:var(--lime);margin-top:4px;letter-spacing:.06em}
+  .plan{position:relative;overflow:hidden}
+  .plan:before{content:"";position:absolute;inset:-1px;border-radius:16px;padding:1px;
+    background:linear-gradient(135deg,rgba(0,229,255,.55),rgba(168,255,62,.25) 45%,transparent 70%);
+    -webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);
+    -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+  .days{font-size:34px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1}
+  .days small{font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
+  .meter{height:4px;border-radius:2px;background:#101820;margin-top:12px;overflow:hidden}
+  .meter i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan),var(--lime));border-radius:2px}
+  nav{position:relative;z-index:3;display:flex;justify-content:space-around;align-items:center;
+    padding:10px 6px calc(env(safe-area-inset-bottom) + 10px);
+    background:linear-gradient(180deg,rgba(5,7,10,0),rgba(5,7,10,.92) 40%);
+    border-top:1px solid rgba(27,36,48,.8)}
+  nav button{background:none;border:0;color:var(--dim);display:flex;flex-direction:column;align-items:center;
+    gap:5px;font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;padding:6px 10px;cursor:pointer;transition:.2s}
+  nav button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.6;
+    stroke-linecap:round;stroke-linejoin:round}
+  nav button.on{color:var(--cyan)}
+  nav button.on svg{filter:drop-shadow(0 0 6px rgba(0,229,255,.55))}
+  .toast{position:absolute;left:18px;right:18px;bottom:96px;z-index:5;background:#0c141c;
+    border:1px solid var(--line);border-left:2px solid var(--cyan);border-radius:10px;padding:11px 13px;
+    font-size:11px;color:var(--text);opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <div class="grid"></div>
+
+  <header>
+    <div class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10V6l8-4z" fill="none" stroke="#00e5ff" stroke-width="1.6"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8" fill="none" stroke="#a8ff3e" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <div><b>ALPHAVPN</b><br><span>build 4.0 rn</span></div>
+    </div>
+    <div class="led" id="led"><i></i><span id="ledText">OFFLINE</span></div>
+  </header>
+
+  <main>
+    <section class="screen active" id="s-home">
+      <div class="hero">
+        <div class="dial">
+          <svg viewBox="0 0 286 286">
+            <circle class="ring-track" cx="143" cy="143" r="132"/>
+            <circle class="ring-dash" cx="143" cy="143" r="120"/>
+            <g class="spin"><circle class="ring-live" cx="143" cy="143" r="108" transform="rotate(-90 143 143)"/></g>
+            <g class="spin rev"><circle class="ring-dash" cx="143" cy="143" r="96" stroke-dasharray="2 12"/></g>
+            <g id="ticks"></g>
+          </svg>
+          <div class="dial-core">
+            <span class="state" id="stateText">НЕ ПОДКЛЮЧЕНО</span>
+            <span class="timer" id="timer">00:00:00</span>
+            <span class="node" id="nodeName">сервер не выбран</span>
+            <svg class="power" viewBox="0 0 24 24"><path d="M12 3v9"/><path d="M6.3 6.5a8 8 0 1 0 11.4 0"/></svg>
+          </div>
+          <button class="dial-btn" id="connect" aria-label="Подключить"></button>
+        </div>
+
+        <div class="chips">
+          <span class="chip">протокол <b>VLESS</b></span>
+          <span class="chip">ping <b id="pingChip">—</b></span>
+          <span class="chip" id="exitChip">IP виден</span>
+        </div>
+
+        <div class="stats">
+          <div class="stat"><span>скачано</span><b id="down">0<small>МБ</small></b></div>
+          <div class="stat"><span>отдано</span><b id="up">0<small>МБ</small></b></div>
+        </div>
+
+        <div class="graph">
+          <span class="lbl">ТРАФИК</span>
+          <span class="val" id="speed">0.0 КБ/с</span>
+          <svg id="chart" viewBox="0 0 400 104" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#00e5ff" stop-opacity=".38"/>
+                <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path id="area" fill="url(#fill)" d=""/>
+            <path id="line" fill="none" stroke="#00e5ff" stroke-width="1.8" d=""/>
+          </svg>
+        </div>
+
+        <div class="quick">
+          <button id="q-split">
+            <svg viewBox="0 0 24 24"><path d="M6 4v6a4 4 0 0 0 4 4h8"/><path d="M14 10l4 4-4 4"/><path d="M6 20v-3"/></svg>
+            РАЗДЕЛЬНО
+          </button>
+          <button id="q-ping">
+            <svg viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+            ПРОБА
+          </button>
+          <button id="q-support">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4z"/></svg>
+            ПОДДЕРЖКА
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-servers">
+      <div class="h"><h2>Серверы</h2><span id="srvCount">5 узлов</span></div>
+      <div id="srvList"></div>
+    </section>
+
+    <section class="screen" id="s-quests">
+      <div class="h"><h2>Квесты</h2><span>награда за ролик</span></div>
+      <div class="card">
+        <div class="quest">
+          <div class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v12H5z"/><path d="M10 20h4"/></svg></div>
+          <div class="grow">
+            <div class="name">Посмотреть ролик</div>
+            <div class="sub">Start.io · до 30 секунд</div>
+            <div class="rw">+1 день подписки</div>
+          </div>
+        </div>
+        <div style="margin-top:14px"><button class="btn" id="watch">Смотреть</button></div>
+      </div>
+      <div class="card">
+        <div class="quest">
+          <div class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+          <div class="grow">
+            <div class="name">Ежедневный вход</div>
+            <div class="sub">отмечается автоматически</div>
+            <div class="rw">+50 МБ трафика</div>
+          </div>
+          <span class="tag pro">готово</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="quest">
+          <div class="ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12l5 5L20 6"/></svg></div>
+          <div class="grow">
+            <div class="name">Пригласить друга</div>
+            <div class="sub">код alphavpn://ref</div>
+            <div class="rw">+7 дней за друга</div>
+          </div>
+        </div>
+        <div style="margin-top:14px"><button class="btn ghost" id="invite">Скопировать ссылку</button></div>
+      </div>
+    </section>
+
+    <section class="screen" id="s-account">
+      <div class="h"><h2>Подписка</h2><span>тариф PRO</span></div>
+      <div class="card plan">
+        <div class="row" style="align-items:flex-end">
+          <div class="grow">
+            <div class="sub">осталось</div>
+            <div class="days">18<small>дней</small></div>
+          </div>
+          <span class="tag pro">активна</span>
+        </div>
+        <div class="meter"><i style="width:64%"></i></div>
+        <div class="sub" style="margin-top:10px">до 03.01.2027 · 5 устройств</div>
+      </div>
+      <div class="h"><h2>Устройства</h2><span>2 из 5</span></div>
+      <div class="card">
+        <div class="row"><div class="grow"><div class="name">Pixel 8 Pro</div><div class="sub">это устройство · Android 15</div></div><span class="tag pro">online</span></div>
+        <div class="row"><div class="grow"><div class="name">MacBook Air</div><div class="sub">был 2 часа назад</div></div><span class="ping">—</span></div>
+      </div>
+      <div class="h"><h2>Настройки</h2></div>
+      <div class="card">
+        <div class="row"><div class="grow"><div class="name">Раздельное туннелирование</div><div class="sub">3 приложения в обход VPN</div></div><span class="ping">›</span></div>
+        <div class="row"><div class="grow"><div class="name">Автоподключение</div><div class="sub">при старте системы</div></div><span class="ping">вкл</span></div>
+        <div class="row"><div class="grow"><div class="name">Диагностика</div><div class="sub">логи и проверка узлов</div></div><span class="ping">›</span></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <nav>
+    <button class="on" data-go="s-home">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/></svg>ГЛАВНАЯ</button>
+    <button data-go="s-servers">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></svg>СЕРВЕРЫ</button>
+    <button data-go="s-quests">
+      <svg viewBox="0 0 24 24"><path d="M5 4h14v12H5z"/><path d="M10 20h4M9 8h6M9 12h4"/></svg>КВЕСТЫ</button>
+    <button data-go="s-account">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5S18.3 16.4 19.5 20"/></svg>АККАУНТ</button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

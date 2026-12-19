@@ -28,6 +28,7 @@ class VpnBridge(private val host: Host) {
     }
 
     private val ctx: Context get() = host.ctx
+    private val ads = AdsBridge(host)
     private var pendingConfig: String? = null
 
     fun call(method: String, args: Map<String, Any?>, promise: Promise) {
@@ -108,7 +109,11 @@ class VpnBridge(private val host: Host) {
     } catch (e: Exception) { host.runOnUi { promise.reject3("LOGIN", e.message, null) } }
 }.start()
 "account_identity" -> promise.resolve(NativeApi.accountIdentity(ctx))
-"ads_available" -> promise.resolve(startAppAppId().isNotEmpty())
+"ads_available" -> promise.resolve(ads.available())
+"ads_init" -> { ads.init(); promise.resolve(ads.available()) }
+"ads_load_rewarded" -> ads.loadRewarded(promise)
+"ads_show_rewarded" -> ads.showRewarded(promise)
+"ads_ready" -> promise.resolve(ads.isReady())
 "quests_list" -> Thread {
     try {
         val value = NativeApi.quests(ctx)

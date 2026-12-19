@@ -175,3 +175,11 @@ SMTP из настроек. Telegram в коде подключён, но с э�
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
 - Deep link `alphavpn://` объявлен в манифесте; разбор — `VpnBridge.handleDeepLink`,
   из JS вызывается как `handle_deep_link` с `{url}`.
+
+## Реклама в клиенте
+
+Start.io (`com.startapp:inapp-sdk:5.5.2`) — только ролик за вознаграждение по кнопке
+пользователя, квесты. Splash и return-ads выключены в манифесте (`RETURN_ADS_ENABLED=false`),
+App ID `211383286` лежит там же как `com.startapp.sdk.APPLICATION_ID`.
+Мост: `ads_init`, `ads_available`, `ads_load_rewarded`, `ads_show_rewarded`, `ads_ready`;
+награда подтверждается событием `adEvent: completed` из `VideoListener.onVideoCompleted`.
