@@ -182,6 +182,14 @@ SMTP из настроек. Telegram в коде подключён, но с э�
   поэтому нужна зависимость `androidx.security:security-crypto`.
 - В RN 0.89 `getCurrentActivity()` у модуля `protected` — активность берём как
   `reactContext.currentActivity`.
+- `versionCode` RN-сборки — `1000 + номер запуска workflow`. Без смещения APK получал
+  код 3 и не вставал поверх Flutter-сборки (у неё код равен номеру запуска `build.yml`,
+  сейчас 87–91): Android отказывает в установке более старой версии.
+- Проверка обновлений — `src/update/`: манифест `https://alphavpnshop.ru/download/version.json`
+  и `app-config.json`, сравнение с `app_version`, выбор 32-битного файла по ABI,
+  предзагрузка через `update_prefetch`, установка через `update_install`.
+  Прогресс приходит событием `updateEvent`. Манифест публикуется отдельно от CI,
+  поэтому новая сборка в манифест сама не попадает.
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
 - Deep link `alphavpn://` объявлен в манифесте; разбор — `VpnBridge.handleDeepLink`,
   из JS вызывается как `handle_deep_link` с `{url}`.

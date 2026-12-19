@@ -10,6 +10,7 @@ import { QuestsScreen } from '../src/screens/QuestsScreen';
 import { ServersScreen } from '../src/screens/ServersScreen';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
+import { UpdateProvider } from '../src/update/UpdateProvider';
 
 const noop = () => undefined;
 const mounted: ReactTestRenderer.ReactTestRenderer[] = [];
@@ -29,7 +30,9 @@ async function mount(element: React.ReactElement): Promise<ReactTestRenderer.Rea
   let renderer!: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(
-      <ThemeProvider>{element}</ThemeProvider>,
+      <ThemeProvider>
+        <UpdateProvider>{element}</UpdateProvider>
+      </ThemeProvider>,
     );
   });
   mounted.push(renderer);

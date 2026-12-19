@@ -7,6 +7,7 @@ import { QuestsScreen } from './src/screens/QuestsScreen';
 import { ServersScreen } from './src/screens/ServersScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
+import { UpdateProvider } from './src/update/UpdateProvider';
 import { Icon, IconName } from './src/ui/kit';
 
 type Tab = 'main' | 'servers' | 'quests' | 'settings';
@@ -113,7 +114,9 @@ export default function App(): React.JSX.Element {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <Root />
+        <UpdateProvider>
+          <Root />
+        </UpdateProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

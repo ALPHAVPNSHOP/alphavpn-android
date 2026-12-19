@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
+import { useUpdate } from '../update/UpdateProvider';
 import { DISPLAY_FONT, RADIUS } from '../theme/theme';
 import { Bar, Card, Icon, Row, Screen, SectionTitle, Toggle } from '../ui/kit';
 
@@ -9,6 +10,7 @@ const PRIVACY_URL = 'https://alphavpn.pro/privacy';
 
 export function SettingsScreen(): React.JSX.Element {
   const { theme, mode, toggle } = useTheme();
+  const update = useUpdate();
   const [version, setVersion] = useState('');
   const [killSwitch, setKillSwitch] = useState(false);
   const [devices, setDevices] = useState<{ total: number; limit: number } | null>(null);
@@ -203,6 +205,12 @@ export function SettingsScreen(): React.JSX.Element {
           title="Политика конфиденциальности"
           subtitle="Что мы храним и чего не храним"
           onPress={() => call('open_url', { url: PRIVACY_URL }).catch(() => undefined)}
+        />
+        <Row
+          icon="gear"
+          title="Обновление"
+          subtitle={update.available ? `доступна версия ${update.label}` : 'проверить вручную'}
+          onPress={() => update.check().catch(() => undefined)}
           last
         />
       </Card>

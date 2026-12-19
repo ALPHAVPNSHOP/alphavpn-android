@@ -1,0 +1,74 @@
+export const VERSION_URL = 'https://alphavpnshop.ru/download/version.json';
+export const CONFIG_URL = 'https://alphavpnshop.ru/download/app-config.json';
+
+export type VersionManifest = {
+  version?: string;
+  versionCode?: number;
+  url?: string;
+  sha256?: string;
+  url32?: string;
+  sha256_32?: string;
+  size?: number;
+  size32?: number;
+  notes?: string;
+  requiredUpdate?: boolean;
+};
+
+export type AppConfig = {
+  minVersionCode?: number;
+  maintenance?: boolean;
+  maintenanceMessage?: string;
+};
+
+export type UpdateTarget = { url: string; sha256: string; size: number };
+
+/** 32-битным телефонам нужен отдельный APK: сборка делится по ABI. */
+export function is32Bit(abi: string): boolean {
+  const value = abi.toLowerCase();
+  return value.includes('v7a') || value.includes('armeabi') || value.includes('x86');
+}
+
+export function pickTarget(manifest: VersionManifest, abi: string): UpdateTarget | null {
+  const use32 = is32Bit(abi);
+  const url = use32 && manifest.url32 ? manifest.url32 : manifest.url;
+  if (!url) {
+    return null;
+  }
+  const sha256 = (use32 ? manifest.sha256_32 : manifest.sha256) ?? '';
+  const size = (use32 ? manifest.size32 : manifest.size) ?? 0;
+  return { url, sha256, size };
+}
+
+export function updateState(
+  currentCode: number,
+  manifest: VersionManifest | null,
+  config: AppConfig | null,
+): { available: boolean; required: boolean } {
+  const latest = manifest?.versionCode ?? 0;
+  const minCode = config?.minVersionCode ?? 0;
+  const available = latest > 0 && currentCode > 0 && latest > currentCode;
+  return {
+    available,
+    required: available && (manifest?.requiredUpdate === true || (minCode > 0 && currentCode < minCode)),
+  };
+}
+
+export function formatSize(bytes: number): string {
+  if (bytes <= 0) {
+    return '';
+  }
+  const mb = bytes / 1024 ** 2;
+  return `${mb.toFixed(mb < 10 ? 1 : 0).replace('.', ',')} МБ`;
+}
+
+export async function fetchJson<T>(url: string): Promise<T | null> {
+  try {
+    const response = await fetch(url);
+    if (!response.ok) {
+      return null;
+    }
+    return (await response.json()) as T;
+  } catch {
+    return null;
+  }
+}
