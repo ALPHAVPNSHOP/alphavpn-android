@@ -18,7 +18,8 @@ export function SettingsScreen(): React.JSX.Element {
 
   const refresh = useCallback(async () => {
     try {
-      setVersion(String(await call('app_version')));
+      const info = await call<{ code?: number; name?: string }>('app_version');
+      setVersion([info?.name, info?.code ? `(${info.code})` : null].filter(Boolean).join(' '));
     } catch {}
     try {
       const state = await call<{ enabled?: boolean }>('kill_switch_status');
@@ -53,6 +54,20 @@ export function SettingsScreen(): React.JSX.Element {
       Alert.alert('Kill Switch', e instanceof Error ? e.message : String(e));
     }
   }, []);
+
+  const runCheck = useCallback(async () => {
+    const result = await update.checkNow();
+    if (result.error) {
+      Alert.alert('Обновление', `Не удалось проверить: ${result.error}`);
+    } else if (result.available) {
+      Alert.alert('Обновление', `Доступна версия ${result.label}. Обновить сейчас?`, [
+        { text: 'Позже', style: 'cancel' },
+        { text: 'Обновить', onPress: () => update.open() },
+      ]);
+    } else {
+      Alert.alert('Обновление', `Установлена последняя версия${version ? ` ${version}` : ''}`);
+    }
+  }, [update, version]);
 
   const deviceLabel = devices ? `${devices.total}/${devices.limit}` : '—';
   const devicesShare = devices && devices.limit > 0 ? devices.total / devices.limit : 0;
@@ -132,17 +147,11 @@ export function SettingsScreen(): React.JSX.Element {
         </View>
 
         <Row
+          last
           icon="device"
           title="Устройства"
           subtitle={devices ? `подключено ${devices.total} из ${devices.limit}` : 'войдите, чтобы увидеть список'}
           trailing={<Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>{deviceLabel}</Text>}
-        />
-        <Row
-          icon="doc"
-          title="Все платформы"
-          subtitle="AlphaVPN работает на Android, iOS и десктопе"
-          onPress={() => call('open_url', { url: 'https://alphavpn.pro/apps' }).catch(() => undefined)}
-          last
         />
       </Card>
 
@@ -209,14 +218,14 @@ export function SettingsScreen(): React.JSX.Element {
         <Row
           icon="gear"
           title="Обновление"
-          subtitle={update.available ? `доступна версия ${update.label}` : 'проверить вручную'}
-          onPress={() => update.check().catch(() => undefined)}
+          subtitle={update.available ? `доступна версия ${update.label}` : 'нажмите, чтобы проверить'}
+          onPress={runCheck}
           last
         />
       </Card>
 
       <Text style={{ color: theme.muted, fontSize: 12, textAlign: 'center', marginTop: 20 }}>
-        {version || '—'} RN
+        AlphaVPN {version || '—'}
       </Text>
     </Screen>
   );

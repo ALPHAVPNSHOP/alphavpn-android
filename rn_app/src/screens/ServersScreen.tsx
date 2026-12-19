@@ -1,24 +1,27 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
-import { DEMO_SERVERS, ServerEntry } from '../data/servers';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { useAccount, ServerLink } from '../data/account';
+import { describeServer, ServerEntry } from '../data/servers';
+import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
 import { RADIUS } from '../theme/theme';
-import { Card, Chevron, Row, Screen, SectionTitle, Title } from '../ui/kit';
-
-const TABS = ['Локации', 'Статический IP', 'Личный VPN'];
+import { Card, Row, Screen, SectionTitle, Title } from '../ui/kit';
 
 function ServerRow({
   server,
   selected,
+  busy,
   onSelect,
   last,
 }: {
   server: ServerEntry;
   selected: boolean;
+  busy: boolean;
   onSelect: () => void;
   last: boolean;
 }): React.JSX.Element {
   const { theme } = useTheme();
+  const { code, title, subtitle } = describeServer(server.name);
   return (
     <Row
       last={last}
@@ -34,18 +37,16 @@ function ServerRow({
             justifyContent: 'center',
           }}>
           <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 }}>
-            {server.code}
+            {code}
           </Text>
         </View>
       }
-      title={server.country}
-      subtitle={server.city}
+      title={title}
+      subtitle={subtitle || 'сервер подписки'}
       trailing={
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}>
-            {server.mbps}
-            <Text style={{ color: theme.muted, fontSize: 10, fontWeight: '600' }}> MBPS</Text>
-          </Text>
+        busy ? (
+          <ActivityIndicator size="small" color={theme.red} />
+        ) : (
           <View
             style={{
               width: 16,
@@ -60,68 +61,50 @@ function ServerRow({
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.red }} />
             ) : null}
           </View>
-        </View>
+        )
       }
     />
   );
 }
 
-export function ServersScreen(): React.JSX.Element {
+export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): React.JSX.Element {
   const { theme } = useTheme();
-  const [tab, setTab] = useState(TABS[0]);
+  const { account, loading, error } = useAccount();
+  const list = servers ?? account.servers;
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<string | null>(DEMO_SERVERS[0]?.code ?? null);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [busyLink, setBusyLink] = useState<string | null>(null);
+
+  useEffect(() => {
+    call<string | null>('last_link')
+      .then(link => setCurrent(link))
+      .catch(() => undefined);
+  }, []);
+
+  const connectTo = useCallback(async (server: ServerLink) => {
+    setBusyLink(server.link);
+    try {
+      await call('connect', { link: server.link });
+      setCurrent(server.link);
+    } catch (e) {
+      Alert.alert('Не удалось подключиться', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusyLink(null);
+    }
+  }, []);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) {
-      return DEMO_SERVERS;
+      return list;
     }
-    return DEMO_SERVERS.filter(
-      s => s.country.toLowerCase().includes(needle) || s.city.toLowerCase().includes(needle),
-    );
-  }, [query]);
+    return list.filter(server => server.name.toLowerCase().includes(needle));
+  }, [list, query]);
 
   return (
     <Screen>
       <View style={{ paddingTop: 10 }}>
         <Title>Серверы</Title>
-      </View>
-
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: 6,
-          padding: 4,
-          marginTop: 14,
-          borderRadius: 10,
-          backgroundColor: theme.card,
-        }}>
-        {TABS.map(name => {
-          const active = name === tab;
-          return (
-            <Pressable
-              key={name}
-              onPress={() => setTab(name)}
-              style={{
-                flex: 1,
-                paddingVertical: 10,
-                borderRadius: 8,
-                backgroundColor: active ? theme.bg : 'transparent',
-                alignItems: 'center',
-              }}>
-              <Text
-                style={{
-                  color: active ? theme.text : theme.muted,
-                  fontSize: 12.5,
-                  fontWeight: '600',
-                  textAlign: 'center',
-                }}>
-                {name}
-              </Text>
-            </Pressable>
-          );
-        })}
       </View>
 
       <TextInput
@@ -130,7 +113,7 @@ export function ServersScreen(): React.JSX.Element {
         placeholder="Поиск"
         placeholderTextColor={theme.muted}
         style={{
-          marginTop: 12,
+          marginTop: 14,
           paddingVertical: 13,
           paddingHorizontal: 16,
           borderRadius: 12,
@@ -142,58 +125,37 @@ export function ServersScreen(): React.JSX.Element {
         }}
       />
 
-      <SectionTitle>Самый быстрый</SectionTitle>
+      <SectionTitle>Ваши узлы</SectionTitle>
       <Card>
-        <Row
-          last
-          onPress={() => setSelected(DEMO_SERVERS[0]?.code ?? null)}
-          leading={
-            <View
-              style={{
-                width: 34,
-                height: 24,
-                borderRadius: RADIUS.flag,
-                backgroundColor: theme.card2,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}>
-              <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700' }}>SE</Text>
-            </View>
-          }
-          title="Швеция"
-          subtitle="Стокгольм"
-          trailing={
-            <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}>
-              536
-              <Text style={{ color: theme.muted, fontSize: 10, fontWeight: '600' }}> MBPS</Text>
-            </Text>
-          }
-        />
-      </Card>
-
-      <SectionTitle>Все локации</SectionTitle>
-      <Card>
-        {visible.map((server, index) => (
-          <ServerRow
-            key={server.code}
-            server={server}
-            selected={selected === server.code}
-            onSelect={() => setSelected(server.code)}
-            last={index === visible.length - 1}
+        {loading && !servers ? (
+          <Row last title="Загружаем список" subtitle="данные приходят из подписки" trailing={<ActivityIndicator size="small" color={theme.red} />} />
+        ) : visible.length === 0 ? (
+          <Row
+            last
+            title={query.trim() ? 'Ничего не нашлось' : 'Список пуст'}
+            subtitle={
+              query.trim()
+                ? 'попробуйте другое название'
+                : error ?? 'узлы появятся, когда подписка загрузится'
+            }
           />
-        ))}
+        ) : (
+          visible.map((server, index) => (
+            <ServerRow
+              key={`${server.name}-${index}`}
+              server={server}
+              selected={current === server.link}
+              busy={busyLink === server.link}
+              onSelect={() => connectTo(server)}
+              last={index === visible.length - 1}
+            />
+          ))
+        )}
       </Card>
 
-      {visible.length === 0 ? (
-        <Text style={{ color: theme.muted, fontSize: 13, marginTop: 14, textAlign: 'center' }}>
-          Ничего не нашлось. Попробуйте другое название.
-        </Text>
-      ) : null}
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 }}>
-        <Text style={{ color: theme.muted, fontSize: 12 }}>Выбор сервера применяется при подключении</Text>
-        <Chevron color={theme.dim} />
-      </View>
+      <Text style={{ color: theme.muted, fontSize: 12, marginTop: 14, textAlign: 'center' }}>
+        Нажатие на узел переключает туннель на него
+      </Text>
     </Screen>
   );
 }

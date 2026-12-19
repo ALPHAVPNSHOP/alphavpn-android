@@ -55,14 +55,21 @@ test('главный экран показывает состояние подк
 });
 
 test('серверы ищутся по названию', async () => {
-  const renderer = await mount(<ServersScreen />);
+  const renderer = await mount(
+    <ServersScreen
+      servers={[
+        { name: '🇸🇪 Швеция · Стокгольм', link: 'vless://se' },
+        { name: '🇩🇪 Германия · Франкфурт', link: 'vless://de' },
+      ]}
+    />,
+  );
   const input = renderer.root.findByType(TextInput);
   await ReactTestRenderer.act(async () => {
     input.props.onChangeText('герм');
   });
   const text = textsOf(renderer);
   expect(text).toContain('Германия');
-  expect(text).not.toContain('Сингапур');
+  expect(text).not.toContain('Швеция');
 });
 
 test('квесты и настройки открываются без ядра', async () => {

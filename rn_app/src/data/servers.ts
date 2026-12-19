@@ -1,20 +1,32 @@
 export type ServerEntry = {
-  code: string;
-  country: string;
-  city: string;
-  mbps: number;
+  name: string;
+  link: string;
 };
 
-/**
- * Заглушка до появления нативного метода со списком серверов:
- * пинг и замер скорости уже есть (ping_server, probe_server).
- */
-export const DEMO_SERVERS: ServerEntry[] = [
-  { code: 'SE', country: 'Швеция', city: 'Стокгольм', mbps: 536 },
-  { code: 'NL', country: 'Нидерланды', city: 'Амстердам', mbps: 457 },
-  { code: 'DE', country: 'Германия', city: 'Франкфурт', mbps: 421 },
-  { code: 'FI', country: 'Финляндия', city: 'Хельсинки', mbps: 398 },
-  { code: 'TR', country: 'Турция', city: 'Стамбул', mbps: 312 },
-  { code: 'US', country: 'США', city: 'Нью-Йорк', mbps: 268 },
-  { code: 'SG', country: 'Сингапур', city: 'Сингапур', mbps: 184 },
-];
+const SEPARATORS = ['·', '|', '—', '–', ' - '];
+
+/** Имя узла из подписки: «🇸🇪 Швеция · Стокгольм» → код плашки, страна, город. */
+export function describeServer(name: string): { code: string; title: string; subtitle: string } {
+  const raw = (name ?? '').trim();
+  const flag = [...raw]
+    .filter(ch => {
+      const point = ch.codePointAt(0) ?? 0;
+      return point >= 0x1f1e6 && point <= 0x1f1ff;
+    })
+    .map(ch => String.fromCharCode((ch.codePointAt(0) ?? 0) - 0x1f1e6 + 65))
+    .join('');
+
+  let title = raw.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '').replace(/^[\s\-–—·|,]+/, '').trim();
+  let subtitle = '';
+  for (const separator of SEPARATORS) {
+    const at = title.indexOf(separator);
+    if (at > 0) {
+      subtitle = title.slice(at + separator.length).trim();
+      title = title.slice(0, at).trim();
+      break;
+    }
+  }
+
+  const letters = title.replace(/[^\p{L}]/gu, '').slice(0, 2).toUpperCase();
+  return { code: flag || letters || '··', title: title || raw || 'Узел', subtitle };
+}

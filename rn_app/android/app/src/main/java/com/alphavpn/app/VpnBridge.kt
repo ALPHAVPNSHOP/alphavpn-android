@@ -63,6 +63,8 @@ class VpnBridge(private val host: Host) {
     }
 }
 // Метки старта из JS: без них падение до первого экрана не видно.
+// Ссылка последнего узла: по ней интерфейс отмечает выбранный сервер.
+"last_link" -> promise.resolveAny(NativeApi.lastConfig(ctx))
 "boot_ok" -> {
     CrashDump.clear(ctx)
     promise.resolveAny(true)

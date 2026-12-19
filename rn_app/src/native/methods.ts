@@ -4,6 +4,7 @@ export const METHODS = [
   'trial_identifier',
   'open_support_email',
   'vpn_status',
+  'last_link',
   'carrier_name',
   'theme_get',
   'theme_set',

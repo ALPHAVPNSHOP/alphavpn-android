@@ -37,6 +37,7 @@ type UpdateContextValue = {
   busy: boolean;
   message: string | null;
   check: () => Promise<void>;
+  checkNow: () => Promise<{ available: boolean; label: string; error?: string }>;
   install: () => Promise<void>;
   open: () => void;
   dismiss: () => void;
@@ -73,7 +74,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     [config, manifest, version.code],
   );
 
-  const check = useCallback(async () => {
+  const load = useCallback(async (): Promise<{ available: boolean; label: string }> => {
     const [nextManifest, nextConfig, nextVersion] = await Promise.all([
       fetchJson<VersionManifest>(VERSION_URL),
       fetchJson<AppConfig>(CONFIG_URL),
@@ -103,7 +104,24 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
         }
       }
     }
+    return { available: fresh.available, label: nextManifest?.version ?? '' };
   }, []);
+
+  const check = useCallback(
+    async () => {
+      await load().catch(() => undefined);
+    },
+    [load],
+  );
+
+  /** Ручная проверка из настроек: без модалки, но с результатом для человека. */
+  const checkNow = useCallback(async () => {
+    try {
+      return await load();
+    } catch (e) {
+      return { available: false, label: '', error: e instanceof Error ? e.message : String(e) };
+    }
+  }, [load]);
 
   useEffect(() => {
     check();
@@ -161,6 +179,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     busy,
     message,
     check,
+    checkNow,
     install,
     open: () => setVisible(true),
     dismiss: () => {

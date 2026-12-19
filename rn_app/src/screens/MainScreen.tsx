@@ -1,5 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { useAccount } from '../data/account';
+import { describeServer } from '../data/servers';
+import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
 import { DISPLAY_FONT, RADIUS } from '../theme/theme';
 import { Bar, Card, Chevron, Icon, Row } from '../ui/kit';
@@ -23,10 +26,21 @@ export function MainScreen({
   const { theme } = useTheme();
   const { width } = useWindowDimensions();
   const { status, busy, error, traffic, toggle } = useVpn();
+  const { account } = useAccount();
+  const [currentLink, setCurrentLink] = useState<string | null>(null);
+
+  useEffect(() => {
+    call<string | null>('last_link')
+      .then(link => setCurrentLink(link))
+      .catch(() => undefined);
+  }, []);
 
   const ringSize = Math.min(292, Math.round(width * 0.7));
   const connected = status === 'on';
   const used = (traffic?.rx ?? 0) + (traffic?.tx ?? 0);
+  const activeServer = account.servers.find(server => server.link === currentLink);
+  const usagePercent = Number.parseFloat(account.usage);
+  const trafficValue = account.traffic || `${formatGigabytes(used)} из 10 ГБ`;
   const since = traffic?.since ?? 0;
   const elapsed = since > 0 ? (Date.now() - since) / 1000 : 0;
 
@@ -42,28 +56,45 @@ export function MainScreen({
     <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-          <Text
-            style={{
-              color: theme.text,
-              fontFamily: DISPLAY_FONT,
-              fontSize: 26,
-              fontWeight: '700',
-              letterSpacing: 1.2,
-              textTransform: 'uppercase',
-            }}>
-            Alpha
-          </Text>
-          <Text
-            style={{
-              color: theme.muted,
-              fontSize: 10,
-              fontWeight: '600',
-              letterSpacing: 1.4,
-              marginTop: 3,
-              marginLeft: 3,
-            }}>
-            VPN
-          </Text>
+          <View>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+              <Text
+                style={{
+                  color: theme.text,
+                  fontFamily: DISPLAY_FONT,
+                  fontSize: 38,
+                  lineHeight: 40,
+                  fontWeight: '700',
+                  letterSpacing: 0.6,
+                  textTransform: 'uppercase',
+                }}>
+                Alpha
+              </Text>
+              <Text
+                style={{
+                  color: theme.muted,
+                  fontSize: 13,
+                  fontWeight: '700',
+                  letterSpacing: 1.6,
+                  marginBottom: 7,
+                  marginLeft: 5,
+                }}>
+                VPN
+              </Text>
+            </View>
+            <Text
+              style={{
+                color: theme.muted,
+                fontSize: 11,
+                fontWeight: '600',
+                letterSpacing: 1.1,
+                textTransform: 'uppercase',
+                marginTop: 2,
+              }}
+              numberOfLines={1}>
+              {activeServer ? describeServer(activeServer.name).title : 'Автовыбор узла'}
+            </Text>
+          </View>
         </View>
 
         <Pressable
@@ -72,9 +103,9 @@ export function MainScreen({
             flexDirection: 'row',
             alignItems: 'center',
             gap: 8,
-            paddingLeft: 15,
-            paddingRight: 6,
-            paddingVertical: 8,
+            paddingLeft: 18,
+            paddingRight: 8,
+            paddingVertical: 10,
             borderRadius: RADIUS.pill,
             backgroundColor: theme.red,
             opacity: pressed ? 0.8 : 1,
@@ -82,7 +113,7 @@ export function MainScreen({
           <Text
             style={{
               color: '#fff',
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: '700',
               letterSpacing: 0.8,
               textTransform: 'uppercase',
@@ -91,15 +122,15 @@ export function MainScreen({
           </Text>
           <View
             style={{
-              minWidth: 20,
-              height: 20,
-              borderRadius: 10,
+              minWidth: 22,
+              height: 22,
+              borderRadius: 11,
               backgroundColor: '#fff',
               alignItems: 'center',
               justifyContent: 'center',
               paddingHorizontal: 5,
             }}>
-            <Text style={{ color: theme.red, fontSize: 11, fontWeight: '700' }}>{questCount}</Text>
+            <Text style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>{questCount}</Text>
           </View>
         </Pressable>
       </View>
@@ -108,11 +139,17 @@ export function MainScreen({
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <Text style={{ color: theme.muted, fontSize: 13 }}>Трафик</Text>
           <Text style={{ color: theme.text, fontSize: 13.5, fontWeight: '600' }}>
-            {used > 0 ? `${formatGigabytes(used)} из 10 ГБ` : 'нет данных'}
+            {trafficValue}
           </Text>
         </View>
         <View style={{ marginTop: 8 }}>
-          <Bar value={used / TRAFFIC_LIMIT_BYTES} />
+          <Bar
+            value={
+              Number.isFinite(usagePercent)
+                ? Math.min(1, Math.max(0, usagePercent / 100))
+                : used / TRAFFIC_LIMIT_BYTES
+            }
+          />
         </View>
       </View>
 
@@ -219,8 +256,12 @@ export function MainScreen({
         })}>
         <Icon name="globe" color={theme.muted} size={22} />
         <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>Автовыбор</Text>
-          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>быстрейший узел по пингу</Text>
+          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>
+            {activeServer ? 'Сменить сервер' : 'Выбрать сервер'}
+          </Text>
+          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>
+            {activeServer ? activeServer.name : 'список узлов из подписки'}
+          </Text>
         </View>
         <Chevron color={theme.dim} />
       </Pressable>
