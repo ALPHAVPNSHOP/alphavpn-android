@@ -56,8 +56,11 @@ object NativeApi {
         return payload
     }
 
-    fun claimQuest(context: Context, questId: String): Map<String, Any?> =
-        jsonMap(Api.claimQuest(TokenStore.get(context), questHeaders(context), questId))
+    fun startQuest(context: Context, questId: String): Map<String, Any?> =
+        jsonMap(Api.startQuest(TokenStore.get(context), questHeaders(context), questId))
+
+    fun claimQuest(context: Context, questId: String, startToken: String?): Map<String, Any?> =
+        jsonMap(Api.claimQuest(TokenStore.get(context), questHeaders(context), questId, startToken))
 
     fun applyReferral(context: Context, code: String): Map<String, Any?> =
         jsonMap(Api.applyReferral(TokenStore.get(context), questHeaders(context), code))

@@ -243,11 +243,32 @@ object Api {
     }
 
     /** POST /api/quests/claim -> extend the subscription for the finished quest. */
-    fun claimQuest(token: String?, headers: Map<String, String>, questId: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/quests/claim", "POST", token, headers)
+    /** Отметка «квест начат»: сервер выдаёт одноразовый токен для начисления. */
+    fun startQuest(token: String?, headers: Map<String, String>, questId: String): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/quests/start", "POST", token, headers)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write(JSONObject().put("quest_id", questId).toString().toByteArray()) }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Не удалось начать квест (" + c.responseCode + ")")
+        }
+        return JSONObject(text)
+    }
+
+    fun claimQuest(
+        token: String?,
+        headers: Map<String, String>,
+        questId: String,
+        startToken: String? = null,
+    ): JSONObject {
+        val c = open(BuildConfig.BASE_URL + "/api/quests/claim", "POST", token, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        val body = JSONObject().put("quest_id", questId)
+        if (!startToken.isNullOrEmpty()) body.put("token", startToken)
+        c.outputStream.use { it.write(body.toString().toByteArray()) }
         val text = readBody(c)
         if (c.responseCode !in 200..299) {
             val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }

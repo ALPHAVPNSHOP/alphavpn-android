@@ -28,6 +28,7 @@ const mockAnswers: Record<string, unknown> = {
     guest: false,
   },
   last_link: 'vless://se',
+  quest_start: { token: 'start-token', min_seconds: 0 },
   favorites_get: ['vless://de'],
   account_identity: { authenticated: true, email: 'user@example.com' },
   devices: { total: 2, limit: 5, remaining: 3, devices: [{ hwid: 'a', platform: 'android', os_version: '14', model: 'Pixel', updated_at: 'сегодня' }] },
@@ -405,7 +406,11 @@ test('квест «telegram» открывает канал и только по
   const opened = callsTo('open_url');
   expect(opened).toHaveLength(1);
   expect(String(opened[0].url)).toContain('t.me/alphavpnshop');
-  expect(callsTo('quest_claim').map(item => item.quest_id)).toContain('telegram');
+  // Награда только по токену, который сервер выдал перед действием: иначе квест
+  // начислялся простым нажатием, без открытия канала.
+  expect(callsTo('quest_start').map(item => item.quest_id)).toContain('telegram');
+  const claim = callsTo('quest_claim').find(item => item.quest_id === 'telegram');
+  expect(claim?.token).toBe('start-token');
 });
 
 test('если сервер требует доступ — предлагаем активировать пробный', async () => {

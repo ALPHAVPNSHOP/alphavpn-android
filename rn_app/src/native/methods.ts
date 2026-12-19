@@ -24,6 +24,7 @@ export const METHODS = [
   'ads_show_rewarded',
   'ads_ready',
   'quests_list',
+  'quest_start',
   'quest_claim',
   'quests_opened',
   'take_deep_link',

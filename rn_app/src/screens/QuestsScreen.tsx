@@ -210,13 +210,14 @@ export function QuestsScreen(): React.JSX.Element {
   );
 
   const claim = useCallback(
-    async (quest: Quest) => {
+    async (quest: Quest, startToken?: string) => {
       setBusyId(quest.id);
       setNote(null);
       setError(null);
       try {
         const result = await call<{ ok?: boolean; granted_label?: string }>('quest_claim', {
           quest_id: quest.id,
+          token: startToken,
         });
         setNote(result?.granted_label ? `Начислено: ${result.granted_label}` : 'Награда получена');
         setTrialOffer(false);
@@ -231,6 +232,37 @@ export function QuestsScreen(): React.JSX.Element {
       }
     },
     [load, reloadAccount],
+  );
+
+  /**
+   * Квест с внешним действием: сервер выдаёт токен и требует выдержать время, иначе
+   * «нажал — и сразу 3 часа» без открытия канала. Ждём молча, пока пользователь
+   * в Telegram или Play, и только потом просим награду.
+   */
+  const runActionQuest = useCallback(
+    async (quest: Quest, act: () => Promise<unknown>, token?: string) => {
+      setBusyId(quest.id);
+      setError(null);
+      try {
+        const started = token
+          ? { token, min_seconds: 0 }
+          : await call<{ token: string; min_seconds: number }>('quest_start', { quest_id: quest.id });
+        await act();
+        const wait = Number(started.min_seconds) || 0;
+        for (let left = wait; left > 0; left -= 1) {
+          setNote(`Проверяем: осталось ${left} с`);
+          await new Promise<void>(resolve => setTimeout(() => resolve(), 1000));
+        }
+        setNote(null);
+        setBusyId(null);
+        await claim(quest, started.token);
+      } catch (e) {
+        setBusyId(null);
+        setNote(null);
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    [claim],
   );
 
   /** Квест выполняется действием: ролик, репост, канал, оценка — и только потом награда. */
@@ -276,34 +308,30 @@ export function QuestsScreen(): React.JSX.Element {
         return;
       }
       if (quest.id === 'share') {
-        setBusyId('share');
-        try {
-          await call('share_text', {
+        await runActionQuest(quest, () =>
+          call('share_text', {
             text: 'AlphaVPN — быстрый VPN за 3 дня бесплатно: https://alphavpnshop.ru/',
-          });
-        } catch (e) {
-          setError(e instanceof Error ? e.message : String(e));
-          setBusyId(null);
-          return;
-        }
-        setBusyId(null);
-        await claim(quest);
+          }),
+        );
         return;
       }
       if (quest.id === 'telegram') {
-        await call('open_url', { url: TELEGRAM_URL }).catch(() => undefined);
-        await claim(quest);
+        await runActionQuest(quest, () =>
+          call('open_url', { url: TELEGRAM_URL }).catch(() => undefined),
+        );
         return;
       }
       if (quest.id === 'review') {
-        await call('open_url', { url: PLAY_STORE_URL })
-          .catch(() => call('open_url', { url: PLAY_STORE_WEB }).catch(() => undefined));
-        await claim(quest);
+        await runActionQuest(quest, () =>
+          call('open_url', { url: PLAY_STORE_URL }).catch(() =>
+            call('open_url', { url: PLAY_STORE_WEB }).catch(() => undefined),
+          ),
+        );
         return;
       }
       await claim(quest);
     },
-    [adReady, busyId, claim, waitForAd, watchAdReadiness, watchRewarded],
+    [adReady, busyId, claim, runActionQuest, waitForAd, watchAdReadiness, watchRewarded],
   );
 
   const startTrial = useCallback(async () => {

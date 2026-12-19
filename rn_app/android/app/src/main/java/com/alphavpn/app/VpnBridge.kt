@@ -136,9 +136,19 @@ class VpnBridge(private val host: Host) {
         host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("QUESTS", e.message, null) } }
 }.start()
+"quest_start" -> Thread {
+    try {
+        val value = NativeApi.startQuest(ctx, arg<String>(args, "quest_id") ?: "")
+        host.runOnUi { promise.resolveAny(value) }
+    } catch (e: Exception) { host.runOnUi { promise.reject3("QUEST_START", e.message, null) } }
+}.start()
 "quest_claim" -> Thread {
     try {
-        val value = NativeApi.claimQuest(ctx, arg<String>(args, "quest_id") ?: "")
+        val value = NativeApi.claimQuest(
+            ctx,
+            arg<String>(args, "quest_id") ?: "",
+            arg<String>(args, "token"),
+        )
         host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("QUEST_CLAIM", e.message, null) } }
 }.start()
