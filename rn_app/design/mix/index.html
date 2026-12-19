@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AlphaVPN — вариант 4</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:#000;display:flex;justify-content:center;align-items:center;min-height:100dvh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+
+  .app{position:relative;width:100%;max-width:430px;height:100dvh;max-height:932px;
+    display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--text)}
+  .app[data-theme="dark"]{
+    --bg:#151517; --card:#1e1e21; --card-2:#232327; --line:#2b2b31;
+    --text:#f2f2f4; --muted:#8c8c95; --dim:#5c5c64;
+    --red:#ff1f3d; --red-2:#d2122c; --red-soft:#331117; --track:#2b2b31;
+  }
+  .app[data-theme="light"]{
+    --bg:#fff; --card:#f4f4f6; --card-2:#ececf0; --line:#e5e5ea;
+    --text:#111114; --muted:#7c7c86; --dim:#b9b9c2;
+    --red:#e8102e; --red-2:#c40d26; --red-soft:#fde8ec; --track:#e7e7ec;
+  }
+
+  .display{font-family:"Roboto Condensed","PT Sans Narrow","Arial Narrow","Helvetica Neue",sans-serif;
+    text-transform:uppercase;letter-spacing:.03em;font-weight:700}
+
+  main{position:relative;flex:1;overflow:hidden}
+  .screen{position:absolute;inset:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 16px;
+    overflow-y:auto;scrollbar-width:none;opacity:0;pointer-events:none;transition:opacity .18s}
+  .screen::-webkit-scrollbar{display:none}
+  .screen.active{opacity:1;pointer-events:auto}
+
+  /* ---------- шапка ---------- */
+  .brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .logo{font-size:26px;line-height:1;color:var(--text)}
+  .logo span{font-size:11px;color:var(--muted);margin-left:3px;vertical-align:super;
+    letter-spacing:.14em;font-weight:600}
+  .quests{display:flex;align-items:center;gap:8px;padding:9px 15px;border:0;border-radius:999px;
+    background:var(--red);color:#fff;font-family:inherit;font-size:13px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+  .quests svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .quests b{width:20px;height:20px;border-radius:50%;background:#fff;color:var(--red);
+    display:grid;place-items:center;font-size:12px}
+
+  .traffic{margin-top:16px}
+  .traffic-top{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;color:var(--muted)}
+  .traffic-top b{color:var(--text);font-size:14px;font-weight:600}
+  .bar{margin-top:8px;height:3px;border-radius:2px;background:var(--track);overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:2px;background:var(--red);transition:width .4s}
+
+  #v-vpn{display:flex;flex-direction:column}
+  #v-vpn .ringwrap{flex:1;margin:8px 0 16px}
+
+  /* ---------- круг ---------- */
+  .ringwrap{display:grid;place-items:center;align-content:center;margin:26px 0 22px}
+  .ring{width:min(292px,74vw,42vh);aspect-ratio:1;border-radius:50%;border:2px solid var(--red);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    background:transparent;cursor:pointer;transition:background .25s,box-shadow .25s,border-color .25s;
+    box-shadow:0 0 0 1px rgba(255,31,61,.18),0 0 28px rgba(255,31,61,.28),inset 0 0 22px rgba(255,31,61,.12)}
+  .ring .tag{display:flex;align-items:center;gap:7px;padding:5px 12px;border-radius:6px;
+    background:var(--card);color:var(--text);font-size:12px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;margin-bottom:10px}
+  .ring .tag svg{width:14px;height:14px;stroke:var(--red);fill:none;stroke-width:2}
+  .ring .action{font-size:30px;line-height:1;color:var(--text);text-align:center}
+  .ring .sub{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:8px}
+  .app.on .ring{background:var(--red-soft);box-shadow:0 0 0 1px rgba(255,31,61,.35),0 0 40px rgba(255,31,61,.45),inset 0 0 34px rgba(255,31,61,.22)}
+  .app.on .ring .tag svg{stroke:var(--text)}
+  .app.busy .ring{border-color:var(--dim);box-shadow:none;animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.6}}
+
+  /* ---------- сервер ---------- */
+  .server{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;margin-bottom:12px;
+    background:var(--card);border:1px solid var(--line);border-radius:14px;color:var(--text);
+    font-family:inherit;text-align:left;cursor:pointer}
+  .flag{width:34px;height:24px;border-radius:4px;display:grid;place-items:center;flex:none;
+    background:var(--card-2);color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.05em}
+  .server .grow{flex:1;min-width:0}
+  .server b{display:block;font-size:15px;font-weight:600}
+  .server small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+  .mbps{font-size:16px;font-weight:700;color:var(--text);white-space:nowrap}
+  .mbps small{font-size:10px;letter-spacing:.08em;color:var(--muted);font-weight:600}
+  .chev{width:18px;height:18px;stroke:var(--dim);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  /* ---------- карточки ---------- */
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:13px;width:100%;padding:15px 16px;background:none;border:0;
+    border-bottom:1px solid var(--line);color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+  .row:last-child{border-bottom:0}
+  .row .ico{width:32px;height:32px;display:grid;place-items:center;flex:none;color:var(--text)}
+  .row .ico svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .row .grow{flex:1;min-width:0}
+  .row b{display:block;font-size:15px;font-weight:600}
+  .row small{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.35}
+
+  /* ---------- секции ---------- */
+  .sec{display:flex;align-items:center;gap:10px;margin:22px 0 12px;font-size:12px;color:var(--muted);
+    letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+  .sec:after{content:"";flex:1;height:1px;background:var(--line)}
+
+  /* ---------- заголовок страницы ---------- */
+  .page-title{font-size:32px;line-height:1;margin:6px 0 14px;color:var(--text)}
+  .page-lead{font-size:14px;color:var(--muted);line-height:1.5;margin:0 0 6px}
+
+  /* ---------- сегменты ---------- */
+  .seg{display:flex;gap:6px;padding:4px;background:var(--card);border-radius:10px;margin-top:14px}
+  .seg button{flex:1;padding:11px 6px;border:0;border-radius:8px;background:none;color:var(--muted);
+    font-family:inherit;font-size:13px;font-weight:600;cursor:pointer}
+  .seg button.on{background:var(--bg);color:var(--text)}
+
+  .search{display:flex;gap:8px;margin-top:12px}
+  .search input{flex:1;padding:13px 16px;border-radius:12px;border:1px solid var(--line);
+    background:var(--card);color:var(--text);font-family:inherit;font-size:14px;outline:none}
+  .search button{width:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);
+    color:var(--text);cursor:pointer;display:grid;place-items:center}
+  .search svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8}
+
+  /* ---------- квесты ---------- */
+  .ad-card{background:#fff;color:#111;border-radius:14px;padding:14px;margin-top:14px}
+  .tag-red{display:inline-block;padding:3px 9px;border-radius:5px;background:#e8102e;color:#fff;
+    font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .tag-grey{display:inline-block;padding:3px 9px;border-radius:5px;background:#eceff2;color:#5b6270;
+    font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .ad-card h3{margin:10px 0 6px;font-size:21px;line-height:1.1;text-transform:uppercase;
+    font-family:"Roboto Condensed","Arial Narrow",sans-serif;font-weight:700;color:#111}
+  .ad-card p{margin:0;font-size:13px;line-height:1.45;color:#5b6270}
+  .btn-red{width:100%;margin-top:12px;padding:14px;border:0;border-radius:999px;background:#e8102e;
+    color:#fff;font-family:inherit;font-size:14px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;cursor:pointer}
+
+  .quest{padding:18px 0;border-bottom:1px solid var(--line)}
+  .quest h3{margin:9px 0 6px;font-size:20px;line-height:1.12;color:var(--text);text-transform:uppercase;
+    font-family:"Roboto Condensed","Arial Narrow",sans-serif;font-weight:700}
+  .quest p{margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
+  .btn-white{width:100%;margin-top:13px;padding:14px;border:0;border-radius:999px;background:var(--bg);
+    border:1px solid var(--line);color:var(--text);font-family:inherit;font-size:14px;font-weight:700;
+    letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+
+  .streak{display:flex;gap:6px;margin-top:14px}
+  .streak span{flex:1;height:46px;border-radius:10px;border:1px solid var(--line);display:grid;
+    place-items:center;font-size:15px;font-weight:700;color:var(--muted)}
+  .streak span.done{background:var(--red-soft);border-color:transparent;color:var(--red)}
+
+  /* ---------- настройки ---------- */
+  .card .part{padding:15px 16px;border-bottom:1px solid var(--line)}
+  .card .part:last-child{border-bottom:0}
+  .part-head{display:flex;align-items:center;gap:12px}
+  .part-head .ico{width:32px;height:32px;display:grid;place-items:center;color:var(--text);flex:none}
+  .part-head .ico svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6}
+  .part-head .grow{flex:1;min-width:0}
+  .part-head b{display:block;font-size:14px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+  .part-head small{display:block;font-size:12px;color:var(--muted);margin-top:3px}
+  .part-head .val{font-size:15px;font-weight:700;white-space:nowrap}
+  .pill-red{margin-top:12px;width:100%;padding:13px;border:0;border-radius:999px;background:var(--red);
+    color:#fff;font-family:inherit;font-size:13px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;cursor:pointer}
+  .pill-small{padding:9px 16px;border:0;border-radius:999px;background:var(--red);color:#fff;
+    font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;cursor:pointer}
+  .part .bar{margin-top:12px}
+
+  .switch{width:46px;height:27px;border-radius:14px;background:var(--track);position:relative;flex:none;
+    border:0;cursor:pointer;transition:background .2s}
+  .switch:after{content:"";position:absolute;top:3px;left:3px;width:21px;height:21px;border-radius:50%;
+    background:#fff;transition:transform .2s}
+  .switch.on{background:var(--red)}
+  .switch.on:after{transform:translateX(19px)}
+
+  .qr{padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:none;
+    color:var(--text);font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;cursor:pointer}
+
+  /* ---------- меню ---------- */
+  nav{display:flex;justify-content:space-around;background:var(--bg);border-top:1px solid var(--line);
+    padding:10px 4px calc(env(safe-area-inset-bottom) + 8px)}
+  nav button{position:relative;background:none;border:0;display:flex;flex-direction:column;align-items:center;
+    gap:7px;padding:0 8px 8px;font-family:inherit;font-size:11px;letter-spacing:.04em;color:var(--muted);cursor:pointer}
+  nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  nav button.on{color:var(--red)}
+  nav button.on:after{content:"";position:absolute;left:8px;right:8px;bottom:0;height:2px;
+    border-radius:2px;background:var(--red)}
+
+  .toast{position:absolute;left:16px;right:16px;bottom:92px;z-index:9;padding:13px 16px;border-radius:12px;
+    background:var(--card);border:1px solid var(--line);color:var(--text);font-size:13px;text-align:center;
+    opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-theme="dark">
+  <main>
+    <!-- ГЛАВНЫЙ -->
+    <section class="screen active" id="v-vpn">
+      <div class="brand">
+        <div class="logo display">ALPHA<span>VPN</span></div>
+        <button class="quests" id="toQuests">
+          <svg viewBox="0 0 24 24"><path d="M4 9h16v3H4z"/><path d="M5 12h14v8H5z"/><path d="M12 9v11"/><path d="M12 9C10.5 6 8.8 5 7.5 5A2.5 2.5 0 0 0 7.5 10"/><path d="M12 9c1.5-3 3.2-4 4.5-4a2.5 2.5 0 0 1 0 5"/></svg>
+          Квесты <b id="questCount">9</b>
+        </button>
+      </div>
+
+      <div class="traffic">
+        <div class="traffic-top"><span>Трафик</span><b id="trafficText">3,2 ГБ из 10 ГБ</b></div>
+        <div class="bar"><i id="trafficBar" style="width:32%"></i></div>
+      </div>
+
+      <div class="ringwrap">
+        <button class="ring" id="ring">
+          <span class="tag" id="tag">
+            <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/></svg>
+            <span id="tagText">Не защищено</span>
+          </span>
+          <span class="action display" id="action">Подключить</span>
+          <span class="sub" id="sub">бесплатная</span>
+        </button>
+      </div>
+
+      <button class="server" id="serverRow">
+        <span class="flag">GB</span>
+        <span class="grow"><b>Великобритания</b><small>самый быстрый узел</small></span>
+        <span class="mbps">457<small> MBPS</small></span>
+        <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+
+      <div class="card">
+        <button class="row" id="rowAdvanced">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <span class="grow"><b>Расширенные функции</b><small>Раздельное туннелирование, Kill Switch</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="row" id="rowAuto">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M15 4l5 5-9.5 9.5L4 20l1.5-6.5z"/></svg></span>
+          <span class="grow"><b>Автовыбор</b><small>Самый быстрый сервер по пингу</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- СЕРВЕРЫ -->
+    <section class="screen" id="v-servers">
+      <h1 class="page-title display">Серверы</h1>
+      <div class="seg">
+        <button class="on">Локации</button>
+        <button>Статический IP</button>
+        <button>Личный VPN</button>
+      </div>
+      <div class="search">
+        <input id="srvSearch" placeholder="Поиск">
+        <button aria-label="Сбросить"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M8 12h8"/></svg></button>
+      </div>
+
+      <div class="sec">Самый быстрый</div>
+      <div class="card" id="srvFast">
+        <button class="row">
+          <span class="flag">SE</span>
+          <span class="grow"><b>Швеция</b><small>Стокгольм</small></span>
+          <span class="mbps">536<small> MBPS</small></span>
+        </button>
+      </div>
+
+      <div class="sec">Все локации</div>
+      <div class="card" id="srvList"></div>
+    </section>
+
+    <!-- КВЕСТЫ -->
+    <section class="screen" id="v-quests">
+      <h1 class="page-title display">Квесты</h1>
+      <p class="page-lead">Смотрите ролик раз в 30 минут и продлевайте подписку без оплаты.</p>
+
+      <div class="ad-card">
+        <span class="tag-red">Доступен</span>
+        <h3>Посмотри рекламу</h3>
+        <p>Короткий ролик внутри приложения — и вы получаете бонусные часы VPN.</p>
+        <button class="btn-red" id="watchAd">Смотреть</button>
+      </div>
+
+      <div class="quest">
+        <span class="tag-grey">Выполнен</span>
+        <h3>Ежедневный вход</h3>
+        <p>+50 МБ трафика. Отмечается автоматически при запуске.</p>
+      </div>
+
+      <div class="quest">
+        <span class="tag-red">Доступен</span>
+        <h3>Пригласи друга</h3>
+        <p>3 дня подписки за каждого нового пользователя, который введёт ваш код.</p>
+        <button class="btn-white" id="inviteFriend">Поделиться</button>
+      </div>
+
+      <div class="quest">
+        <span class="tag-red">Доступен</span>
+        <h3>Оцени приложение</h3>
+        <p>1 день подписки за отзыв в Google Play.</p>
+        <button class="btn-white" id="rateApp2">Оценить</button>
+      </div>
+
+      <div class="sec">Серия входов</div>
+      <div class="streak">
+        <span class="done">1</span><span class="done">2</span><span class="done">3</span>
+        <span>4</span><span>5</span><span>6</span><span>7</span>
+      </div>
+      <p class="page-lead" style="margin-top:12px">Семь дней подряд — и седьмой день подписки бесплатно.</p>
+    </section>
+
+    <!-- НАСТРОЙКИ -->
+    <section class="screen" id="v-settings">
+      <div class="brand" style="align-items:flex-start">
+        <h1 class="page-title display" style="margin:0">Настройки</h1>
+        <button class="qr" id="qrBtn">QR-код</button>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="part">
+          <div class="part-head">
+            <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v4h1"/></svg></span>
+            <span class="grow"><b>Бесплатная</b><small>обновление 01.01.2027</small></span>
+            <span class="val">3/10 ГБ</span>
+          </div>
+          <button class="pill-red" id="buyUnlimited">Безлимитная подписка</button>
+        </div>
+
+        <div class="part">
+          <div class="part-head">
+            <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/></svg></span>
+            <span class="grow"><b>Резервный доступ</b><small>второй узел на случай сбоя</small></span>
+            <span class="val">1/1 ГБ</span>
+          </div>
+          <div class="bar"><i style="width:100%"></i></div>
+          <button class="pill-small" style="margin-top:12px" id="boost">Увеличить</button>
+        </div>
+
+        <div class="part">
+          <div class="part-head">
+            <span class="ico"><svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></span>
+            <span class="grow"><b>Устройства</b><small>войдите, чтобы подключить ещё</small></span>
+            <span class="val">1/1</span>
+          </div>
+        </div>
+
+        <button class="row" id="allPlatforms">
+          <span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="11" rx="2"/><path d="M2 19h20"/></svg></span>
+          <span class="grow"><b>Все платформы</b><small>AlphaVPN работает везде</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="sec">Защита</div>
+      <div class="card">
+        <div class="row" style="cursor:default">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16v10H4z"/><path d="M8 12h8"/></svg></span>
+          <span class="grow"><b>Kill Switch</b><small>Интернет останавливается при обрыве VPN</small></span>
+          <button class="switch on" id="swKill" role="switch" aria-checked="true"></button>
+        </div>
+        <button class="row" id="splitTunnel">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 8h16v3H4zM4 15h16v3H4z"/><path d="M9 8v3M15 15v3"/></svg></span>
+          <span class="grow"><b>Исключения</b><small>3 приложения идут напрямую</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <div class="row" style="cursor:default">
+          <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 4v2M12 18v2M4 12h2M18 12h2"/></svg></span>
+          <span class="grow"><b>Тёмная тема</b><small>Светлая или тёмная</small></span>
+          <button class="switch" id="swTheme" role="switch" aria-checked="false"></button>
+        </div>
+      </div>
+
+      <div class="sec">Поддержка</div>
+      <div class="card">
+        <button class="row" id="supportRow">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></span>
+          <span class="grow"><b>Написать в поддержку</b><small>Отвечаем в течение часа</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="row" id="bugRow">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v3M8 6h8l2 4v8a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V10z"/></svg></span>
+          <span class="grow"><b>Сообщить об ошибке</b><small>Отправить логи и описание</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="sec">О приложении</div>
+      <div class="card">
+        <button class="row" id="privacyRow">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6z"/><path d="M9 9h6M9 13h6"/></svg></span>
+          <span class="grow"><b>Политика конфиденциальности</b><small>Что мы храним и чего не храним</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div style="text-align:center;font-size:12px;color:var(--muted);margin:18px 0 4px">4.0.0 RN</div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <nav>
+    <button class="on" data-go="v-vpn">
+      <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg>
+      ГЛАВНАЯ</button>
+    <button data-go="v-servers">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18"/></svg>
+      СЕРВЕРЫ</button>
+    <button data-go="v-quests">
+      <svg viewBox="0 0 24 24"><path d="M4 9h16v3H4z"/><path d="M5 12h14v8H5z"/><path d="M12 9v11"/><path d="M12 9C10.5 6 8.8 5 7.5 5A2.5 2.5 0 0 0 7.5 10"/><path d="M12 9c1.5-3 3.2-4 4.5-4a2.5 2.5 0 0 1 0 5"/></svg>
+      КВЕСТЫ</button>
+    <button data-go="v-settings">
+      <svg viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/><path d="M19.4 13.6l1.6 1.2-1.6 2.8-1.9-.7a7.6 7.6 0 0 1-1.7 1l-.3 2h-3.2l-.3-2a7.6 7.6 0 0 1-1.7-1l-1.9.7-1.6-2.8 1.6-1.2a7.7 7.7 0 0 1 0-2L4.8 10.4l1.6-2.8 1.9.7a7.6 7.6 0 0 1 1.7-1l.3-2h3.2l.3 2a7.6 7.6 0 0 1 1.7 1l1.9-.7 1.6 2.8-1.6 1.2a7.7 7.7 0 0 1 0 2z"/></svg>
+      НАСТРОЙКИ</button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
