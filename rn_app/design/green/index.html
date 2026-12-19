@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>AlphaVPN — вариант 3</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{background:#000;display:flex;justify-content:center;align-items:center;min-height:100dvh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+
+  .app{position:relative;width:100%;max-width:430px;height:100dvh;max-height:932px;
+    display:flex;flex-direction:column;overflow:hidden;
+    background:var(--bg);color:var(--text);transition:background .2s,color .2s}
+  .app[data-theme="light"]{
+    --bg:#fff; --card:#f4f5f6; --card-2:#fafafa; --line:#eceef0;
+    --text:#0e0e10; --muted:#8a8f98; --dim:#b6bac0;
+    --green:#17a50b; --green-dark:#0f7d06; --green-soft:#e7f6e3; --track:#e6e8ea;
+  }
+  .app[data-theme="dark"]{
+    --bg:#0f1113; --card:#191c1f; --card-2:#1c2023; --line:#262b30;
+    --text:#f4f6f7; --muted:#98a0a8; --dim:#5f666e;
+    --green:#35c13a; --green-dark:#22a028; --green-soft:#16301a; --track:#2a2f33;
+  }
+
+  main{position:relative;flex:1;overflow:hidden}
+  .screen{position:absolute;inset:0;padding:calc(env(safe-area-inset-top) + 14px) 16px 16px;overflow-y:auto;scrollbar-width:none;
+    opacity:0;transform:translateY(6px);pointer-events:none;transition:opacity .2s,transform .2s}
+  .screen::-webkit-scrollbar{display:none}
+  .screen.active{opacity:1;transform:none;pointer-events:auto}
+
+  .chips{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
+  .chip-traffic{background:var(--card);border-radius:16px;padding:13px 16px;display:flex;flex-direction:column;gap:9px}
+  .chip-traffic span{font-size:15px;font-weight:600}
+  .bar{display:block;height:6px;border-radius:3px;background:var(--track);overflow:hidden}
+  .bar b{display:block;height:100%;border-radius:3px;background:var(--green);transition:width .4s}
+  .chip-quest{display:flex;align-items:center;gap:10px;padding:0 16px;border:0;border-radius:16px;
+    background:var(--card);color:var(--text);font-family:inherit;font-size:15px;font-weight:600;cursor:pointer}
+  .chip-quest .gift{width:30px;height:30px;border-radius:9px;background:var(--green);
+    display:grid;place-items:center;flex:none}
+  .chip-quest .gift svg{width:17px;height:17px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  #v-vpn{display:flex;flex-direction:column}
+  #v-vpn .card{margin-top:auto}
+  .hero{display:flex;flex-direction:column;align-items:center;margin-top:34px}
+  .hero-state{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:15px}
+  .hero-state svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.8}
+  .hero-state.on{color:var(--green)}
+  .hero-title{margin:12px 0 0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+  .hero-time{margin-top:6px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums;opacity:0;transition:opacity .2s}
+  .app.on .hero-time{opacity:1}
+
+  .dial{width:min(258px,62vw);aspect-ratio:1;margin:24px 0 0;border:0;border-radius:50%;
+    background:var(--green);display:grid;place-items:center;cursor:pointer;
+    transition:transform .15s,background .25s,box-shadow .25s}
+  .dial svg{width:64px;height:64px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round}
+  .dial:active{transform:scale(.975)}
+  .app.on .dial{background:var(--green-dark);box-shadow:0 0 0 10px var(--green-soft)}
+  .app.busy .dial{background:var(--dim);animation:breathe 1.4s ease-in-out infinite}
+  @keyframes breathe{50%{opacity:.75}}
+
+  .card{background:var(--card);border-radius:20px;margin-top:30px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:14px;width:100%;padding:17px 16px;background:none;border:0;
+    border-bottom:1px solid var(--line);color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+  .row:last-child{border-bottom:0}
+  .row .ico{width:38px;height:38px;display:grid;place-items:center;flex:none;color:var(--green)}
+  .row .ico svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .row .grow{flex:1;min-width:0}
+  .row b{display:block;font-size:17px;font-weight:700}
+  .row small{display:block;font-size:14px;color:var(--muted);margin-top:3px;line-height:1.35}
+  .chev{width:20px;height:20px;stroke:var(--muted);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+  .diamond{display:block;margin:26px auto 0;width:170px;height:150px}
+  .page-h1{font-size:26px;font-weight:800;text-align:center;margin:18px 0 10px;letter-spacing:-.01em}
+  .page-sub{font-size:15px;color:var(--muted);text-align:center;line-height:1.4;margin:0 6px 22px}
+  .plan{display:flex;align-items:center;gap:12px;width:100%;padding:16px;margin-bottom:10px;
+    background:var(--card);border:0;border-radius:16px;color:var(--text);font-family:inherit;text-align:left;cursor:pointer}
+  .plan .mark{width:26px;height:26px;border-radius:50%;border:2px solid var(--dim);flex:none;position:relative}
+  .plan.on .mark{border-color:var(--green);background:var(--green)}
+  .plan.on .mark:after{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}
+  .plan b{font-size:17px;font-weight:700}
+  .pill{background:var(--green);color:#fff;font-size:12px;font-weight:700;padding:3px 8px;border-radius:7px;margin-left:8px}
+  .price{margin-left:auto;color:var(--muted);font-size:15px;white-space:nowrap}
+  .benefit{display:flex;gap:14px;padding:14px 2px}
+  .benefit .sq{width:44px;height:44px;border-radius:13px;background:var(--green);display:grid;place-items:center;flex:none}
+  .benefit .sq svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .benefit b{display:block;font-size:16px;font-weight:700}
+  .benefit small{display:block;font-size:14px;color:var(--muted);margin-top:4px;line-height:1.4}
+  .cta{position:sticky;bottom:0;margin-top:8px;padding:14px 0 6px;background:linear-gradient(180deg,transparent,var(--bg) 40%)}
+  .cta button{width:100%;padding:17px;border:0;border-radius:14px;cursor:pointer;
+    background:linear-gradient(90deg,#12a8a0,var(--green));color:#fff;
+    font-family:inherit;font-size:17px;font-weight:700}
+
+  .ref-title{font-size:29px;font-weight:800;line-height:1.18;text-align:center;margin:30px 4px 12px;letter-spacing:-.02em}
+  .ref-sub{font-size:15px;color:var(--muted);text-align:center;line-height:1.4;margin:0 14px}
+  .btn-solid{width:100%;margin-top:24px;padding:17px;border:0;border-radius:14px;background:var(--green);color:#fff;
+    font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  .btn-outline{width:100%;margin-top:12px;padding:16px;border:1.5px solid var(--green);border-radius:14px;
+    background:transparent;color:var(--green);font-family:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  .how{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:22px;padding:18px;
+    background:var(--card);border:0;border-radius:16px;color:var(--text);font-family:inherit;font-size:16px;font-weight:600;cursor:pointer}
+  .how svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .stat-big{text-align:center;margin-top:26px}
+  .stat-big b{display:block;font-size:27px;font-weight:600}
+  .stat-big span{display:block;font-size:15px;color:var(--muted);margin-top:6px}
+
+  .topbar{display:flex;align-items:center;gap:12px;padding-top:14px}
+  .topbar h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.01em}
+  .back{width:34px;height:34px;border:0;background:none;padding:0;color:var(--text);cursor:pointer;display:grid;place-items:center}
+  .back svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .list{background:var(--card);border-radius:20px;overflow:hidden;margin-top:16px}
+  .item{display:flex;align-items:center;gap:14px;padding:17px 16px;border-bottom:1px solid var(--line);
+    font-size:16px;font-weight:600;color:var(--text)}
+  .item:last-child{border-bottom:0}
+  .item.plain{cursor:pointer}
+  .item small{display:block;font-size:14px;color:var(--muted);font-weight:400;margin-top:3px;line-height:1.35}
+  .item .grow{flex:1;min-width:0}
+  .version{text-align:center;font-size:13px;color:var(--muted);margin:18px 0 6px}
+  .switch{width:48px;height:28px;border-radius:14px;background:var(--track);position:relative;flex:none;
+    border:0;cursor:pointer;transition:background .2s}
+  .switch:after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+    background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+  .switch.on{background:var(--green)}
+  .switch.on:after{transform:translateX(20px)}
+
+  .quest{background:var(--card);border-radius:18px;padding:16px;margin-top:12px}
+  .quest-top{display:flex;align-items:center;gap:14px}
+  .quest .sq{width:44px;height:44px;border-radius:13px;background:var(--green);display:grid;place-items:center;flex:none}
+  .quest .sq svg{width:23px;height:23px;stroke:#fff;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .quest b{display:block;font-size:16px;font-weight:700}
+  .quest small{display:block;font-size:14px;color:var(--muted);margin-top:3px}
+  .quest .reward{display:block;font-size:14px;color:var(--green);font-weight:700;margin-top:4px}
+  .quest .btn-solid{margin-top:14px;padding:13px;font-size:15px}
+
+  nav{display:flex;justify-content:space-around;padding:6px 4px calc(env(safe-area-inset-bottom) + 6px);
+    background:var(--bg);border-top:1px solid var(--line)}
+  nav button{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:4px;
+    font-family:inherit;font-size:12px;color:var(--muted);cursor:pointer;padding:2px 6px}
+  nav .pillwrap{width:56px;height:34px;border-radius:17px;display:grid;place-items:center;transition:background .2s}
+  nav button.on{color:var(--green)}
+  nav button.on .pillwrap{background:var(--green-soft)}
+  nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+  .toast{position:absolute;left:16px;right:16px;bottom:86px;z-index:6;padding:14px 16px;border-radius:14px;
+    background:var(--text);color:var(--bg);font-size:14px;font-weight:600;text-align:center;
+    opacity:0;transform:translateY(8px);transition:.22s;pointer-events:none}
+  .toast.show{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="app" id="app" data-theme="light">
+  <main>
+    <section class="screen active" id="v-vpn">
+      <div class="chips">
+        <div class="chip-traffic">
+          <span id="trafficText">1,84 ГБ из 3 ГБ</span>
+          <i class="bar"><b id="trafficBar" style="width:61%"></b></i>
+        </div>
+        <button class="chip-quest" id="openQuests">
+          <span class="gift"><svg viewBox="0 0 24 24"><path d="M4 9h16v3H4z"/><path d="M5 12h14v8H5z"/><path d="M12 9v11"/><path d="M12 9C10.5 6 8.8 5 7.5 5A2.5 2.5 0 0 0 7.5 10"/><path d="M12 9c1.5-3 3.2-4 4.5-4a2.5 2.5 0 0 1 0 5"/></svg></span>
+          Квесты
+        </button>
+      </div>
+
+      <div class="hero">
+        <div class="hero-state" id="stateRow">
+          <svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/></svg>
+          <span id="stateText">Не подключено</span>
+        </div>
+        <h2 class="hero-title" id="heroTitle">Подключиться</h2>
+        <span class="hero-time" id="heroTime">00:00:00</span>
+        <button class="dial" id="dial" aria-label="Подключить VPN">
+          <svg viewBox="0 0 24 24"><path d="M12 3.5v8.5"/><path d="M7.2 6.6a8 8 0 1 0 9.6 0"/></svg>
+        </button>
+      </div>
+
+      <div class="card">
+        <button class="row" id="rowAdvanced">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span>
+          <span class="grow"><b>Расширенные функции</b><small>Ещё больше возможностей VPN</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="row" id="rowAuto">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M15 4l5 5-9.5 9.5L4 20l1.5-6.5z"/><path d="M13.5 6.5l4 4"/></svg></span>
+          <span class="grow"><b>Автовыбор</b><small>Самый быстрый сервер</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <section class="screen" id="v-plans">
+      <svg class="diamond" viewBox="0 0 170 150">
+        <path d="M85 10L40 44h22z" fill="#5ed455"/>
+        <path d="M85 10l45 34h-22z" fill="#35c13a"/>
+        <path d="M40 44h22l23 96z" fill="#0f7d06"/>
+        <path d="M130 44h-22L85 140z" fill="#12a10a"/>
+        <path d="M62 44h46L85 140z" fill="#17a50b"/>
+        <path d="M85 10L40 44h90z" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="2"/>
+      </svg>
+      <h1 class="page-h1">Alpha Plus</h1>
+      <p class="page-sub">Больше возможностей и удобства. Все функции приложения без ограничений.</p>
+
+      <button class="plan" data-plan="year">
+        <span class="mark"></span>
+        <b>Ежегодно</b><span class="pill">−55%</span>
+        <span class="price">1590 ₽ в год</span>
+      </button>
+      <button class="plan on" data-plan="month">
+        <span class="mark"></span>
+        <b>Ежемесячно</b>
+        <span class="price">299 ₽ в месяц</span>
+      </button>
+
+      <div class="benefit">
+        <span class="sq"><svg viewBox="0 0 24 24"><path d="M4 12c0-2 1.6-3.6 3.6-3.6 3.2 0 5.6 7.2 8.8 7.2 2 0 3.6-1.6 3.6-3.6s-1.6-3.6-3.6-3.6c-3.2 0-5.6 7.2-8.8 7.2C5.6 15.6 4 14 4 12z"/></svg></span>
+        <span class="grow"><b>Безлимит трафика</b><small>Без лимитов по трафику и скорости. Стабильное подключение 24/7</small></span>
+      </div>
+      <div class="benefit">
+        <span class="sq"><svg viewBox="0 0 24 24"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-5"/></svg></span>
+        <span class="grow"><b>Скорость без ограничений</b><small>Высокая скорость для стриминга, работы и игр</small></span>
+      </div>
+      <div class="benefit">
+        <span class="sq"><svg viewBox="0 0 24 24"><path d="M4 9a14 14 0 0 1 16 0"/><path d="M7 13a9 9 0 0 1 10 0"/><path d="M10 17a4 4 0 0 1 4 0"/><circle cx="12" cy="20" r="1"/></svg></span>
+        <span class="grow"><b>Раздача на любые устройства</b><small>Делитесь VPN с другими устройствами по Wi-Fi</small></span>
+      </div>
+      <div class="benefit">
+        <span class="sq"><svg viewBox="0 0 24 24"><path d="M4 8h16v3H4zM4 15h16v3H4z"/><path d="M9 8v3M15 15v3"/></svg></span>
+        <span class="grow"><b>Раздельное туннелирование</b><small>Выбирайте, какие приложения идут через VPN</small></span>
+      </div>
+
+      <div class="cta"><button id="cta">Подключить за 299 ₽ в месяц</button></div>
+    </section>
+
+    <section class="screen" id="v-ref">
+      <h1 class="ref-title">Приглашай друзей<br>и получай бонусы</h1>
+      <p class="ref-sub">3 дня платного тарифа за каждого нового приведённого пользователя</p>
+
+      <button class="btn-solid" id="enterPromo">Ввести промокод</button>
+      <button class="btn-outline" id="sharePromo">Поделиться промокодом</button>
+
+      <button class="how" id="howItWorks">
+        Как это работает
+        <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+
+      <div class="stat-big"><b id="refUsed">0</b><span>Кол-во использований вашего промокода</span></div>
+      <div class="stat-big"><b id="refDays">0</b><span>Общее кол-во бонусных дней</span></div>
+    </section>
+
+    <section class="screen" id="v-quests">
+      <div class="topbar">
+        <button class="back" id="questsBack" aria-label="Назад">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+        <h1>Квесты</h1>
+      </div>
+
+      <div class="quest">
+        <div class="quest-top">
+          <span class="sq"><svg viewBox="0 0 24 24"><path d="M5 4h14v12H5z"/><path d="M10 20h4"/></svg></span>
+          <span class="grow"><b>Посмотреть ролик</b><small>До 30 секунд</small><span class="reward">+1 день подписки</span></span>
+        </div>
+        <button class="btn-solid" id="watchAd">Смотреть</button>
+      </div>
+
+      <div class="quest">
+        <div class="quest-top">
+          <span class="sq"><svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg></span>
+          <span class="grow"><b>Ежедневный вход</b><small>Отмечается автоматически</small><span class="reward">+50 МБ трафика</span></span>
+        </div>
+      </div>
+
+      <div class="quest">
+        <div class="quest-top">
+          <span class="sq"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 2.7-5 6-5s6 2 6 5"/><path d="M17 8v6M14 11h6"/></svg></span>
+          <span class="grow"><b>Пригласить друга</b><small>За каждого нового пользователя</small><span class="reward">+3 дня подписки</span></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="v-settings">
+      <div class="topbar"><h1>Параметры</h1></div>
+
+      <div class="list">
+        <div class="item">
+          <span class="ico" style="width:34px;display:grid;place-items:center;color:var(--green)">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 8h16v3H4zM4 15h16v3H4z"/><path d="M9 8v3M15 15v3"/></svg>
+          </span>
+          <span class="grow">Раздельное туннелирование<small>3 приложения в обход VPN</small></span>
+          <svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
+        </div>
+        <div class="item">
+          <span class="ico" style="width:34px;display:grid;place-items:center;color:var(--green)">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg>
+          </span>
+          <span class="grow">Автоподключение<small>При запуске приложения</small></span>
+          <button class="switch on" id="swAuto" role="switch" aria-checked="true"></button>
+        </div>
+        <div class="item">
+          <span class="ico" style="width:34px;display:grid;place-items:center;color:var(--green)">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+          </span>
+          <span class="grow">Тёмная тема<small>Светлая или тёмная</small></span>
+          <button class="switch" id="swTheme" role="switch" aria-checked="false"></button>
+        </div>
+      </div>
+
+      <div class="list">
+        <div class="item plain" id="rateApp">Оценить приложение</div>
+        <div class="item plain" id="support">Поддержка</div>
+        <div class="item plain" id="community">Сообщество проекта</div>
+        <div class="item plain" id="privacy">Политика конфиденциальности</div>
+      </div>
+
+      <div class="version">4.0.0 RN</div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <nav>
+    <button class="on" data-go="v-vpn">
+      <span class="pillwrap"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.4 8.6-8 9.7C7.4 20.6 4 17 4 12V7l8-4z"/><path d="M9 12l2 2 4-4"/></svg></span>
+      VPN</button>
+    <button data-go="v-plans">
+      <span class="pillwrap"><svg viewBox="0 0 24 24"><path d="M6 4h12l3 5-9 11L3 9z"/><path d="M3 9h18"/><path d="M9 4l-1.5 5L12 20l4.5-11L15 4"/></svg></span>
+      Тарифы</button>
+    <button data-go="v-ref">
+      <span class="pillwrap"><svg viewBox="0 0 24 24"><circle cx="17" cy="6" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="17" cy="18" r="2.5"/><path d="M8.2 10.8l6.6-3.6M8.2 13.2l6.6 3.6"/></svg></span>
+      Реферал</button>
+    <button data-go="v-settings">
+      <span class="pillwrap"><svg viewBox="0 0 24 24"><path d="M12 8.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z"/><path d="M19.4 13.6l1.6 1.2-1.6 2.8-1.9-.7a7.6 7.6 0 0 1-1.7 1l-.3 2h-3.2l-.3-2a7.6 7.6 0 0 1-1.7-1l-1.9.7-1.6-2.8 1.6-1.2a7.7 7.7 0 0 1 0-2L4.8 10.4l1.6-2.8 1.9.7a7.6 7.6 0 0 1 1.7-1l.3-2h3.2l.3 2a7.6 7.6 0 0 1 1.7 1l1.9-.7 1.6 2.8-1.6 1.2a7.7 7.7 0 0 1 0 2z"/></svg></span>
+      Настройки</button>
+  </nav>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
