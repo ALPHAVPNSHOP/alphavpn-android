@@ -62,6 +62,15 @@ class VpnBridge(private val host: Host) {
         promise.reject3("SUPPORT_EMAIL", "Не найдено приложение для отправки писем", null)
     }
 }
+// Метки старта из JS: без них падение до первого экрана не видно.
+"boot_ok" -> {
+    CrashDump.clear(ctx)
+    promise.resolve(true)
+}
+"boot_fail" -> {
+    CrashDump.fatal(ctx, arg<String>(args, "message") ?: "падение JS без текста")
+    promise.resolve(true)
+}
 "vpn_status" -> promise.resolve(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
 // Имя оператора нужно статистике транспортов: без него нельзя сказать,
 // что именно режет конкретный оператор.

@@ -77,6 +77,8 @@ export const METHODS = [
   'probe_server',
   'prove_sites',
   'handle_deep_link',
+  'boot_ok',
+  'boot_fail',
 ] as const;
 
 export type Method = (typeof METHODS)[number];
