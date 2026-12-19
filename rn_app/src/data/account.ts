@@ -23,6 +23,8 @@ type State = {
   authenticated: boolean;
   loading: boolean;
   error: string | null;
+  /** Номер загрузки: экраны перезапрашивают данные после повторного входа. */
+  version: number;
 };
 
 const EMPTY: Account = {
@@ -39,7 +41,7 @@ const EMPTY: Account = {
 
 // Подписка общая для всех экранов: после оплаты, входа или выхода её видят
 // и главная, и настройки, а не только тот экран, где действие произошло.
-let state: State = { account: EMPTY, authenticated: false, loading: true, error: null };
+let state: State = { account: EMPTY, authenticated: false, loading: true, error: null, version: 0 };
 const listeners = new Set<(next: State) => void>();
 let inflight: Promise<Account> | null = null;
 let started = false;
@@ -77,7 +79,7 @@ function load(force: boolean): Promise<Account> {
 
 /** Сброс кеша: нужен тестам и повторной инициализации после смены аккаунта. */
 export function resetAccountCache(): void {
-  state = { account: EMPTY, authenticated: false, loading: true, error: null };
+  state = { account: EMPTY, authenticated: false, loading: true, error: null, version: 0 };
   inflight = null;
   started = false;
   listeners.forEach(listener => listener(state));
@@ -88,7 +90,9 @@ export function useAccount(): State & { reload: (force?: boolean) => Promise<voi
   const [snapshot, setSnapshot] = useState<State>(state);
 
   const reload = useCallback(async (force = false) => {
-    emit({ loading: true });
+    // version растёт при каждой загрузке: вход не меняет authenticated (true → true),
+    // поэтому без счётчика экраны не узнавали о новой сессии.
+    emit({ loading: true, version: state.version + 1 });
     const identity = fetchAuthenticated();
     try {
       emit({

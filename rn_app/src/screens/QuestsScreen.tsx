@@ -64,7 +64,7 @@ function needsTrial(message: string): boolean {
 export function QuestsScreen(): React.JSX.Element {
   const { theme } = useTheme();
   const { push } = useNav();
-  const { authenticated, reload: reloadAccount } = useAccount();
+  const { authenticated, version, reload: reloadAccount } = useAccount();
   const [data, setData] = useState<QuestsResponse | null>(null);
   const [adsAvailable, setAdsAvailable] = useState(true);
   const [adReady, setAdReady] = useState(false);
@@ -125,7 +125,7 @@ export function QuestsScreen(): React.JSX.Element {
 
   useEffect(() => {
     load();
-  }, [authenticated, load]);
+  }, [authenticated, version, load]);
 
   useEffect(() => {
     call('ads_init').catch(() => undefined);

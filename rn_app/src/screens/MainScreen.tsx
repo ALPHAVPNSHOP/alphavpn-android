@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
 import { describeServer } from '../data/servers';
@@ -23,7 +23,7 @@ export function MainScreen({
   onOpenServers,
 }: Props): React.JSX.Element {
   const { theme } = useTheme();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const { status, busy, error, traffic, toggle } = useVpn();
   const { account } = useAccount();
   const { push } = useNav();
@@ -66,9 +66,21 @@ export function MainScreen({
     return () => clearInterval(tick);
   }, [status]);
 
-  // Кольцо с ореолом занимает 1.28 от диаметра: считаем от доступной ширины,
-  // иначе на узких экранах кнопка выходила за края и «вылезала» из раскладки.
-  const ringSize = Math.min(252, Math.round((width - 32) / 1.3));
+  // Экран не прокручивается: кольцо с ореолом (1.3 диаметра) ужимается под место,
+  // которое реально осталось после заголовка, трафика, строки сервера и меню.
+  const [ringBox, setRingBox] = useState({ width: 0, height: 0 });
+  const CHROME_HEIGHT = 468;
+  const ringSize = Math.max(
+    120,
+    Math.round(
+      Math.min(
+        252,
+        (width - 32) / 1.3,
+        (ringBox.height > 0 ? ringBox.height : height - CHROME_HEIGHT) / 1.3,
+      ),
+    ),
+  );
+  const timerSize = Math.round(Math.min(40, Math.max(24, ringSize * 0.19)));
   const connected = status === 'on';
   const used = (traffic?.rx ?? 0) + (traffic?.tx ?? 0);
   const activeServer = account.servers.find(server => server.link === currentLink);
@@ -123,10 +135,7 @@ export function MainScreen({
       : 'бесплатная';
 
   return (
-    <ScrollView
-      style={{ flex: 1 }}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28 }}
-      showsVerticalScrollIndicator={false}>
+    <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View>
@@ -226,11 +235,20 @@ export function MainScreen({
         </View>
       </View>
 
-      <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 16 }}>
+      <View
+        onLayout={event => {
+          const { width: boxWidth, height: boxHeight } = event.nativeEvent.layout;
+          setRingBox(previous =>
+            previous.width === boxWidth && previous.height === boxHeight
+              ? previous
+              : { width: boxWidth, height: boxHeight },
+          );
+        }}
+        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <View
           style={{
-            width: ringSize * 1.28,
-            height: ringSize * 1.28,
+            width: ringSize * 1.3,
+            height: ringSize * 1.3,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
@@ -338,8 +356,8 @@ export function MainScreen({
                 style={{
                   color: accent,
                   fontFamily: DISPLAY_FONT,
-                  fontSize: 40,
-                  lineHeight: 46,
+                  fontSize: timerSize,
+                  lineHeight: Math.round(timerSize * 1.15),
                   letterSpacing: 1.4,
                   fontVariant: ['tabular-nums'],
                   marginTop: 2,
@@ -360,13 +378,13 @@ export function MainScreen({
             </Text>
           </Pressable>
         </View>
-
-        {error ? (
-          <Text style={{ color: theme.red, fontSize: 12.5, marginTop: 14, textAlign: 'center' }}>
-            {error}
-          </Text>
-        ) : null}
       </View>
+
+      {error ? (
+        <Text style={{ color: theme.red, fontSize: 12.5, marginBottom: 8, textAlign: 'center' }}>
+          {error}
+        </Text>
+      ) : null}
 
       <Pressable
         onPress={onOpenServers}
@@ -416,6 +434,6 @@ export function MainScreen({
           last
         />
       </Card>
-    </ScrollView>
+    </View>
   );
 }
