@@ -89,6 +89,7 @@ export function SettingsScreen(): React.JSX.Element {
   }, [update, version]);
 
   const usagePercent = Number.parseFloat(account.usage);
+  const unlimitedTraffic = /безлимит|без лимита|∞/i.test(`${account.traffic} ${account.usage}`);
 
   return (
     <Screen>
@@ -135,13 +136,19 @@ export function SettingsScreen(): React.JSX.Element {
             reload(true).then(() => setNotice('Данные подписки обновлены'));
           }}
         />
-        <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
-          <Bar value={Number.isFinite(usagePercent) ? Math.min(1, Math.max(0, usagePercent / 100)) : 0} />
-        </View>
+        {unlimitedTraffic ? null : (
+          <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+            <Bar value={Number.isFinite(usagePercent) ? Math.min(1, Math.max(0, usagePercent / 100)) : 0} />
+          </View>
+        )}
         <Row
           title="Устройства"
-          subtitle={account.devicesText || 'из подписки'}
-          trailing={<Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>{account.expiry || '—'}</Text>}
+          subtitle="одновременно на аккаунте"
+          trailing={
+            <Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>
+              {account.devicesText || '—'}
+            </Text>
+          }
         />
         <Row
           title="Купить или продлить"

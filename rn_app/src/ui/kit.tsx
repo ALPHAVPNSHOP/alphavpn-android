@@ -25,6 +25,14 @@ export function Icon({
 }): React.JSX.Element {
   const box = { width: size, height: size, alignItems: 'center', justifyContent: 'center' } as const;
   const stroke = { borderColor: color, borderWidth: 1.6 };
+  const line = (width: number, height: number, extra: ViewStyle = {}) => ({
+    position: 'absolute' as const,
+    width,
+    height,
+    backgroundColor: color,
+    borderRadius: height / 2,
+    ...extra,
+  });
 
   if (name === 'home') {
     return (
@@ -55,51 +63,122 @@ export function Icon({
     );
   }
   if (name === 'globe') {
+    const d = size - 3;
     return (
       <View style={box}>
-        <View style={[{ width: size - 3, height: size - 3, borderRadius: (size - 3) / 2 }, stroke]} />
-        <View style={{ position: 'absolute', width: size - 3, height: 1.6, backgroundColor: color }} />
+        <View style={{ width: d, height: d, borderRadius: d / 2, borderColor: color, borderWidth: 1.6 }} />
+        <View style={line(d, 1.6)} />
+        <View
+          style={{
+            position: 'absolute',
+            width: d * 0.44,
+            height: d,
+            borderRadius: d * 0.22,
+            borderColor: color,
+            borderWidth: 1.4,
+          }}
+        />
       </View>
     );
   }
   if (name === 'gear') {
+    const teeth = [0, 45, 90, 135, 180, 225, 270, 315];
     return (
       <View style={box}>
-        <View style={[{ width: size - 3, height: size - 3, borderRadius: (size - 3) / 2 }, stroke]} />
+        {teeth.map(angle => (
+          <View
+            key={angle}
+            style={{
+              position: 'absolute',
+              width: size * 0.15,
+              height: size * 0.3,
+              borderRadius: size * 0.04,
+              backgroundColor: color,
+              transform: [{ rotate: `${angle}deg` }, { translateY: -size * 0.33 }],
+            }}
+          />
+        ))}
         <View
           style={{
-            position: 'absolute',
-            width: size / 3.4,
-            height: size / 3.4,
-            borderRadius: size / 6.8,
-            backgroundColor: color,
+            width: size * 0.6,
+            height: size * 0.6,
+            borderRadius: size * 0.3,
+            borderColor: color,
+            borderWidth: 1.6,
           }}
         />
       </View>
     );
   }
   if (name === 'gift') {
+    const bodyTop = size * 0.34;
     return (
       <View style={box}>
-        <View style={[{ width: size - 2, height: size - 5, borderRadius: 3, marginTop: 3 }, stroke]} />
         <View
-          style={{ position: 'absolute', width: size - 2, height: 1.6, backgroundColor: color, top: size * 0.42 }}
+          style={{
+            position: 'absolute',
+            top: bodyTop,
+            width: size - 2,
+            height: size - bodyTop - 1,
+            borderColor: color,
+            borderWidth: 1.6,
+            borderRadius: 3,
+          }}
         />
-        <View style={{ position: 'absolute', width: 1.6, height: size - 5, backgroundColor: color, top: 3 }} />
+        <View style={line(size - 2, 1.6, { top: bodyTop })} />
+        <View style={{ position: 'absolute', top: bodyTop, width: 1.6, height: size - bodyTop - 1, backgroundColor: color }} />
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.1,
+            left: size * 0.16,
+            width: size * 0.3,
+            height: size * 0.22,
+            borderColor: color,
+            borderWidth: 1.4,
+            borderRadius: size * 0.12,
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.1,
+            right: size * 0.16,
+            width: size * 0.3,
+            height: size * 0.22,
+            borderColor: color,
+            borderWidth: 1.4,
+            borderRadius: size * 0.12,
+          }}
+        />
       </View>
     );
   }
   if (name === 'shield') {
     return (
       <View style={box}>
-        <View style={[{ width: size - 4, height: size - 4, borderRadius: (size - 4) / 2.6 }, stroke]} />
+        <View
+          style={{
+            width: size * 0.82,
+            height: size * 0.94,
+            borderColor: color,
+            borderWidth: 1.6,
+            borderTopLeftRadius: size * 0.42,
+            borderTopRightRadius: size * 0.42,
+            borderBottomLeftRadius: size * 0.34,
+            borderBottomRightRadius: size * 0.34,
+          }}
+        />
         <View
           style={{
             position: 'absolute',
-            width: size / 4,
-            height: 1.6,
-            backgroundColor: color,
+            width: size * 0.11,
+            height: size * 0.2,
+            borderColor: color,
+            borderRightWidth: 1.6,
+            borderBottomWidth: 1.6,
             transform: [{ rotate: '45deg' }],
+            marginTop: -size * 0.04,
           }}
         />
       </View>
@@ -108,18 +187,26 @@ export function Icon({
   if (name === 'device') {
     return (
       <View style={box}>
-        <View style={[{ width: size - 8, height: size - 2, borderRadius: 3 }, stroke]} />
-        <View style={{ position: 'absolute', width: 4, height: 1.6, backgroundColor: color, bottom: 4 }} />
+        <View style={{ width: size * 0.62, height: size, borderRadius: 3.5, borderColor: color, borderWidth: 1.6 }} />
+        <View style={line(size * 0.2, 1.6, { bottom: size * 0.12 })} />
       </View>
     );
   }
   if (name === 'doc') {
     return (
       <View style={box}>
-        <View style={[{ width: size - 6, height: size - 2, borderRadius: 3 }, stroke]} />
         <View
-          style={{ position: 'absolute', width: size / 2.4, height: 1.6, backgroundColor: color, top: size * 0.42 }}
+          style={{
+            width: size * 0.72,
+            height: size * 0.92,
+            borderRadius: 2.5,
+            borderColor: color,
+            borderWidth: 1.6,
+          }}
         />
+        {[0.32, 0.5, 0.68].map(top => (
+          <View key={top} style={line(size * (top === 0.68 ? 0.32 : 0.44), 1.6, { top: size * top })} />
+        ))}
       </View>
     );
   }
@@ -150,7 +237,7 @@ export function Screen({ children }: { children: React.ReactNode }): React.JSX.E
   return (
     <ScrollView
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, flexGrow: 1 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 40, flexGrow: 1 }}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled">
       {children}

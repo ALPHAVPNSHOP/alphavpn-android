@@ -137,6 +137,9 @@ class AdsBridge(private val host: VpnBridge.Host) {
     /** Пустое заполнение часто приходит волной: три повтора с паузой вытягивают показ. */
     private fun scheduleRetry() {
         if (retries >= 3) {
+            // Финальный сигнал: без него экран остаётся в «загружается» до перезапуска.
+            log("ролик недоступен: попытки исчерпаны")
+            host.emit(mapOf("adEvent" to "unavailable", "message" to "Роликов сейчас нет"))
             return
         }
         retries += 1

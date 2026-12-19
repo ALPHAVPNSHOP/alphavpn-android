@@ -86,6 +86,7 @@ export function MainScreen({
   const activeServer = account.servers.find(server => server.link === currentLink);
   const usagePercent = Number.parseFloat(account.usage);
   const trafficValue = account.traffic || (used > 0 ? `${formatGigabytes(used)} за сеанс` : 'нет данных');
+  const unlimitedTraffic = /безлимит|без лимита|∞/i.test(`${account.traffic} ${account.usage}`);
   const since = traffic?.since ?? 0;
   const elapsed = since > 0 ? (now - since) / 1000 : 0;
 
@@ -132,7 +133,7 @@ export function MainScreen({
       : 'туннель активен'
     : status === 'connecting'
       ? 'проверка туннеля'
-      : 'нажмите, чтобы подключиться';
+      : 'нажмите для подключения';
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>
@@ -225,13 +226,19 @@ export function MainScreen({
           </Text>
         </View>
         <View style={{ marginTop: 8 }}>
-          <Bar
-            value={
-              Number.isFinite(usagePercent)
-                ? Math.min(1, Math.max(0, usagePercent / 100))
-                : used / TRAFFIC_LIMIT_BYTES
-            }
-          />
+          {unlimitedTraffic ? (
+            <Text style={{ color: theme.dim, fontSize: 11.5, letterSpacing: 0.4 }}>
+              без ограничения по объёму
+            </Text>
+          ) : (
+            <Bar
+              value={
+                Number.isFinite(usagePercent)
+                  ? Math.min(1, Math.max(0, usagePercent / 100))
+                  : used / TRAFFIC_LIMIT_BYTES
+              }
+            />
+          )}
         </View>
       </View>
 
@@ -372,6 +379,8 @@ export function MainScreen({
                 fontSize: 11.5,
                 letterSpacing: 1.4,
                 textTransform: 'uppercase',
+                textAlign: 'center',
+                maxWidth: ringSize * 0.58,
                 marginTop: connected ? 2 : 10,
               }}>
               {sub}

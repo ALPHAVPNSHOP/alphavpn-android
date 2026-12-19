@@ -28,6 +28,7 @@ const mockAnswers: Record<string, unknown> = {
     guest: false,
   },
   last_link: 'vless://se',
+  ping_server: 42,
   quest_start: { token: 'start-token', min_seconds: 0 },
   favorites_get: ['vless://de'],
   account_identity: { authenticated: true, email: 'user@example.com' },
@@ -322,8 +323,10 @@ test('звёздочка и пинг работают по ссылке узла
   const renderer = await mount();
 
   await press(renderer, 'Серверы');
-  await press(renderer, 'пинг');
-  expect(callsTo('ping_server')).toEqual([{ link: 'vless://de' }]);
+  await flush();
+  // Пинг замеряется сам при открытии списка — по разу на каждый узел.
+  expect(callsTo('ping_server').map(item => item.link).sort()).toEqual(['vless://de', 'vless://se']);
+  expect(renderer.root.findAll(node => String(node.props?.children ?? '').includes('42 мс')).length).toBeGreaterThan(0);
 
   await press(renderer, '☆');
   expect(callsTo('favorites_set')).toEqual([{ values: ['vless://se', 'vless://de'] }]);

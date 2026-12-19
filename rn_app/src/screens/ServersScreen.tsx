@@ -9,6 +9,19 @@ import { useTheme } from '../theme/ThemeProvider';
 import { Notice } from '../ui/field';
 import { Card, Row, Screen, SectionTitle, Title } from '../ui/kit';
 
+/** «1 узел / 2 узла / 5 узлов» — иначе подпись про число узлов читается криво. */
+function nodesWord(count: number): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 14) {
+    return 'узлов';
+  }
+  if (mod10 === 1) {
+    return 'узел';
+  }
+  return mod10 >= 2 && mod10 <= 4 ? 'узла' : 'узлов';
+}
+
 function ServerRow({
   server,
   selected,
@@ -75,8 +88,13 @@ function ServerRow({
 
       <Text
         onPress={onPing}
-        style={{ color: theme.muted, fontSize: 11.5, fontWeight: '600', paddingHorizontal: 4 }}>
-        пинг
+        style={{
+          color: ping === -1 ? theme.dim : theme.muted,
+          fontSize: 11.5,
+          fontWeight: '600',
+          paddingHorizontal: 4,
+        }}>
+        {ping === -1 ? '…' : ping === null ? 'измерить' : 'ещё раз'}
       </Text>
 
       <Text
@@ -166,6 +184,37 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
     }
   }, []);
 
+  // Замер запускается сам: серая надпись «пинг» без числа читается как поломка.
+  const linkKey = list.map(server => server.link).join('|');
+  useEffect(() => {
+    const targets = linkKey ? list.slice(0, 8) : [];
+    if (targets.length === 0) {
+      return;
+    }
+    let alive = true;
+    const measure = async (server: ServerLink) => {
+      try {
+        const ms = await call<number>('ping_server', { link: server.link });
+        if (alive) {
+          setPings(current => ({ ...current, [server.link]: ms }));
+        }
+      } catch {
+        if (alive) {
+          setPings(current => {
+            const next = { ...current };
+            delete next[server.link];
+            return next;
+          });
+        }
+      }
+    };
+    Promise.all(targets.map(measure)).catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linkKey]);
+
   const toggleFavorite = useCallback(
     async (link: string) => {
       const next = favorites.includes(link)
@@ -251,7 +300,11 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
         <Row
           icon="globe"
           title={autoBusy ? 'Ищем быстрейший узел…' : 'Подключиться к быстрейшему'}
-          subtitle="проверим отклик восьми узлов и выберем лучший"
+          subtitle={
+            list.length > 0
+              ? `проверим отклик ${list.length} ${nodesWord(list.length)} и выберем лучший`
+              : 'список узлов пуст — обновим подписку'
+          }
           onPress={autoBusy ? undefined : fastest}
           last
         />

@@ -416,12 +416,14 @@ object NativeApi {
             }
         }
         val remaining = remaining(info.expireEpoch)
+        // «128.2 ГБ из Безлимит» читается как ошибка: у безлимита нет второй половины.
+        val unlimited = total.none { it.isDigit() }
 
         return mapOf(
             "servers" to info.servers.map { mapOf("name" to it.name, "link" to it.link) },
             "access" to if (guest) "Пробный доступ • 1 устройство • " + remaining else "Подписка активна • до " + expiry,
             "expireEpoch" to info.expireEpoch,
-            "traffic" to used + " из " + total,
+            "traffic" to if (unlimited) used + " · без лимита" else used + " из " + total,
             "used" to used,
             "limit" to total,
             "trafficLine" to trafficLine,

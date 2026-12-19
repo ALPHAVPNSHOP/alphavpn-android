@@ -112,7 +112,9 @@ export function QuestsScreen(): React.JSX.Element {
         if (ready || attempts >= 10) {
           stopPolling();
           if (!ready) {
-            setError('Реклама не загрузилась: проверьте интернет и попробуйте ещё раз.');
+            // Без этого карточка навсегда остаётся в «загружается», хотя SDK уже сдался.
+            setAdsAvailable(false);
+            setError('Роликов сейчас нет — попробуйте позже или вернитесь за наградой завтра.');
           }
         }
       } catch {
@@ -160,7 +162,7 @@ export function QuestsScreen(): React.JSX.Element {
           if (event.adEvent === 'loaded') {
             finish({ ok: true });
           }
-          if (event.adEvent === 'failed') {
+          if (event.adEvent === 'failed' || event.adEvent === 'unavailable') {
             finish({
               ok: false,
               message: typeof event.message === 'string' ? event.message : undefined,
@@ -200,7 +202,7 @@ export function QuestsScreen(): React.JSX.Element {
           if (event.adEvent === 'completed') {
             finish(true);
           }
-          if (event.adEvent === 'failed') {
+          if (event.adEvent === 'failed' || event.adEvent === 'unavailable') {
             finish(false);
           }
         });
@@ -385,6 +387,8 @@ export function QuestsScreen(): React.JSX.Element {
   };
   /** Сервер отдаёт эти квесты только аккаунту: гостю нужен вход, а не «повторите позже». */
   const needsAccount = (quest: Quest) => !quest.available && /аккаунт/i.test(quest.reason);
+  const allQuestsLimited =
+    quests.length > 0 && quests.every(quest => !quest.available && /лимит/i.test(quest.reason));
 
   return (
     <Screen>
@@ -451,7 +455,7 @@ export function QuestsScreen(): React.JSX.Element {
       <Card style={{ marginTop: 14 }}>
         <View style={{ padding: 16 }}>
           <Tag
-            label={adReady ? 'доступен' : adsAvailable ? 'загружается' : 'недоступен'}
+            label={adReady ? 'доступен' : adsAvailable ? 'загружается' : 'нет роликов'}
             tone={adReady ? 'red' : 'grey'}
           />
           <Text
@@ -481,7 +485,7 @@ export function QuestsScreen(): React.JSX.Element {
                     : 'Смотреть'
                   : adsAvailable
                     ? 'Ролик загружается'
-                    : 'Реклама недоступна'
+                    : 'Роликов сейчас нет'
             }
             onPress={adReady && !busyId ? () => (adQuest ? runQuest(adQuest) : watchRewarded()) : undefined}
             style={{ marginTop: 12 }}
@@ -490,6 +494,7 @@ export function QuestsScreen(): React.JSX.Element {
             <Text
               onPress={() => {
                 setError(null);
+                setAdsAvailable(true);
                 call('ads_load_rewarded').catch(() => undefined);
                 watchAdReadiness();
               }}
@@ -588,6 +593,12 @@ export function QuestsScreen(): React.JSX.Element {
       ) : null}
 
       <SectionTitle>Задания</SectionTitle>
+      {allQuestsLimited ? (
+        <Notice
+          text="Дневной лимит бонусов исчерпан — награды снова доступны после 00:00 МСК."
+          tone="ok"
+        />
+      ) : null}
       {quests.length === 0 ? (
         <Card>
           <Row
@@ -603,6 +614,8 @@ export function QuestsScreen(): React.JSX.Element {
             const progress =
               quest.limit > 1 ? `${Math.min(quest.used, quest.limit)}/${quest.limit}` : null;
             const busy = busyId === quest.id;
+            const dailyLimit = !quest.available && /лимит/i.test(quest.reason);
+            const done = !quest.available && /выполн/i.test(quest.reason);
             return (
               <Row
                 key={quest.id}
@@ -615,7 +628,9 @@ export function QuestsScreen(): React.JSX.Element {
                   !quest.available
                     ? needsAccount(quest)
                       ? 'доступно после входа в аккаунт'
-                      : quest.reason
+                      : dailyLimit
+                        ? null
+                        : quest.reason
                     : null,
                 ]
                   .filter(Boolean)
@@ -631,6 +646,10 @@ export function QuestsScreen(): React.JSX.Element {
                     <Text onPress={openLogin} style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
                       войти
                     </Text>
+                  ) : dailyLimit ? (
+                    <Tag label="на сегодня всё" tone="grey" />
+                  ) : done ? (
+                    <Tag label="выполнено" tone="grey" />
                   ) : (
                     <Tag label="недоступен" tone="grey" />
                   )
@@ -642,8 +661,8 @@ export function QuestsScreen(): React.JSX.Element {
       )}
 
       <Hint>
-        Награду проверяет сервер: повторные и параллельные начисления блокируются. Лимиты
-        обнуляются в 00:00 по Москве.
+        Награду проверяет сервер: повторные и параллельные начисления блокируются.
+        {allQuestsLimited ? '' : ' Лимиты обнуляются в 00:00 по Москве.'}
       </Hint>
     </Screen>
   );
