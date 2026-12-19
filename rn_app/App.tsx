@@ -1,132 +1,120 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  SafeAreaView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { call, onEvent } from './src/native';
-import { Palette, withAlpha } from './src/theme/palettes';
-import { usePalette } from './src/theme/usePalette';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, StatusBar, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { call } from './src/native';
+import { MainScreen } from './src/screens/MainScreen';
+import { QuestsScreen } from './src/screens/QuestsScreen';
+import { ServersScreen } from './src/screens/ServersScreen';
+import { SettingsScreen } from './src/screens/SettingsScreen';
+import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
+import { Icon, IconName } from './src/ui/kit';
 
-type Status = 'off' | 'connecting' | 'on';
+type Tab = 'main' | 'servers' | 'quests' | 'settings';
 
-/**
- * Проверочный экран переезда: статус, переключатель и выбор палитры.
- * Его заменит главный экран нового интерфейса.
- */
-export default function App(): React.JSX.Element {
-  const { palette, palettes, select } = usePalette();
-  const [status, setStatus] = useState<Status>('off');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const TABS: { id: Tab; label: string; icon: IconName }[] = [
+  { id: 'main', label: 'Главная', icon: 'home' },
+  { id: 'servers', label: 'Серверы', icon: 'globe' },
+  { id: 'quests', label: 'Квесты', icon: 'gift' },
+  { id: 'settings', label: 'Настройки', icon: 'gear' },
+];
 
-  const readStatus = useCallback(async () => {
+function Root(): React.JSX.Element {
+  const { theme } = useTheme();
+  const insets = useSafeAreaInsets();
+  const [tab, setTab] = useState<Tab>('main');
+  const [questCount, setQuestCount] = useState(0);
+
+  const refreshQuests = useCallback(async () => {
     try {
-      const s = await call<{ connected?: boolean; connecting?: boolean }>('vpn_status');
-      setStatus(s.connected ? 'on' : s.connecting ? 'connecting' : 'off');
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const data = await call<{ quests?: { available?: boolean }[] }>('quests_list');
+      setQuestCount((data?.quests ?? []).filter(quest => quest.available).length);
+    } catch {
+      // гость без сети: счётчик остаётся нулевым
     }
   }, []);
 
   useEffect(() => {
     call('request_notification_permission').catch(() => undefined);
     call('ads_init').catch(() => undefined);
-    readStatus();
-    const timer = setInterval(readStatus, 2000);
-    const off = onEvent(event => {
-      if (event.error) {
-        setError(String(event.error));
-      }
-      if (typeof event.connected === 'boolean') {
-        setStatus(event.connected ? 'on' : event.connecting ? 'connecting' : 'off');
-      }
-    });
-    return () => {
-      clearInterval(timer);
-      off();
-    };
-  }, [readStatus]);
-
-  const toggle = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      if (status === 'off') {
-        await call('vpn_reconnect');
-      } else {
-        await call('disconnect');
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      readStatus();
-    }
-  };
-
-  const styles = useMemo(() => makeStyles(palette), [palette]);
-  const label = status === 'on' ? 'Подключено' : status === 'connecting' ? 'Подключение…' : 'Отключено';
+    refreshQuests();
+  }, [refreshQuests]);
 
   return (
-    <SafeAreaView style={styles.root}>
-      <StatusBar barStyle="light-content" />
-      <View style={styles.card}>
-        <Text style={styles.title}>AlphaVPN</Text>
-        <Text style={[styles.status, status === 'on' && styles.statusOn]}>{label}</Text>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+    <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
+      <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} />
 
-        <Pressable style={[styles.button, status === 'on' && styles.buttonOff]} onPress={toggle} disabled={busy || status === 'connecting'}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{status === 'on' ? 'Отключить' : 'Подключить'}</Text>}
-        </Pressable>
-
-        <Text style={styles.hint}>{palette.name}</Text>
-        <View style={styles.swatches}>
-          {palettes.map(p => (
-            <Pressable
-              key={p.id}
-              onPress={() => select(p.id)}
-              style={[
-                styles.swatch,
-                { backgroundColor: p.accent },
-                p.id === palette.id && styles.swatchOn,
-              ]}
-            />
-          ))}
-        </View>
+      <View style={{ flex: 1 }}>
+        {tab === 'main' ? (
+          <MainScreen
+            questCount={questCount}
+            onOpenQuests={() => setTab('quests')}
+            onOpenServers={() => setTab('servers')}
+            onOpenSettings={() => setTab('settings')}
+          />
+        ) : null}
+        {tab === 'servers' ? <ServersScreen /> : null}
+        {tab === 'quests' ? <QuestsScreen /> : null}
+        {tab === 'settings' ? <SettingsScreen /> : null}
       </View>
-    </SafeAreaView>
+
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-around',
+          paddingTop: 10,
+          paddingBottom: insets.bottom + 8,
+          backgroundColor: theme.bg,
+          borderTopWidth: 1,
+          borderTopColor: theme.line,
+        }}>
+        {TABS.map(item => {
+          const active = item.id === tab;
+          return (
+            <Pressable
+              key={item.id}
+              onPress={() => {
+                setTab(item.id);
+                if (item.id === 'quests') {
+                  refreshQuests();
+                }
+              }}
+              style={{ alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingBottom: 8 }}>
+              <Icon name={item.icon} color={active ? theme.red : theme.muted} size={22} />
+              <Text
+                style={{
+                  color: active ? theme.red : theme.muted,
+                  fontSize: 10.5,
+                  fontWeight: '600',
+                  letterSpacing: 0.6,
+                  textTransform: 'uppercase',
+                }}>
+                {item.label}
+              </Text>
+              <View
+                style={{
+                  position: 'absolute',
+                  bottom: 0,
+                  left: 8,
+                  right: 8,
+                  height: 2,
+                  borderRadius: 2,
+                  backgroundColor: active ? theme.red : 'transparent',
+                }}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
-const makeStyles = (palette: Palette) =>
-  StyleSheet.create({
-    root: { flex: 1, backgroundColor: palette.bg, justifyContent: 'center', padding: 24 },
-    card: { alignItems: 'center', gap: 16 },
-    title: { color: palette.text, fontSize: 28, fontWeight: '700', letterSpacing: 3 },
-    status: { color: palette.muted, fontSize: 17 },
-    statusOn: { color: palette.ok },
-    error: { color: palette.bad, fontSize: 14, textAlign: 'center' },
-    button: {
-      marginTop: 8,
-      minWidth: 220,
-      paddingVertical: 16,
-      borderRadius: 16,
-      alignItems: 'center',
-      backgroundColor: palette.accent,
-      shadowColor: palette.accent,
-      shadowOpacity: 0.5,
-      shadowRadius: 18,
-      elevation: 6,
-    },
-    buttonOff: { backgroundColor: withAlpha(palette.dim, 0.6) },
-    buttonText: { color: palette.bg, fontSize: 17, fontWeight: '700' },
-    hint: { color: palette.dim, fontSize: 12, marginTop: 12, letterSpacing: 2 },
-    swatches: { flexDirection: 'row', gap: 10, marginTop: 4 },
-    swatch: { width: 30, height: 30, borderRadius: 10, opacity: 0.55 },
-    swatchOn: { opacity: 1, borderWidth: 2, borderColor: palette.text },
-  });
+export default function App(): React.JSX.Element {
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <Root />
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
