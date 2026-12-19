@@ -431,3 +431,34 @@ test('если сервер требует доступ — предлагаем
     bridge.mockImplementation(original!);
   }
 });
+
+test('квест «только для аккаунта» ведёт на экран входа, а не в тупик', async () => {
+  const original = bridge.getMockImplementation();
+  bridge.mockImplementation((method: string) => {
+    if (method === 'quests_list') {
+      return Promise.resolve({
+        signed_in: false,
+        quests: [
+          { id: 'telegram', title: 'Подписаться на канал', description: 'новости', reward_label: '3 ч', limit: 1, used: 0, once: true, available: false, reason: 'Войдите в аккаунт, чтобы выполнить квест', reward_seconds: 10800 },
+        ],
+        bonus_seconds_today: 0,
+        bonus_seconds_total: 0,
+        day_cap_seconds: 10800,
+      });
+    }
+    return Promise.resolve(mockAnswers[method] ?? null);
+  });
+
+  try {
+    const renderer = await mount();
+    await press(renderer, 'Квесты');
+    await flush();
+    expect(screenText(renderer)).toContain('Войдите в аккаунт');
+
+    await pressIn(renderer, 'Подписаться на канал', 'войти');
+    await flush();
+    expect(screenText(renderer)).toContain('you@example.com');
+  } finally {
+    bridge.mockImplementation(original!);
+  }
+});

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAccount } from '../data/account';
+import { useNav } from '../nav';
 import { call, onEvent } from '../native';
 import { DISPLAY_FONT } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
@@ -59,7 +60,8 @@ function needsTrial(message: string): boolean {
 
 export function QuestsScreen(): React.JSX.Element {
   const { theme } = useTheme();
-  const { reload: reloadAccount } = useAccount();
+  const { push } = useNav();
+  const { authenticated, reload: reloadAccount } = useAccount();
   const [data, setData] = useState<QuestsResponse | null>(null);
   const [adsAvailable, setAdsAvailable] = useState(true);
   const [adReady, setAdReady] = useState(false);
@@ -120,6 +122,9 @@ export function QuestsScreen(): React.JSX.Element {
 
   useEffect(() => {
     load();
+  }, [authenticated, load]);
+
+  useEffect(() => {
     call('ads_init').catch(() => undefined);
     call('ads_load_rewarded').catch(() => undefined);
     watchAdReadiness();
@@ -127,7 +132,7 @@ export function QuestsScreen(): React.JSX.Element {
       stopPolling();
       cancelWatch.current?.();
     };
-  }, [load, watchAdReadiness, stopPolling]);
+  }, [watchAdReadiness, stopPolling]);
 
   /**
    * Ролик считается просмотренным только по сигналу Start.io `completed`:
@@ -285,6 +290,9 @@ export function QuestsScreen(): React.JSX.Element {
   const todayShare = (data?.bonus_seconds_today ?? 0) / Math.max(1, data?.day_cap_seconds ?? 1);
   const adQuest = quests.find(quest => quest.id === 'ad' && quest.available);
   const signedIn = data?.signed_in === true;
+  const openLogin = () => push({ name: 'login', mode: 'login' });
+  /** Сервер отдаёт эти квесты только аккаунту: гостю нужен вход, а не «повторите позже». */
+  const needsAccount = (quest: Quest) => !quest.available && /аккаунт/i.test(quest.reason);
 
   return (
     <Screen>
@@ -297,6 +305,26 @@ export function QuestsScreen(): React.JSX.Element {
 
       <Notice text={note} tone="ok" />
       <Notice text={error} tone="error" />
+
+      {!signedIn ? (
+        <Card style={{ marginTop: 14, padding: 16 }}>
+          <Tag label="гостевой режим" tone="grey" />
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
+            Войдите в аккаунт
+          </Text>
+          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+            Ролик и ежедневный вход работают и без аккаунта. Репост, канал и оценка открываются
+            после входа.
+          </Text>
+          <PrimaryButton label="Войти" onPress={openLogin} style={{ marginTop: 12 }} />
+          <PrimaryButton
+            label={busyId === 'trial' ? 'Активируем…' : 'Бесплатный доступ на 3 дня'}
+            tone="ghost"
+            onPress={busyId ? undefined : startTrial}
+            style={{ marginTop: 8 }}
+          />
+        </Card>
+      ) : null}
 
       {trialOffer ? (
         <Card style={{ marginTop: 14, padding: 16 }}>
@@ -480,7 +508,11 @@ export function QuestsScreen(): React.JSX.Element {
                   quest.description,
                   quest.reward_label,
                   progress,
-                  !quest.available ? quest.reason : null,
+                  !quest.available
+                    ? needsAccount(quest)
+                      ? 'доступно после входа в аккаунт'
+                      : quest.reason
+                    : null,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -490,6 +522,10 @@ export function QuestsScreen(): React.JSX.Element {
                       onPress={busyId ? undefined : () => runQuest(quest)}
                       style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
                       {busy ? '…' : quest.id === 'ad' ? 'смотреть' : 'выполнить'}
+                    </Text>
+                  ) : needsAccount(quest) ? (
+                    <Text onPress={openLogin} style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
+                      войти
                     </Text>
                   ) : (
                     <Tag label="недоступен" tone="grey" />
@@ -505,16 +541,6 @@ export function QuestsScreen(): React.JSX.Element {
         Награду проверяет сервер: повторные и параллельные начисления блокируются. Лимиты
         обнуляются в 00:00 по Москве.
       </Hint>
-      {!signedIn ? (
-        <Text style={{ color: theme.muted, fontSize: 12, marginTop: 8 }}>
-          Гостевой режим: доступны ролик и ежедневный вход. Войдите, чтобы открыть остальные квесты.{' '}
-          <Text
-            onPress={busyId ? undefined : startTrial}
-            style={{ color: theme.red, fontWeight: '700' }}>
-            Активировать пробный доступ
-          </Text>
-        </Text>
-      ) : null}
     </Screen>
   );
 }
