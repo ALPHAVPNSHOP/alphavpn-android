@@ -47,8 +47,14 @@ object NativeApi {
             .apply()
     }
 
-    fun quests(context: Context): Map<String, Any?> =
-        jsonMap(Api.quests(TokenStore.get(context), questHeaders(context)))
+    fun quests(context: Context): Map<String, Any?> {
+        val token = TokenStore.get(context)
+        val payload = jsonMap(Api.quests(token, questHeaders(context))).toMutableMap()
+        // Токен есть, а сервер видит гостя — значит сессия истекла. Без этого флага
+        // приложение просило войти в аккаунт, в котором пользователь уже был.
+        payload["has_token"] = token != null
+        return payload
+    }
 
     fun claimQuest(context: Context, questId: String): Map<String, Any?> =
         jsonMap(Api.claimQuest(TokenStore.get(context), questHeaders(context), questId))

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
 import { describeServer } from '../data/servers';
@@ -66,7 +66,9 @@ export function MainScreen({
     return () => clearInterval(tick);
   }, [status]);
 
-  const ringSize = Math.min(292, Math.round(width * 0.7));
+  // Кольцо с ореолом занимает 1.28 от диаметра: считаем от доступной ширины,
+  // иначе на узких экранах кнопка выходила за края и «вылезала» из раскладки.
+  const ringSize = Math.min(252, Math.round((width - 32) / 1.3));
   const connected = status === 'on';
   const used = (traffic?.rx ?? 0) + (traffic?.tx ?? 0);
   const activeServer = account.servers.find(server => server.link === currentLink);
@@ -121,7 +123,10 @@ export function MainScreen({
       : 'бесплатная';
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>
+    <ScrollView
+      style={{ flex: 1 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28 }}
+      showsVerticalScrollIndicator={false}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View>
@@ -221,7 +226,7 @@ export function MainScreen({
         </View>
       </View>
 
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 16 }}>
         <View
           style={{
             width: ringSize * 1.28,
@@ -411,6 +416,6 @@ export function MainScreen({
           last
         />
       </Card>
-    </View>
+    </ScrollView>
   );
 }

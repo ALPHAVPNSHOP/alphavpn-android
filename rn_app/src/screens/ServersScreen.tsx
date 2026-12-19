@@ -31,7 +31,7 @@ function ServerRow({
   last: boolean;
 }): React.JSX.Element {
   const { theme } = useTheme();
-  const { code, title, subtitle } = describeServer(server.name);
+  const { flag, code, title, subtitle } = describeServer(server.name);
   return (
     <Pressable
       onPress={onSelect}
@@ -54,9 +54,13 @@ function ServerRow({
           alignItems: 'center',
           justifyContent: 'center',
         }}>
-        <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 }}>
-          {code}
-        </Text>
+        {flag ? (
+          <Text style={{ fontSize: 17 }}>{flag}</Text>
+        ) : (
+          <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 }}>
+            {code}
+          </Text>
+        )}
       </View>
 
       <Text

@@ -31,6 +31,7 @@ type Referral = {
 
 type QuestsResponse = {
   signed_in?: boolean;
+  has_token?: boolean;
   bonus_seconds_today?: number;
   bonus_seconds_total?: number;
   day_cap_seconds?: number;
@@ -45,6 +46,8 @@ const PLAY_STORE_URL = 'market://details?id=com.alphavpn.app';
 const PLAY_STORE_WEB = 'https://play.google.com/store/apps/details?id=com.alphavpn.app';
 /** Сколько ждём сигнал «ролик досмотрен» от Start.io. */
 const AD_COMPLETION_TIMEOUT_MS = 90000;
+/** Start.io отвечает за 2–5 секунд; 15 секунд хватает и на медленную сеть. */
+const AD_LOAD_TIMEOUT_MS = 15000;
 
 function formatBonus(seconds: number): string {
   if (seconds >= 3600) {
@@ -134,6 +137,40 @@ export function QuestsScreen(): React.JSX.Element {
     };
   }, [watchAdReadiness, stopPolling]);
 
+  /** Ждём ответ Start.io о загрузке: `loaded` или `failed` с причиной от SDK. */
+  const waitForAd = useCallback(
+    (ms: number) =>
+      new Promise<{ ok: boolean; message?: string }>(resolve => {
+        let done = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        let off: () => void = () => undefined;
+        const finish = (result: { ok: boolean; message?: string }) => {
+          if (done) {
+            return;
+          }
+          done = true;
+          if (timer) {
+            clearTimeout(timer);
+          }
+          off();
+          resolve(result);
+        };
+        off = onEvent(event => {
+          if (event.adEvent === 'loaded') {
+            finish({ ok: true });
+          }
+          if (event.adEvent === 'failed') {
+            finish({
+              ok: false,
+              message: typeof event.message === 'string' ? event.message : undefined,
+            });
+          }
+        });
+        timer = setTimeout(() => finish({ ok: false }), ms);
+      }),
+    [],
+  );
+
   /**
    * Ролик считается просмотренным только по сигналу Start.io `completed`:
    * `ads_show_rewarded` отвечает, что показ начался, а не что его досмотрели.
@@ -207,6 +244,24 @@ export function QuestsScreen(): React.JSX.Element {
       if (quest.id === 'ad') {
         setBusyId('ad');
         setNote('Загружаем ролик…');
+        let loaded = adReady;
+        if (!loaded) {
+          const waiting = waitForAd(AD_LOAD_TIMEOUT_MS);
+          call('ads_load_rewarded').catch(() => undefined);
+          const result = await waiting;
+          loaded = result.ok;
+          if (!loaded) {
+            setBusyId(null);
+            setNote(null);
+            setError(
+              result.message
+                ? `Реклама не загрузилась: ${result.message}`
+                : 'Реклама не загрузилась — проверьте интернет и попробуйте ещё раз.',
+            );
+            return;
+          }
+        }
+        setNote('Показываем ролик…');
         const watched = await watchRewarded();
         setBusyId(null);
         setNote(null);
@@ -248,7 +303,7 @@ export function QuestsScreen(): React.JSX.Element {
       }
       await claim(quest);
     },
-    [busyId, claim, watchAdReadiness, watchRewarded],
+    [adReady, busyId, claim, waitForAd, watchAdReadiness, watchRewarded],
   );
 
   const startTrial = useCallback(async () => {
@@ -290,7 +345,14 @@ export function QuestsScreen(): React.JSX.Element {
   const todayShare = (data?.bonus_seconds_today ?? 0) / Math.max(1, data?.day_cap_seconds ?? 1);
   const adQuest = quests.find(quest => quest.id === 'ad' && quest.available);
   const signedIn = data?.signed_in === true;
+  // Токен есть, а сервер считает гостем: сессия истекла или почта не подтверждена.
+  const sessionExpired = data?.has_token === true && !signedIn;
   const openLogin = () => push({ name: 'login', mode: 'login' });
+  const relogin = async () => {
+    await call('logout').catch(() => undefined);
+    await reloadAccount(true);
+    openLogin();
+  };
   /** Сервер отдаёт эти квесты только аккаунту: гостю нужен вход, а не «повторите позже». */
   const needsAccount = (quest: Quest) => !quest.available && /аккаунт/i.test(quest.reason);
 
@@ -306,7 +368,19 @@ export function QuestsScreen(): React.JSX.Element {
       <Notice text={note} tone="ok" />
       <Notice text={error} tone="error" />
 
-      {!signedIn ? (
+      {sessionExpired ? (
+        <Card style={{ marginTop: 14, padding: 16 }}>
+          <Tag label="сессия истекла" tone="grey" />
+          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
+            Сервер видит вас как гостя
+          </Text>
+          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+            Вы вошли в аккаунт, но срок действия входа закончился. Войдите заново — квесты для
+            аккаунта сразу откроются.
+          </Text>
+          <PrimaryButton label="Войти заново" onPress={relogin} style={{ marginTop: 12 }} />
+        </Card>
+      ) : !signedIn ? (
         <Card style={{ marginTop: 14, padding: 16 }}>
           <Tag label="гостевой режим" tone="grey" />
           <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
