@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAccount } from '../data/account';
+import { track } from '../analytics/track';
 import { useNav } from '../nav';
 import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
@@ -65,6 +66,7 @@ export function PlansScreen(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    track('paywall_view');
     loadPlans();
   }, [loadPlans]);
 

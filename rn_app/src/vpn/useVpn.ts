@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { call, onEvent } from '../native';
+import { track } from '../analytics/track';
 
 export type VpnStatus = 'off' | 'connecting' | 'on';
 
@@ -25,6 +26,7 @@ export function useVpn(): {
   const [traffic, setTraffic] = useState<SessionTraffic | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const connected = useRef(false);
 
   const read = useCallback(async () => {
     try {
@@ -44,6 +46,12 @@ export function useVpn(): {
         setStatus(event.connected ? 'on' : event.connecting ? 'connecting' : 'off');
         if (event.connected) {
           setError(null);
+          if (!connected.current) {
+            connected.current = true;
+            track('connect_ok');
+          }
+        } else {
+          connected.current = false;
         }
       }
       if (event.error) {

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from './src/data/account';
+import { track } from './src/analytics/track';
 import { NavProvider, useNav } from './src/nav';
 import { Routes } from './src/nav/Routes';
 import { call, onEvent } from './src/native';
@@ -42,6 +43,7 @@ function Root(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    track('app_open');
     call('boot_ok').catch(() => undefined);
     call('take_deep_link').catch(() => undefined);
     call('request_notification_permission').catch(() => undefined);

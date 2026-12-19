@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
 import { call, onEvent } from '../native';
+import { track } from '../analytics/track';
 import { DISPLAY_FONT } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
 import { Field, Hint, Notice } from '../ui/field';
@@ -340,6 +341,7 @@ export function QuestsScreen(): React.JSX.Element {
     setNote(null);
     try {
       await call('guest');
+      track('trial_start');
       setTrialOffer(false);
       setNote('Бесплатный доступ активирован. Теперь квесты начисляют часы.');
       await reloadAccount(true);
