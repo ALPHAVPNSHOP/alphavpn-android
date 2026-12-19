@@ -1,6 +1,13 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 
+// Обход нажимает всё подряд: настоящие таймеры и сеть доживали до teardown Jest
+// и падали с «import after the Jest environment has been torn down».
+jest.useFakeTimers();
+(globalThis as unknown as { fetch: unknown }).fetch = jest.fn(() =>
+  Promise.resolve({ ok: false, json: async () => ({}) }),
+);
+
 const mockAnswers: Record<string, unknown> = {
   status: { connected: false, connecting: false },
   sub_info: { total: 1000, used: 100, expire: 1900000000, name: 'AlphaVPN' },
@@ -75,6 +82,10 @@ afterEach(() => {
     ReactTestRenderer.act(() => renderer.unmount());
   });
   jest.clearAllTimers();
+});
+
+afterAll(() => {
+  jest.useRealTimers();
 });
 
 const labelsOf = (node: ReactTestRenderer.ReactTestInstance): string[] =>
