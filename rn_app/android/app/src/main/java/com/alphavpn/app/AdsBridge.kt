@@ -68,7 +68,7 @@ class AdsBridge(private val host: VpnBridge.Host) {
                         host.emit(mapOf("adEvent" to "failed"))
                     }
                 })
-                promise.resolve(true)
+                promise.resolveAny(true)
             } catch (e: Throwable) {
                 promise.reject("ADS", e.message ?: "Start.io не смог загрузить ролик")
             }
@@ -86,7 +86,7 @@ class AdsBridge(private val host: VpnBridge.Host) {
             ad = null
             try {
                 val shown = current.showAd()
-                if (shown) promise.resolve(true) else promise.reject("ADS", "Start.io не подтвердил показ ролика")
+                if (shown) promise.resolveAny(true) else promise.reject("ADS", "Start.io не подтвердил показ ролика")
             } catch (e: Throwable) {
                 promise.reject("ADS", e.message ?: "Ошибка показа ролика")
             }

@@ -50,14 +50,14 @@ class VpnBridge(private val host: Host) {
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         host.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_POST_NOTIFICATIONS)
     }
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
-"bootstrap" -> promise.resolve(NativeApi.bootstrap(ctx))
-"trial_identifier" -> promise.resolve(NativeApi.trialIdentifier(ctx))
+"bootstrap" -> promise.resolveAny(NativeApi.bootstrap(ctx))
+"trial_identifier" -> promise.resolveAny(NativeApi.trialIdentifier(ctx))
 "open_support_email" -> {
     try {
         host.startActivity(Intent(Intent.ACTION_SENDTO, android.net.Uri.parse("mailto:alphavpn@bk.ru")))
-        promise.resolve(true)
+        promise.resolveAny(true)
     } catch (e: Exception) {
         promise.reject3("SUPPORT_EMAIL", "Не найдено приложение для отправки писем", null)
     }
@@ -65,13 +65,13 @@ class VpnBridge(private val host: Host) {
 // Метки старта из JS: без них падение до первого экрана не видно.
 "boot_ok" -> {
     CrashDump.clear(ctx)
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
 "boot_fail" -> {
     CrashDump.fatal(ctx, arg<String>(args, "message") ?: "падение JS без текста")
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
-"vpn_status" -> promise.resolve(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
+"vpn_status" -> promise.resolveAny(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
 // Имя оператора нужно статистике транспортов: без него нельзя сказать,
 // что именно режет конкретный оператор.
 "carrier_name" -> {
@@ -81,99 +81,99 @@ class VpnBridge(private val host: Host) {
     } catch (e: Exception) {
         ""
     }
-    promise.resolve(name)
+    promise.resolveAny(name)
 }
-"theme_get" -> promise.resolve(ctx.getSharedPreferences("alphavpn_ui", Context.MODE_PRIVATE).getInt("theme_id", 0))
+"theme_get" -> promise.resolveAny(ctx.getSharedPreferences("alphavpn_ui", Context.MODE_PRIVATE).getInt("theme_id", 0))
 "theme_set" -> {
     val themeId = (arg<Number>(args, "theme")?.toInt() ?: 0).coerceIn(0, 8)
     ctx.getSharedPreferences("alphavpn_ui", Context.MODE_PRIVATE).edit().putInt("theme_id", themeId).apply()
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
 "kill_switch_status" -> {
     val alwaysOn = android.provider.Settings.Secure.getString(ctx.contentResolver, "always_on_vpn_app") == ctx.packageName
     val lockdown = android.provider.Settings.Secure.getString(ctx.contentResolver, "always_on_vpn_lockdown") == "1" ||
         android.provider.Settings.Secure.getString(ctx.contentResolver, "lockdown_vpn") == "1"
-    promise.resolve(mapOf("alwaysOn" to alwaysOn, "lockdown" to lockdown, "enabled" to (alwaysOn && lockdown)))
+    promise.resolveAny(mapOf("alwaysOn" to alwaysOn, "lockdown" to lockdown, "enabled" to (alwaysOn && lockdown)))
 }
 "open_kill_switch_settings" -> {
     try {
         host.startActivity(Intent(android.provider.Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        promise.resolve(true)
+        promise.resolveAny(true)
     } catch (e: Exception) { promise.reject3("SETTINGS", "Не удалось открыть настройки VPN Android", null) }
 }
-"logs_get" -> promise.resolve(AppEventLog.read(ctx))
-"logs_clear" -> { AppEventLog.clear(ctx); promise.resolve(true) }
+"logs_get" -> promise.resolveAny(AppEventLog.read(ctx))
+"logs_clear" -> { AppEventLog.clear(ctx); promise.resolveAny(true) }
 "log_event" -> {
     AppEventLog.record(ctx, "UI", arg<String>(args, "text") ?: "")
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
-"session_traffic" -> promise.resolve(NativeApi.sessionTraffic())
+"session_traffic" -> promise.resolveAny(NativeApi.sessionTraffic())
 "exit_ip" -> Thread {
     val value = NativeApi.exitIp()
-    host.runOnUi { promise.resolve(value) }
+    host.runOnUi { promise.resolveAny(value) }
 }
 "refresh" -> Thread {
-    try { val value = NativeApi.refresh(ctx); host.runOnUi { promise.resolve(value) } }
+    try { val value = NativeApi.refresh(ctx); host.runOnUi { promise.resolveAny(value) } }
     catch (e: Exception) { host.runOnUi { promise.reject3("API", e.message, null) } }
 }.start()
 "login" -> Thread {
     try {
         NativeApi.login(ctx, arg<String>(args, "email") ?: "", arg<String>(args, "password") ?: "")
-        host.runOnUi { promise.resolve(true) }
+        host.runOnUi { promise.resolveAny(true) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("LOGIN", e.message, null) } }
 }.start()
-"account_identity" -> promise.resolve(NativeApi.accountIdentity(ctx))
-"ads_available" -> promise.resolve(ads.available())
-"ads_init" -> { ads.init(); promise.resolve(ads.available()) }
+"account_identity" -> promise.resolveAny(NativeApi.accountIdentity(ctx))
+"ads_available" -> promise.resolveAny(ads.available())
+"ads_init" -> { ads.init(); promise.resolveAny(ads.available()) }
 "ads_load_rewarded" -> ads.loadRewarded(promise)
 "ads_show_rewarded" -> ads.showRewarded(promise)
-"ads_ready" -> promise.resolve(ads.isReady())
+"ads_ready" -> promise.resolveAny(ads.isReady())
 "quests_list" -> Thread {
     try {
         val value = NativeApi.quests(ctx)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("QUESTS", e.message, null) } }
 }.start()
 "quest_claim" -> Thread {
     try {
         val value = NativeApi.claimQuest(ctx, arg<String>(args, "quest_id") ?: "")
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("QUEST_CLAIM", e.message, null) } }
 }.start()
 "referral_apply" -> Thread {
     try {
         val value = NativeApi.applyReferral(ctx, arg<String>(args, "code") ?: "")
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("REFERRAL", e.message, null) } }
 }.start()
 "take_ref_code" -> {
     val prefs = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
     val code = prefs.getString("pending_ref_code", "").orEmpty()
     if (code.isNotEmpty()) prefs.edit().remove("pending_ref_code").apply()
-    promise.resolve(code)
+    promise.resolveAny(code)
 }
 "share_text" -> {
     try {
         val text = arg<String>(args, "text") ?: ""
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         host.startActivity(Intent.createChooser(send, "Поделиться AlphaVPN").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        promise.resolve(true)
+        promise.resolveAny(true)
     } catch (e: Exception) { promise.reject3("SHARE", "Не удалось открыть меню «Поделиться»", null) }
 }
-"onboarding_seen" -> promise.resolve(NativeApi.onboardingSeen(ctx))
-"onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(ctx); promise.resolve(true) }
+"onboarding_seen" -> promise.resolveAny(NativeApi.onboardingSeen(ctx))
+"onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(ctx); promise.resolveAny(true) }
 "verification_link" -> {
     val prefs = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
     val pending = prefs.getBoolean("email_verified_pending", false)
     prefs.edit().remove("email_verified_pending").apply()
     val verified = emailVerifiedFromLink || pending
     emailVerifiedFromLink = false
-    promise.resolve(verified)
+    promise.resolveAny(verified)
 }
 "register" -> Thread {
     try {
         NativeApi.register(ctx, arg<String>(args, "email") ?: "", arg<String>(args, "password") ?: "")
-        host.runOnUi { promise.resolve(true) }
+        host.runOnUi { promise.resolveAny(true) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("REGISTER", e.message, null) } }
 }.start()
 "create_order" -> Thread {
@@ -183,62 +183,62 @@ class VpnBridge(private val host: Host) {
             arg<String>(args, "plan_id") ?: "",
             arg<String>(args, "promo") ?: "",
         )
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("ORDER", e.message, null) } }
 }.start()
 "pay_order" -> Thread {
     try {
         val orderId = arg<String>(args, "order_id") ?: throw IllegalArgumentException("Не указан заказ")
         val value = NativeApi.payOrder(ctx, orderId)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("PAY_ORDER", e.message, null) } }
 }.start()
 "devices" -> Thread {
     try {
         val value = NativeApi.devices(ctx)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("DEVICES", e.message, null) } }
 }.start()
 "device_delete" -> Thread {
     try {
         NativeApi.deleteDevice(ctx, arg<String>(args, "hwid") ?: "")
-        host.runOnUi { promise.resolve(true) }
+        host.runOnUi { promise.resolveAny(true) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("DEVICE_DELETE", e.message, null) } }
 }.start()
 "forgot_password" -> Thread {
     try {
         NativeApi.forgotPassword(arg<String>(args, "email") ?: "")
-        host.runOnUi { promise.resolve(true) }
+        host.runOnUi { promise.resolveAny(true) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("FORGOT_PASSWORD", e.message, null) } }
 }.start()
 "plans" -> Thread {
     try {
         val value = NativeApi.plans()
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("PLANS", e.message, null) } }
 }.start()
 "promo_check" -> Thread {
     try {
         val value = NativeApi.promoCheck(arg<String>(args, "code") ?: "")
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("PROMO", e.message, null) } }
 }.start()
 "open_web_cabinet" -> Thread {
     try {
         val value = NativeApi.openWebCabinet(ctx)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("WEB_CABINET", e.message, null) } }
 }.start()
 "account_orders" -> Thread {
     try {
         val value = NativeApi.accountOrders(ctx)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("ORDERS", e.message, null) } }
 }.start()
 "check_order" -> Thread {
     try {
         val value = NativeApi.checkOrder(ctx, arg<String>(args, "order_id") ?: "")
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("ORDER_STATUS", e.message, null) } }
 }.start()
 "open_payment" -> {
@@ -247,51 +247,51 @@ class VpnBridge(private val host: Host) {
         val uri = android.net.Uri.parse(raw)
         if (uri.scheme != "https" || uri.host.isNullOrBlank()) throw IllegalArgumentException("Недопустимая ссылка оплаты")
         host.startActivity(Intent(Intent.ACTION_VIEW, uri))
-        promise.resolve(true)
+        promise.resolveAny(true)
     } catch (e: Exception) { promise.reject3("PAYMENT_URL", e.message, null) }
 }
 "guest" -> Thread {
-    try { NativeApi.guest(ctx); host.runOnUi { promise.resolve(true) } }
+    try { NativeApi.guest(ctx); host.runOnUi { promise.resolveAny(true) } }
     catch (e: Exception) { host.runOnUi { promise.reject3("GUEST", e.message, null) } }
 }.start()
-"favorites_get" -> promise.resolve(NativeApi.getFavorites(ctx))
+"favorites_get" -> promise.resolveAny(NativeApi.getFavorites(ctx))
 "favorites_set" -> {
     val values = (args["values"] as? List<*>)?.map { it.toString() } ?: emptyList()
     NativeApi.saveFavorites(ctx, values)
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
-"app_version" -> promise.resolve(NativeApi.appVersion(ctx))
-"dns_get" -> promise.resolve(NativeApi.dnsServers(ctx))
+"app_version" -> promise.resolveAny(NativeApi.appVersion(ctx))
+"dns_get" -> promise.resolveAny(NativeApi.dnsServers(ctx))
 "dns_set" -> {
     NativeApi.setDnsServers(ctx, arg<String>(args, "value") ?: "")
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
 "open_url" -> {
     try {
         val url = arg<String>(args, "url") ?: ""
         host.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        promise.resolve(true)
+        promise.resolveAny(true)
     } catch (e: Exception) {
         promise.reject3("OPEN_URL", "Не удалось открыть ссылку", null)
     }
 }
-"update_state" -> promise.resolve(mapOf(
+"update_state" -> promise.resolveAny(mapOf(
     "canInstall" to UpdateInstaller.canInstall(ctx),
     "silent" to UpdateInstaller.isSilentInstallAllowed(ctx),
 ))
 "update_request_permission" -> {
     UpdateInstaller.openInstallPermission(ctx)
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
 "update_cancel" -> {
     UpdateInstaller.cancelled = true
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
 "update_prefetch" -> {
     val url = arg<String>(args, "url") ?: ""
     val sha = arg<String>(args, "sha256") ?: ""
-    promise.resolve(true)
+    promise.resolveAny(true)
     if (url.isNotBlank() && UpdateInstaller.isOnWifi(ctx)) Thread {
         try {
             UpdateInstaller.download(ctx, url, sha) { done, total ->
@@ -302,14 +302,14 @@ class VpnBridge(private val host: Host) {
         } catch (e: Exception) { Log.w("AlphaVPN-Update", "prefetch failed", e) }
     }.start()
 }
-"update_last_result" -> promise.resolve(UpdateInstaller.takeResult(ctx))
+"update_last_result" -> promise.resolveAny(UpdateInstaller.takeResult(ctx))
 "update_install" -> {
     val url = arg<String>(args, "url") ?: ""
     val sha = arg<String>(args, "sha256") ?: ""
     if (url.isBlank()) {
         promise.reject3("UPDATE_URL", "Нет ссылки на обновление", null)
     } else {
-        promise.resolve(true)
+        promise.resolveAny(true)
         Thread {
             try {
                 UpdateInstaller.installCachedOrDownloaded(ctx, url, sha) { done, total ->
@@ -333,18 +333,18 @@ class VpnBridge(private val host: Host) {
 "split_apps" -> Thread {
     try {
         val value = SplitTunnel.apps(ctx)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("SPLIT_APPS", e.message, null) } }
 }.start()
 "split_icon" -> Thread {
     val pkg = arg<String>(args, "package") ?: ""
     val bytes = try { SplitTunnel.icon(ctx, pkg) } catch (e: Exception) { null }
-    host.runOnUi { promise.resolve(bytes) }
+    host.runOnUi { promise.resolveAny(bytes) }
 }.start()
-"split_selected" -> promise.resolve(SplitTunnel.selected(ctx).toList())
+"split_selected" -> promise.resolveAny(SplitTunnel.selected(ctx).toList())
 "split_set" -> {
     val packages = (args["packages"] as? List<*>)?.map { it.toString() } ?: emptyList()
-    promise.resolve(SplitTunnel.save(ctx, packages).toList())
+    promise.resolveAny(SplitTunnel.save(ctx, packages).toList())
 }
 "vpn_reconnect" -> Thread {
     try {
@@ -353,13 +353,13 @@ class VpnBridge(private val host: Host) {
         NativeApi.disconnect(ctx)
         Thread.sleep(900)
         NativeApi.connect(ctx, link)
-        host.runOnUi { promise.resolve(true) }
+        host.runOnUi { promise.resolveAny(true) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("RECONNECT", e.message, null) } }
 }.start()
 "support_list" -> Thread {
     try {
         val value = NativeApi.supportTickets(ctx)
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("SUPPORT_LIST", e.message, null) } }
 }.start()
 "support_create" -> Thread {
@@ -370,13 +370,13 @@ class VpnBridge(private val host: Host) {
             arg<String>(args, "message") ?: "",
             arg<String>(args, "email") ?: "",
         )
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("SUPPORT_CREATE", e.message, null) } }
 }.start()
 "support_ticket" -> Thread {
     try {
         val value = NativeApi.supportTicket(ctx, arg<String>(args, "id") ?: "")
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("SUPPORT_TICKET", e.message, null) } }
 }.start()
 "support_reply" -> Thread {
@@ -386,41 +386,41 @@ class VpnBridge(private val host: Host) {
             arg<String>(args, "id") ?: "",
             arg<String>(args, "message") ?: "",
         )
-        host.runOnUi { promise.resolve(value) }
+        host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("SUPPORT_REPLY", e.message, null) } }
 }.start()
-"ipv6_get" -> promise.resolve(NativeApi.ipv6Enabled(ctx))
+"ipv6_get" -> promise.resolveAny(NativeApi.ipv6Enabled(ctx))
 "ipv6_set" -> {
     NativeApi.setIpv6(ctx, arg<Boolean>(args, "enabled") == true)
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
-"battery_status" -> promise.resolve(NativeApi.batteryOptimizationIgnored(ctx))
+"battery_status" -> promise.resolveAny(NativeApi.batteryOptimizationIgnored(ctx))
 "request_battery_exemption" -> {
     if (NativeApi.batteryOptimizationIgnored(ctx)) {
-        promise.resolve(true)
+        promise.resolveAny(true)
     } else {
         try {
             host.startActivity(Intent(
                 android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                 android.net.Uri.parse("package:$ctx.packageName")
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            promise.resolve(true)
+            promise.resolveAny(true)
         } catch (e: Exception) {
             try {
                 host.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             } catch (_: Exception) { }
-            promise.resolve(false)
+            promise.resolveAny(false)
         }
     }
 }
-"auto_connect_get" -> promise.resolve(NativeApi.autoConnectEnabled(ctx))
+"auto_connect_get" -> promise.resolveAny(NativeApi.autoConnectEnabled(ctx))
 "auto_connect_set" -> {
     NativeApi.setAutoConnect(ctx, arg<Boolean>(args, "enabled") == true)
-    promise.resolve(true)
+    promise.resolveAny(true)
 }
-"logout" -> { NativeApi.logout(ctx); promise.resolve(true) }
-"disconnect" -> { AppEventLog.record(ctx, "VPN", "Запрошено отключение"); NativeApi.disconnect(ctx); promise.resolve(true) }
+"logout" -> { NativeApi.logout(ctx); promise.resolveAny(true) }
+"disconnect" -> { AppEventLog.record(ctx, "VPN", "Запрошено отключение"); NativeApi.disconnect(ctx); promise.resolveAny(true) }
 "connect" -> {
     try {
         val link = arg<String>(args, "link") ?: throw IllegalArgumentException("Сервер не выбран")
@@ -430,10 +430,10 @@ class VpnBridge(private val host: Host) {
         if (permission != null) {
             pendingConfig = config
             host.startActivityForResult(permission, REQUEST_VPN)
-            promise.resolve("permission_required")
+            promise.resolveAny("permission_required")
         } else {
             NativeApi.connect(ctx, config)
-            promise.resolve("started")
+            promise.resolveAny("started")
         }
     } catch (e: Exception) { AppEventLog.record(ctx, "ОШИБКА", "Ошибка запроса VPN: ${e.javaClass.simpleName}"); promise.reject3("VPN", e.message, null) }
 }
@@ -452,7 +452,7 @@ class VpnBridge(private val host: Host) {
             socket.connect(java.net.InetSocketAddress(address, port), 3500)
         }
         val elapsedMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
-        host.runOnUi { promise.resolve(elapsedMs) }
+        host.runOnUi { promise.resolveAny(elapsedMs) }
     } catch (e: Exception) {
         host.runOnUi { promise.reject3("PING_SERVER", "Не удалось связаться с выбранным сервером: ${e.message ?: "тайм-аут"}", null) }
     }
@@ -474,7 +474,7 @@ class VpnBridge(private val host: Host) {
         }
         if (AlphaVpnService.running) {
             val ms = probeThroughSocks(XrayConfig.SOCKS_PORT, 6000)
-            host.runOnUi { promise.resolve(mapOf("ok" to true, "ms" to ms, "mode" to "tunnel")) }
+            host.runOnUi { promise.resolveAny(mapOf("ok" to true, "ms" to ms, "mode" to "tunnel")) }
         } else {
             XrayCore.start(ctx.applicationContext, XrayConfig.build(link))
             try {
@@ -485,7 +485,7 @@ class VpnBridge(private val host: Host) {
                     catch (e: Exception) { lastError = e; Thread.sleep(300) }
                 }
                 if (ms < 0) throw lastError ?: IllegalStateException("Сервер не отвечает")
-                host.runOnUi { promise.resolve(mapOf("ok" to true, "ms" to ms, "mode" to "probe")) }
+                host.runOnUi { promise.resolveAny(mapOf("ok" to true, "ms" to ms, "mode" to "probe")) }
             } finally {
                 // The user may have pressed Connect mid-probe; in
                 // that case the service owns the core now.
@@ -508,7 +508,7 @@ class VpnBridge(private val host: Host) {
             }
         }
         if (!AlphaVpnService.running) {
-            host.runOnUi { promise.resolve(mapOf("ok" to false, "error" to "not_connected")) }
+            host.runOnUi { promise.resolveAny(mapOf("ok" to false, "error" to "not_connected")) }
             return@Thread
         }
         val timeoutMs = arg<Number>(args, "timeout_ms")?.toInt() ?: 6000
@@ -543,12 +543,12 @@ class VpnBridge(private val host: Host) {
             val ms = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
             mapOf("name" to name, "ok" to ok, "ms" to ms, "code" to code)
         }
-        host.runOnUi { promise.resolve(mapOf("ok" to true, "mode" to "tunnel", "results" to results)) }
+        host.runOnUi { promise.resolveAny(mapOf("ok" to true, "mode" to "tunnel", "results" to results)) }
     } catch (e: Exception) {
         host.runOnUi { promise.reject3("PROVE_SITES", e.message ?: "Проверка не удалась", null) }
     }
 }.start()
-            "handle_deep_link" -> promise.resolve(handleDeepLink(arg<String>(args, "url")))
+            "handle_deep_link" -> promise.resolveAny(handleDeepLink(arg<String>(args, "url")))
             else -> promise.reject("E_NOT_IMPLEMENTED", "Метод не реализован")
         }
     }
