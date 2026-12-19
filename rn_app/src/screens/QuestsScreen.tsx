@@ -70,6 +70,7 @@ export function QuestsScreen(): React.JSX.Element {
   const [inviteCode, setInviteCode] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cancelWatch = useRef<(() => void) | null>(null);
 
   const stopPolling = useCallback(() => {
     if (poll.current) {
@@ -122,7 +123,10 @@ export function QuestsScreen(): React.JSX.Element {
     call('ads_init').catch(() => undefined);
     call('ads_load_rewarded').catch(() => undefined);
     watchAdReadiness();
-    return stopPolling;
+    return () => {
+      stopPolling();
+      cancelWatch.current?.();
+    };
   }, [load, watchAdReadiness, stopPolling]);
 
   /**
@@ -140,12 +144,15 @@ export function QuestsScreen(): React.JSX.Element {
             return;
           }
           done = true;
+          cancelWatch.current = null;
           if (timer) {
             clearTimeout(timer);
           }
           off();
           resolve(watched);
         };
+        // Уход с экрана не должен оставлять таймер на 90 секунд.
+        cancelWatch.current = () => finish(false);
         off = onEvent(event => {
           if (event.adEvent === 'completed') {
             finish(true);

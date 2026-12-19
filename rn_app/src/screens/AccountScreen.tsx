@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { showAlert } from '../ui/alert';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
 import { call } from '../native';
@@ -115,7 +116,7 @@ export function AccountScreen(): React.JSX.Element {
     }, 'Вы вышли из аккаунта');
 
   const removeDevice = (device: Device) =>
-    Alert.alert(
+    showAlert(
       'Отключить устройство',
       `${deviceTitle(device)} потеряет доступ к подписке. Продолжить?`,
       [
@@ -327,7 +328,7 @@ export function AccountScreen(): React.JSX.Element {
         label="Выйти из аккаунта"
         tone="ghost"
         onPress={() =>
-          Alert.alert('Выйти из аккаунта?', 'Подписка останется, но устройства и поддержка станут недоступны до входа.', [
+          showAlert('Выйти из аккаунта?', 'Подписка останется, но устройства и поддержка станут недоступны до входа.', [
             { text: 'Отмена', style: 'cancel' },
             { text: 'Выйти', style: 'destructive', onPress: logout },
           ])

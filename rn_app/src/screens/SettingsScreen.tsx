@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { showAlert } from '../ui/alert';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
 import { call } from '../native';
@@ -57,7 +58,7 @@ export function SettingsScreen(): React.JSX.Element {
   const goKillSwitch = useCallback(async () => {
     try {
       if (killSwitch) {
-        Alert.alert(
+        showAlert(
           'Kill Switch',
           'Уже включён в настройках Android: туннель не пропускает трафик мимо себя. Выключить можно там же.',
           [
@@ -69,21 +70,21 @@ export function SettingsScreen(): React.JSX.Element {
       }
       await call('open_kill_switch_settings');
     } catch (e) {
-      Alert.alert('Kill Switch', e instanceof Error ? e.message : String(e));
+      showAlert('Kill Switch', e instanceof Error ? e.message : String(e));
     }
   }, [killSwitch]);
 
   const runCheck = useCallback(async () => {
     const result = await update.checkNow();
     if (result.error) {
-      Alert.alert('Обновление', `Не удалось проверить: ${result.error}`);
+      showAlert('Обновление', `Не удалось проверить: ${result.error}`);
     } else if (result.available) {
-      Alert.alert('Обновление', `Доступна версия ${result.label}. Обновить сейчас?`, [
+      showAlert('Обновление', `Доступна версия ${result.label}. Обновить сейчас?`, [
         { text: 'Позже', style: 'cancel' },
         { text: 'Обновить', onPress: () => update.open() },
       ]);
     } else {
-      Alert.alert('Обновление', `Установлена последняя версия${version ? ` ${version}` : ''}`);
+      showAlert('Обновление', `Установлена последняя версия${version ? ` ${version}` : ''}`);
     }
   }, [update, version]);
 

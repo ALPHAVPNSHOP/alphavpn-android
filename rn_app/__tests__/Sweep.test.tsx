@@ -66,6 +66,17 @@ import { call } from '../src/native';
 
 const bridge = call as unknown as jest.Mock;
 
+const mounted: ReactTestRenderer.ReactTestRenderer[] = [];
+
+afterEach(() => {
+  // Размонтируем всё: иначе таймеры экранов доживают до конца прогона и стреляют
+  // уже после teardown Jest — в CI это давало «Cannot read properties of undefined».
+  mounted.splice(0).forEach(renderer => {
+    ReactTestRenderer.act(() => renderer.unmount());
+  });
+  jest.clearAllTimers();
+});
+
 const labelsOf = (node: ReactTestRenderer.ReactTestInstance): string[] =>
   node
     .findAll(child => typeof child.props?.children === 'string')
@@ -82,6 +93,7 @@ test('обход кнопок: ни одно нажатие не падает и
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(<App />);
   });
+  mounted.push(renderer);
   await ReactTestRenderer.act(async () => {});
 
   const failures: string[] = [];

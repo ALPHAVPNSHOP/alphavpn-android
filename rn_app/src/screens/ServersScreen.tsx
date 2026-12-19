@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
+import { showAlert } from '../ui/alert';
 import { ServerLink, useAccount } from '../data/account';
 import { describeServer, ServerEntry } from '../data/servers';
 import { call } from '../native';
@@ -140,7 +141,7 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       setFailure(message);
-      Alert.alert('Не удалось подключиться', message);
+      showAlert('Не удалось подключиться', message);
     } finally {
       setBusyLink(null);
     }
