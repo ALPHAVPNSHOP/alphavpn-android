@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useNav } from '../nav';
 import { call } from '../native';
@@ -24,6 +24,10 @@ export function OnboardingScreen(): React.JSX.Element {
   const { theme } = useTheme();
   const { pop } = useNav();
   const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    call('onboarding_mark_seen').catch(() => undefined);
+  }, []);
 
   const slide = SLIDES[index];
   const last = index === SLIDES.length - 1;

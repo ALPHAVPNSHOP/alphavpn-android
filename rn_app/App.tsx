@@ -10,7 +10,7 @@ import { QuestsScreen } from './src/screens/QuestsScreen';
 import { ServersScreen } from './src/screens/ServersScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
-import { UpdateProvider } from './src/update/UpdateProvider';
+import { UpdateProvider, useUpdate } from './src/update/UpdateProvider';
 import { Icon, IconName } from './src/ui/kit';
 import { ScreenBoundary } from './src/ui/ScreenBoundary';
 
@@ -28,6 +28,7 @@ function Root(): React.JSX.Element {
   const insets = useSafeAreaInsets();
   const { stack, push } = useNav();
   const { reload: reloadAccount } = useAccount();
+  const update = useUpdate();
   const [tab, setTab] = useState<Tab>('main');
   const [questCount, setQuestCount] = useState(0);
 
@@ -42,6 +43,7 @@ function Root(): React.JSX.Element {
 
   useEffect(() => {
     call('boot_ok').catch(() => undefined);
+    call('take_deep_link').catch(() => undefined);
     call('request_notification_permission').catch(() => undefined);
     call('ads_init').catch(() => undefined);
     refreshQuests();
@@ -80,6 +82,7 @@ function Root(): React.JSX.Element {
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state === 'active') {
+        call('take_deep_link').catch(() => undefined);
         reloadAccount(true);
         refreshQuests();
       }
@@ -90,6 +93,20 @@ function Root(): React.JSX.Element {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
       <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} />
+
+      {update.maintenance ? (
+        <Text
+          style={{
+            color: theme.text,
+            backgroundColor: theme.redSoft,
+            paddingVertical: 9,
+            paddingHorizontal: 16,
+            fontSize: 12,
+            lineHeight: 17,
+          }}>
+          {update.maintenanceMessage || 'Идут технические работы: возможны перебои с подключением.'}
+        </Text>
+      ) : null}
 
       <View style={{ flex: 1 }}>
         {tab === 'main' ? (

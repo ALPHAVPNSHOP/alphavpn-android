@@ -299,3 +299,27 @@ test('вход отправляет почту и пароль, затем пе�
   await press(renderer, 'Войти');
   expect(callsTo('login')).toEqual([{ email: 'user@example.com', password: '1234567890' }]);
 });
+
+test('техработы на сервере видны баннером на всех вкладках', async () => {
+  // fetch подменяется напрямую: приложение читает version.json и app-config.json.
+  const target = globalThis as unknown as { fetch: unknown };
+  const original = target.fetch;
+  target.fetch = jest.fn((url: string) =>
+    Promise.resolve({
+      ok: true,
+      json: async () =>
+        String(url).includes('app-config')
+          ? { maintenance: true, maintenanceMessage: 'Идут работы до 20:00' }
+          : { versionCode: 1011, version: '4.0.0-rn' },
+    }),
+  );
+
+  try {
+    const renderer = await mount();
+    expect(screenText(renderer)).toContain('Идут работы до 20:00');
+    await press(renderer, 'Серверы');
+    expect(screenText(renderer)).toContain('Идут работы до 20:00');
+  } finally {
+    target.fetch = original;
+  }
+});

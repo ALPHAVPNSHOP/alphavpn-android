@@ -34,8 +34,8 @@ export function Routes({ stack }: { stack: Route[] }): React.JSX.Element | null 
   }
   const route = stack[stack.length - 1];
   return (
-    <ScreenBoundary name={route.name} key={`${route.name}-${stack.length}`}>
-      <Overlay route={route}>{body(route)}</Overlay>
-    </ScreenBoundary>
+    <Overlay route={route} key={`${route.name}-${stack.length}`}>
+      <ScreenBoundary name={route.name}>{body(route)}</ScreenBoundary>
+    </Overlay>
   );
 }

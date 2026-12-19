@@ -9,7 +9,7 @@ import { useUpdate } from '../update/UpdateProvider';
 import { Field, Notice } from '../ui/field';
 import { Bar, Card, PrimaryButton, Row, Screen, SectionTitle, Toggle } from '../ui/kit';
 
-const PRIVACY_URL = 'https://alphavpn.pro/privacy';
+const PRIVACY_URL = 'https://alphavpnshop.ru/privacy.html';
 
 export function SettingsScreen(): React.JSX.Element {
   const { theme, mode, toggle } = useTheme();
@@ -155,6 +155,11 @@ export function SettingsScreen(): React.JSX.Element {
         <Row
           title="Автоподключение"
           subtitle="включать VPN при запуске приложения"
+          onPress={() => {
+            const next = !autoConnect;
+            setAutoConnect(next);
+            call('auto_connect_set', { enabled: next }).catch(() => undefined);
+          }}
           trailing={
             <Toggle
               value={autoConnect}
@@ -168,6 +173,11 @@ export function SettingsScreen(): React.JSX.Element {
         <Row
           title="IPv6"
           subtitle="пропускать IPv6 через туннель"
+          onPress={() => {
+            const next = !ipv6;
+            setIpv6(next);
+            call('ipv6_set', { enabled: next }).catch(() => undefined);
+          }}
           trailing={
             <Toggle
               value={ipv6}
@@ -241,6 +251,7 @@ export function SettingsScreen(): React.JSX.Element {
         <Row
           title="Тёмная тема"
           subtitle={mode === 'dark' ? 'включена' : 'выключена'}
+          onPress={() => toggle()}
           trailing={<Toggle value={mode === 'dark'} onChange={() => toggle()} />}
           last
         />

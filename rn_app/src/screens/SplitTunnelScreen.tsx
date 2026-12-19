@@ -103,6 +103,9 @@ export function SplitTunnelScreen(): React.JSX.Element {
       />
 
       <SectionTitle>{`Выбрано: ${selected.length}`}</SectionTitle>
+      {apps.length > 200 && !query.trim() ? (
+        <Hint>Показаны первые 200 приложений. Уточните поиск, чтобы найти нужное.</Hint>
+      ) : null}
       <Card>
         {loading ? (
           <Row last title="Собираем список приложений" subtitle="это занимает пару секунд" />

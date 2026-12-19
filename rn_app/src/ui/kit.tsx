@@ -26,6 +26,34 @@ export function Icon({
   const box = { width: size, height: size, alignItems: 'center', justifyContent: 'center' } as const;
   const stroke = { borderColor: color, borderWidth: 1.6 };
 
+  if (name === 'home') {
+    return (
+      <View style={box}>
+        <View
+          style={{
+            position: 'absolute',
+            top: size * 0.16,
+            width: size * 0.52,
+            height: size * 0.52,
+            borderColor: color,
+            borderWidth: 1.6,
+            transform: [{ rotate: '45deg' }],
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            bottom: size * 0.14,
+            width: size * 0.62,
+            height: size * 0.39,
+            borderColor: color,
+            borderWidth: 1.6,
+            borderTopWidth: 0,
+          }}
+        />
+      </View>
+    );
+  }
   if (name === 'globe') {
     return (
       <View style={box}>
@@ -346,11 +374,12 @@ export function Toggle({
 
 export function Bar({ value }: { value: number }): React.JSX.Element {
   const { theme } = useTheme();
+  const share = Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
   return (
     <View style={{ height: 3, borderRadius: 2, backgroundColor: theme.track, overflow: 'hidden' }}>
       <View
         style={{
-          width: `${Math.max(0, Math.min(1, value)) * 100}%`,
+          width: `${share * 100}%`,
           height: '100%',
           backgroundColor: theme.red,
         }}

@@ -80,7 +80,13 @@ class VpnModule(private val reactContext: ReactApplicationContext) :
         bridge.onActivityResult(requestCode, resultCode, data)
     }
 
-    override fun onNewIntent(intent: Intent) = Unit
+    override fun onNewIntent(intent: Intent) {
+        // alphavpn://add, alphavpn://ref, alphavpn://email-verified в работающем приложении.
+        val raw = intent.dataString ?: return
+        if (!bridge.handleDeepLink(raw)) {
+            VpnBridge.pendingLink = raw
+        }
+    }
 
     companion object {
         const val EVENT_NAME = "alphavpnEvent"

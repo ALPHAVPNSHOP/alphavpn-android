@@ -1,5 +1,6 @@
 package com.alphavpn.app
 
+import android.content.Intent
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -15,6 +16,14 @@ class MainActivity : ReactActivity() {
   /** null вместо savedInstanceState: иначе восстановление фрагментов ломает старт. */
   override fun onCreate(savedInstanceState: Bundle?) {
     CrashDump.stage(this, "activity.onCreate")
+    // Запуск по ссылке: JS ещё не поднялся, поэтому запоминаем её для моста.
+    intent?.dataString?.let { VpnBridge.pendingLink = it }
     super.onCreate(null)
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    intent.dataString?.let { VpnBridge.pendingLink = it }
   }
 }

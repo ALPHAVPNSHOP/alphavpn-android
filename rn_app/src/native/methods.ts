@@ -26,6 +26,7 @@ export const METHODS = [
   'quests_list',
   'quest_claim',
   'quests_opened',
+  'take_deep_link',
   'referral_apply',
   'take_ref_code',
   'share_text',

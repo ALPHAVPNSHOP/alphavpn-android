@@ -28,6 +28,8 @@ type AppVersion = { code?: number; name?: string; abi?: string };
 type InstallResult = { ok?: boolean; message?: string } | null;
 
 type UpdateContextValue = {
+  maintenance: boolean;
+  maintenanceMessage: string;
   available: boolean;
   required: boolean;
   label: string;
@@ -63,6 +65,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   const [message, setMessage] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const installed = useRef<InstallResult>(null);
+  // «Позже» уважаем до конца сеанса: иначе окно возвращается на каждый выход из приложения.
+  const dismissed = useRef(false);
 
   const target: UpdateTarget | null = useMemo(
     () => (manifest ? pickTarget(manifest, version.abi ?? '') : null),
@@ -74,7 +78,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     [config, manifest, version.code],
   );
 
-  const load = useCallback(async (): Promise<{ available: boolean; label: string }> => {
+  const load = useCallback(
+    async (auto = true): Promise<{ available: boolean; label: string }> => {
     const [nextManifest, nextConfig, nextVersion] = await Promise.all([
       fetchJson<VersionManifest>(VERSION_URL),
       fetchJson<AppConfig>(CONFIG_URL),
@@ -95,7 +100,9 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
 
     const fresh = updateState(nextVersion?.code ?? 0, nextManifest, nextConfig);
     if (fresh.available) {
-      setVisible(true);
+      if (auto && !dismissed.current) {
+        setVisible(true);
+      }
       if (nextManifest) {
         const file = pickTarget(nextManifest, nextVersion?.abi ?? '');
         if (file) {
@@ -104,8 +111,10 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
         }
       }
     }
-    return { available: fresh.available, label: nextManifest?.version ?? '' };
-  }, []);
+      return { available: fresh.available, label: nextManifest?.version ?? '' };
+    },
+    [],
+  );
 
   const check = useCallback(
     async () => {
@@ -117,7 +126,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   /** Ручная проверка из настроек: без модалки, но с результатом для человека. */
   const checkNow = useCallback(async () => {
     try {
-      return await load();
+      // Ручная проверка показывает модалку только после подтверждения в диалоге настроек.
+      return await load(false);
     } catch (e) {
       return { available: false, label: '', error: e instanceof Error ? e.message : String(e) };
     }
@@ -170,6 +180,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   }, [target]);
 
   const value: UpdateContextValue = {
+    maintenance: config?.maintenance === true,
+    maintenanceMessage: config?.maintenanceMessage ?? '',
     available: state.available,
     required: state.required,
     label: manifest?.version ?? '',
@@ -181,9 +193,13 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     check,
     checkNow,
     install,
-    open: () => setVisible(true),
+    open: () => {
+      dismissed.current = false;
+      setVisible(true);
+    },
     dismiss: () => {
       if (!state.required) {
+        dismissed.current = true;
         setVisible(false);
       }
     },

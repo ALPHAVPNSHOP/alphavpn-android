@@ -263,3 +263,20 @@ App ID `211383286` лежит там же как `com.startapp.sdk.APPLICATION_I
 
 Экраны покрыты `__tests__/Screens.test.tsx`: монтируются без нативного ядра и не падают,
 когда бридж отвечает ошибкой.
+
+### Deep links (RN)
+
+Парсер `alphavpn://add`, `alphavpn://ref`, `alphavpn://email-verified` живёт в
+`VpnBridge.handleDeepLink`. Точки входа:
+
+- `MainActivity.onCreate` — холодный старт по ссылке: URI кладётся в `VpnBridge.pendingLink`;
+- `MainActivity.onNewIntent` + `VpnModule.onNewIntent` — ссылка в работающем приложении;
+- JS вызывает `take_deep_link` при старте и при `AppState` → `active`, забирая `pendingLink`.
+
+Без этих трёх мест ссылки из письма и кабинета открывали приложение и ничего не делали.
+
+### Прочее в App.tsx
+
+- `app-config.json` → `maintenance` рисуется баннером над вкладками (`useUpdate()`), как в Flutter.
+- Тумблер «Автоподключение» реально поднимает туннель при запуске (`auto_connect_get` + `last_link` + `connect`).
+- `take_deep_link` и `auto_connect_get` — часть контракта моста, см. `src/native/methods.ts`.

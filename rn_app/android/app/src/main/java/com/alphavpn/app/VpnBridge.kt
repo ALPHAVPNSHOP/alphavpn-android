@@ -556,6 +556,12 @@ class VpnBridge(private val host: Host) {
     }
 }.start()
             "handle_deep_link" -> promise.resolveAny(handleDeepLink(arg<String>(args, "url")))
+            // Ссылка, пришедшая до загрузки JS: забираем её при старте приложения.
+            "take_deep_link" -> {
+                val raw = pendingLink
+                pendingLink = null
+                promise.resolveAny(if (raw != null) handleDeepLink(raw) else false)
+            }
             else -> promise.reject("E_NOT_IMPLEMENTED", "Метод не реализован")
         }
     }
@@ -655,6 +661,8 @@ class VpnBridge(private val host: Host) {
     }
 
     companion object {
+        /** Ссылка из письма или кабинета, ожидающая загрузки React Native. */
+        @Volatile var pendingLink: String? = null
         const val REQUEST_VPN = 7412
         const val REQUEST_POST_NOTIFICATIONS = 7413
     }
