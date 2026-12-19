@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pressable, Text, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
 import { describeServer } from '../data/servers';
@@ -29,6 +29,8 @@ export function MainScreen({
   const { push } = useNav();
   const [currentLink, setCurrentLink] = useState<string | null>(null);
   const [exitIp, setExitIp] = useState('');
+  const [now, setNow] = useState(() => Date.now());
+  const pulse = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (status !== 'on') {
@@ -54,6 +56,16 @@ export function MainScreen({
       .catch(() => undefined);
   }, [status]);
 
+  // Секундная стрелка для таймера: опрос трафика приходит раз в две секунды,
+  // а счётчик сессии должен идти ровно.
+  useEffect(() => {
+    if (status !== 'on') {
+      return;
+    }
+    const tick = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, [status]);
+
   const ringSize = Math.min(292, Math.round(width * 0.7));
   const connected = status === 'on';
   const used = (traffic?.rx ?? 0) + (traffic?.tx ?? 0);
@@ -61,7 +73,38 @@ export function MainScreen({
   const usagePercent = Number.parseFloat(account.usage);
   const trafficValue = account.traffic || (used > 0 ? `${formatGigabytes(used)} за сеанс` : 'нет данных');
   const since = traffic?.since ?? 0;
-  const elapsed = since > 0 ? (Date.now() - since) / 1000 : 0;
+  const elapsed = since > 0 ? (now - since) / 1000 : 0;
+
+  // Красный — только «выключено». Подключение и защищённый туннель — зелёные,
+  // иначе кнопка выглядела одинаково до и после нажатия.
+  const live = connected || status === 'connecting';
+  const accent = live ? theme.ok : theme.red;
+  const accentSoft = live ? theme.okSoft : theme.redSoft;
+
+  useEffect(() => {
+    if (!live) {
+      pulse.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.timing(pulse, {
+        toValue: 1,
+        duration: status === 'connecting' ? 1100 : 1800,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: true,
+      }),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+      pulse.setValue(0);
+    };
+  }, [live, status, pulse]);
+
+  const haloOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
+  const haloScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] });
+  const haloOpacity2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0] });
+  const haloScale2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
 
   const tag = connected ? 'Защищено' : status === 'connecting' ? 'Подключение' : 'Не защищено';
   const action = connected
@@ -72,7 +115,7 @@ export function MainScreen({
   const sub = connected
     ? exitIp
       ? `выход: ${exitIp}`
-      : formatDuration(elapsed)
+      : 'туннель активен'
     : status === 'connecting'
       ? 'проверка туннеля'
       : 'бесплатная';
@@ -179,83 +222,139 @@ export function MainScreen({
       </View>
 
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Pressable
-          onPress={toggle}
-          disabled={busy && status !== 'connecting'}
-          accessibilityRole="button"
-          accessibilityLabel={action}
-          style={({ pressed }) => ({
-            width: ringSize,
-            height: ringSize,
-            borderRadius: ringSize / 2,
-            borderWidth: 2,
-            borderColor: status === 'connecting' ? theme.dim : theme.red,
-            backgroundColor: connected ? theme.redSoft : 'transparent',
+        <View
+          style={{
+            width: ringSize * 1.28,
+            height: ringSize * 1.28,
             alignItems: 'center',
             justifyContent: 'center',
-            opacity: pressed ? 0.85 : 1,
-            shadowColor: theme.red,
-            shadowOpacity: connected ? 0.45 : 0.28,
-            shadowRadius: connected ? 40 : 26,
-            shadowOffset: { width: 0, height: 0 },
-            elevation: connected ? 14 : 8,
-          })}>
-          <View
-            style={{
-              flexDirection: 'row',
+          }}>
+          {live ? (
+            <>
+              <Animated.View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  width: ringSize,
+                  height: ringSize,
+                  borderRadius: ringSize / 2,
+                  borderWidth: 2,
+                  borderColor: accent,
+                  opacity: haloOpacity,
+                  transform: [{ scale: haloScale }],
+                }}
+              />
+              <Animated.View
+                pointerEvents="none"
+                style={{
+                  position: 'absolute',
+                  width: ringSize,
+                  height: ringSize,
+                  borderRadius: ringSize / 2,
+                  borderWidth: 2,
+                  borderColor: accent,
+                  opacity: haloOpacity2,
+                  transform: [{ scale: haloScale2 }],
+                }}
+              />
+            </>
+          ) : null}
+
+          <Pressable
+            onPress={toggle}
+            disabled={busy && status !== 'connecting'}
+            accessibilityRole="button"
+            accessibilityLabel={action}
+            accessibilityState={{ busy: status === 'connecting' }}
+            style={({ pressed }) => ({
+              width: ringSize,
+              height: ringSize,
+              borderRadius: ringSize / 2,
+              borderWidth: 2,
+              borderColor: live ? accent : theme.red,
+              backgroundColor: live ? accentSoft : 'transparent',
               alignItems: 'center',
-              gap: 7,
-              paddingHorizontal: 12,
-              paddingVertical: 5,
-              borderRadius: 6,
-              backgroundColor: theme.card,
-              marginBottom: 10,
-            }}>
+              justifyContent: 'center',
+              opacity: pressed ? 0.85 : 1,
+              shadowColor: accent,
+              shadowOpacity: live ? 0.45 : 0.28,
+              shadowRadius: live ? 40 : 26,
+              shadowOffset: { width: 0, height: 0 },
+              elevation: live ? 14 : 8,
+            })}>
             <View
               style={{
-                width: 8,
-                height: 8,
-                borderRadius: 4,
-                backgroundColor: connected ? theme.red : 'transparent',
-                borderWidth: connected ? 0 : 1.6,
-                borderColor: theme.red,
-              }}
-            />
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 7,
+                paddingHorizontal: 12,
+                paddingVertical: 5,
+                borderRadius: 6,
+                backgroundColor: live ? accentSoft : theme.card,
+                marginBottom: 8,
+              }}>
+              <View
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 4,
+                  backgroundColor: live ? accent : 'transparent',
+                  borderWidth: live ? 0 : 1.6,
+                  borderColor: theme.red,
+                }}
+              />
+              <Text
+                style={{
+                  color: live ? accent : theme.text,
+                  fontSize: 11.5,
+                  fontWeight: '700',
+                  letterSpacing: 0.8,
+                  textTransform: 'uppercase',
+                }}>
+                {tag}
+              </Text>
+            </View>
+
             <Text
               style={{
                 color: theme.text,
-                fontSize: 11.5,
+                fontFamily: DISPLAY_FONT,
+                fontSize: 26,
                 fontWeight: '700',
                 letterSpacing: 0.8,
                 textTransform: 'uppercase',
+                textAlign: 'center',
               }}>
-              {tag}
+              {action}
             </Text>
-          </View>
 
-          <Text
-            style={{
-              color: theme.text,
-              fontFamily: DISPLAY_FONT,
-              fontSize: 30,
-              fontWeight: '700',
-              letterSpacing: 0.8,
-              textTransform: 'uppercase',
-              textAlign: 'center',
-            }}>
-            {action}
-          </Text>
-          <Text
-            style={{
-              color: theme.muted,
-              fontSize: 11.5,
-              letterSpacing: 1.6,
-              textTransform: 'uppercase',
-              marginTop: 8,
-            }}>
-            {sub}
-          </Text>
-        </Pressable>
+            {connected ? (
+              <Text
+                style={{
+                  color: accent,
+                  fontFamily: DISPLAY_FONT,
+                  fontSize: 40,
+                  lineHeight: 46,
+                  letterSpacing: 1.4,
+                  fontVariant: ['tabular-nums'],
+                  marginTop: 2,
+                }}>
+                {formatDuration(elapsed)}
+              </Text>
+            ) : null}
+
+            <Text
+              style={{
+                color: theme.muted,
+                fontSize: 11.5,
+                letterSpacing: 1.4,
+                textTransform: 'uppercase',
+                marginTop: connected ? 2 : 10,
+              }}>
+              {sub}
+            </Text>
+          </Pressable>
+        </View>
 
         {error ? (
           <Text style={{ color: theme.red, fontSize: 12.5, marginTop: 14, textAlign: 'center' }}>

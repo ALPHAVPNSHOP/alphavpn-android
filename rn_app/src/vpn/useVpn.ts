@@ -62,6 +62,9 @@ export function useVpn(): {
     }
     setBusy(true);
     setError(null);
+    // Пока открыт системный запрос разрешения, туннель ещё не стартовал:
+    // опрос статуса в этот момент вернул бы «выключено» и кнопка мигала бы красным.
+    let waitingPermission = false;
     try {
       if (status === 'on') {
         await call('disconnect');
@@ -78,7 +81,7 @@ export function useVpn(): {
       // иначе кнопка «Подключить» отвечала «Нет сохранённого сервера».
       const saved = await call<string | null>('last_link').catch(() => null);
       if (saved) {
-        await call('connect', { link: saved });
+        waitingPermission = (await call<string>('connect', { link: saved })) === 'permission_required';
         return;
       }
       const cached = await call<{ servers?: { link: string }[] }>('refresh').catch(() => null);
@@ -86,12 +89,16 @@ export function useVpn(): {
       if (!first) {
         throw new Error('Нет доступных серверов: выберите узел во вкладке «Серверы»');
       }
-      await call('connect', { link: first });
+      waitingPermission = (await call<string>('connect', { link: first })) === 'permission_required';
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStatus('off');
     } finally {
       setBusy(false);
+      if (waitingPermission) {
+        setError('Разрешите подключение VPN в системном окне');
+        return;
+      }
       read();
     }
   }, [busy, read, status]);

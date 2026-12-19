@@ -13,6 +13,8 @@ export type Theme = {
   dim: string;
   red: string;
   redSoft: string;
+  ok: string;
+  okSoft: string;
   track: string;
   onAd: string;
 };
@@ -33,6 +35,8 @@ export const THEMES: Record<ThemeMode, Theme> = {
     dim: '#5c5c64',
     red: '#ff1f3d',
     redSoft: '#331117',
+    ok: '#2ee06a',
+    okSoft: '#0f2a1a',
     track: '#2b2b31',
     onAd: '#111',
   },
@@ -47,6 +51,8 @@ export const THEMES: Record<ThemeMode, Theme> = {
     dim: '#b9b9c2',
     red: '#e8102e',
     redSoft: '#fde8ec',
+    ok: '#12a94b',
+    okSoft: '#e7f7ec',
     track: '#e7e7ec',
     onAd: '#111',
   },

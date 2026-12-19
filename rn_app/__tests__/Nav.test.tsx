@@ -462,3 +462,51 @@ test('квест «только для аккаунта» ведёт на экр
     bridge.mockImplementation(original!);
   }
 });
+
+test('кнопка подключения: зелёная с таймером, когда туннель работает', async () => {
+  const renderer = await mount();
+  const tree = JSON.stringify(renderer.toJSON());
+  expect(tree).toContain('#2ee06a');
+  expect(screenText(renderer)).toMatch(/\d{2}:\d{2}/);
+});
+
+test('кнопка подключения: красная и без таймера, когда туннель выключен', async () => {
+  const original = bridge.getMockImplementation();
+  bridge.mockImplementation((method: string) => {
+    if (method === 'vpn_status') {
+      return Promise.resolve({ connected: false, connecting: false });
+    }
+    if (method === 'session_traffic') {
+      return Promise.resolve({ rx: 0, tx: 0, since: 0, running: false });
+    }
+    return Promise.resolve(mockAnswers[method] ?? null);
+  });
+
+  try {
+    const renderer = await mount();
+    const tree = JSON.stringify(renderer.toJSON());
+    expect(tree).toContain('#ff1f3d');
+    expect(tree).not.toContain('#2ee06a');
+    expect(screenText(renderer)).not.toMatch(/\d{2}:\d{2}/);
+  } finally {
+    bridge.mockImplementation(original!);
+  }
+});
+
+test('кнопка подключения: пока идёт подключение, круг зелёный', async () => {
+  const original = bridge.getMockImplementation();
+  bridge.mockImplementation((method: string) => {
+    if (method === 'vpn_status') {
+      return Promise.resolve({ connected: false, connecting: true });
+    }
+    return Promise.resolve(mockAnswers[method] ?? null);
+  });
+
+  try {
+    const renderer = await mount();
+    expect(JSON.stringify(renderer.toJSON())).toContain('#2ee06a');
+    expect(screenText(renderer)).toContain('Подключение');
+  } finally {
+    bridge.mockImplementation(original!);
+  }
+});
