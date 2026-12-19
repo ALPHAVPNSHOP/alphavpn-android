@@ -52,19 +52,23 @@ export function MainScreen({
     call<string | null>('last_link')
       .then(link => setCurrentLink(link))
       .catch(() => undefined);
-  }, []);
+  }, [status]);
 
   const ringSize = Math.min(292, Math.round(width * 0.7));
   const connected = status === 'on';
   const used = (traffic?.rx ?? 0) + (traffic?.tx ?? 0);
   const activeServer = account.servers.find(server => server.link === currentLink);
   const usagePercent = Number.parseFloat(account.usage);
-  const trafficValue = account.traffic || `${formatGigabytes(used)} из 10 ГБ`;
+  const trafficValue = account.traffic || (used > 0 ? `${formatGigabytes(used)} за сеанс` : 'нет данных');
   const since = traffic?.since ?? 0;
   const elapsed = since > 0 ? (Date.now() - since) / 1000 : 0;
 
   const tag = connected ? 'Защищено' : status === 'connecting' ? 'Подключение' : 'Не защищено';
-  const action = connected ? 'Отключить' : status === 'connecting' ? 'Подождите' : 'Подключить';
+  const action = connected
+    ? 'Отключить'
+    : status === 'connecting' || busy
+      ? 'Подождите'
+      : 'Подключить';
   const sub = connected
     ? exitIp
       ? `выход: ${exitIp}`

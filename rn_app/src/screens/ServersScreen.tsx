@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, Text, TextInput, View } from 'react-native';
 import { ServerLink, useAccount } from '../data/account';
 import { describeServer, ServerEntry } from '../data/servers';
 import { call } from '../native';
@@ -32,8 +32,9 @@ function ServerRow({
   const { theme } = useTheme();
   const { code, title, subtitle } = describeServer(server.name);
   return (
-    <View
-      style={{
+    <Pressable
+      onPress={onSelect}
+      style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: 13,
@@ -41,7 +42,8 @@ function ServerRow({
         paddingHorizontal: 16,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: theme.line,
-      }}>
+        opacity: pressed ? 0.6 : 1,
+      })}>
       <View
         style={{
           width: 34,
@@ -57,9 +59,8 @@ function ServerRow({
       </View>
 
       <Text
-        onPress={onSelect}
-        style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: '600' }}
-        numberOfLines={1}>
+        numberOfLines={2}
+        style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: '600' }}>
         {title}
         <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '400' }}>
           {subtitle ? `\n${subtitle}` : ''}
@@ -88,7 +89,6 @@ function ServerRow({
         <ActivityIndicator size="small" color={theme.red} />
       ) : (
         <View
-          onTouchEnd={onSelect}
           style={{
             width: 16,
             height: 16,
@@ -103,7 +103,7 @@ function ServerRow({
           ) : null}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 

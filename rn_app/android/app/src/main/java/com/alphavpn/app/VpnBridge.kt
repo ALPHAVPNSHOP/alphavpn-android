@@ -64,7 +64,7 @@ class VpnBridge(private val host: Host) {
 }
 // Метки старта из JS: без них падение до первого экрана не видно.
 // Ссылка последнего узла: по ней интерфейс отмечает выбранный сервер.
-"last_link" -> promise.resolveAny(NativeApi.lastConfig(ctx))
+"last_link" -> promise.resolveAny(NativeApi.lastLink(ctx))
 "boot_ok" -> {
     CrashDump.clear(ctx)
     promise.resolveAny(true)
@@ -148,6 +148,10 @@ class VpnBridge(private val host: Host) {
         host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("REFERRAL", e.message, null) } }
 }.start()
+"quests_opened" -> {
+    QuestReminder.markOpenedToday(ctx)
+    promise.resolveAny(true)
+}
 "take_ref_code" -> {
     val prefs = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
     val code = prefs.getString("pending_ref_code", "").orEmpty()
@@ -428,6 +432,7 @@ class VpnBridge(private val host: Host) {
         val link = arg<String>(args, "link") ?: throw IllegalArgumentException("Сервер не выбран")
         AppEventLog.record(ctx, "VPN", "Запрошено подключение")
         val config = XrayConfig.build(link)
+        NativeApi.saveLastLink(ctx, link)
         val permission = VpnService.prepare(ctx)
         if (permission != null) {
             pendingConfig = config

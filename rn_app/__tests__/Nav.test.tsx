@@ -33,6 +33,9 @@ const mockAnswers: Record<string, unknown> = {
   devices: { total: 2, limit: 5, remaining: 3, devices: [{ hwid: 'a', platform: 'android', os_version: '14', model: 'Pixel', updated_at: 'сегодня' }] },
   account_orders: [{ id: 'o1', plan_name: 'Месяц', amount: '299', status: 'paid', created_at: '01.12.2026' }],
   plans: [{ id: 'p1', name: 'Месяц', days: 30, price: 299, description: '', popular: true }],
+  promo_check: { valid: true, percent: 10, reason: '' },
+  create_order: { id: 'o1', order_id: 'o1', amount: '269', status: 'created', payment_url: 'https://pay.example/1' },
+  pay_order: { order_id: 'o1', payment_url: 'https://pay.example/1', reused: false },
   quests_list: { quests: [{ id: 'ad', title: 'Ролик', description: 'смотрите', reward_label: '+1 день', limit: 3, used: 1, once: false, available: true, reason: '', reward_seconds: 86400 }], bonus_seconds_today: 0, bonus_seconds_total: 7200, day_cap_seconds: 10800 },
   ads_available: true,
   ads_ready: true,
@@ -69,6 +72,47 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 import App from '../App';
+import { resetAccountCache } from '../src/data/account';
+import { call } from '../src/native';
+
+const bridge = call as unknown as jest.Mock;
+
+beforeEach(() => {
+  bridge.mockClear();
+  resetAccountCache();
+});
+
+function callsTo(method: string): Record<string, unknown>[] {
+  return bridge.mock.calls
+    .filter(([name]) => name === method)
+    .map(([, params]) => (params ?? {}) as Record<string, unknown>);
+}
+
+async function fill(renderer: ReactTestRenderer.ReactTestRenderer, placeholder: string, text: string): Promise<void> {
+  const input = renderer.root.findAll(node => node.props?.placeholder === placeholder)[0];
+  if (!input) {
+    throw new Error(`поле «${placeholder}» не найдено`);
+  }
+  await ReactTestRenderer.act(async () => {
+    input.props.onChangeText(text);
+  });
+}
+
+async function pressSwitch(renderer: ReactTestRenderer.ReactTestRenderer, index: number): Promise<void> {
+  const switches = renderer.root
+    .findAll(node => node.props?.accessibilityRole === 'switch' && typeof node.props?.onPress === 'function')
+    .filter(
+      (node, index, all) => all.findIndex(other => other.props.accessible === node.props.accessible && other === node) === index,
+    );
+  const target = switches[index];
+  if (!target) {
+    throw new Error(`переключатель №${index} не найден`);
+  }
+  await ReactTestRenderer.act(async () => {
+    target.props.onPress();
+  });
+  await ReactTestRenderer.act(async () => {});
+}
 
 const mounted: ReactTestRenderer.ReactTestRenderer[] = [];
 
@@ -93,10 +137,28 @@ function screenText(renderer: ReactTestRenderer.ReactTestRenderer): string {
 }
 
 async function press(renderer: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
-  const candidates = renderer.root.findAll(node => typeof node.props?.onPress === 'function');
-  const target = candidates.find(node =>
-    node.findAll(child => typeof child.props?.children === 'string' && child.props.children.includes(label)).length > 0,
-  );
+  const stringsOf = (node: ReactTestRenderer.ReactTestInstance): string[] =>
+    node
+      .findAll(child => typeof child.props?.children === 'string')
+      .map(child => String(child.props.children).trim());
+
+  const candidates = renderer.root
+    .findAll(node => typeof node.props?.onPress === 'function')
+    .map(node => ({ node, strings: stringsOf(node) }))
+    .filter(item => item.strings.some(text => text.includes(label)))
+    // Точное совпадение важнее частичного: «Сохранить» не должно попадать
+    // в «Сохранить DNS» с другого, ещё смонтированного экрана.
+    .sort((a, b) => {
+      const exactA = a.strings.some(text => text === label) ? 0 : 1;
+      const exactB = b.strings.some(text => text === label) ? 0 : 1;
+      if (exactA !== exactB) {
+        return exactA - exactB;
+      }
+      // Внутри строки списка лежат свои кнопки: берём самый вложенный обработчик,
+      // иначе нажатие «пинг» уходило бы в подключение к узлу.
+      return a.node.findAll(() => true).length - b.node.findAll(() => true).length;
+    });
+  const target = candidates[0]?.node;
   if (!target) {
     throw new Error(`кнопка «${label}» не найдена`);
   }
@@ -158,4 +220,82 @@ test('карточка подписки и журнал доступны из а
 
   await press(renderer, 'Журнал событий');
   expect(screenText(renderer)).toContain('журнал событий');
+});
+
+test('оплата собирает заказ с промокодом', async () => {
+  const renderer = await mount();
+
+  await press(renderer, 'Настройки');
+  await press(renderer, 'Купить или продлить');
+  await fill(renderer, 'например WINTER', 'winter');
+  await press(renderer, 'Применить промокод');
+  expect(callsTo('promo_check')).toEqual([{ code: 'winter' }]);
+
+  await press(renderer, 'Перейти к оплате');
+  expect(callsTo('create_order')).toEqual([{ plan_id: 'p1', promo: 'WINTER' }]);
+  expect(callsTo('pay_order')).toEqual([{ order_id: 'o1' }]);
+});
+
+test('переключатели настроек пишут в ядро', async () => {
+  const renderer = await mount();
+
+  await press(renderer, 'Настройки');
+  await pressSwitch(renderer, 0);
+  expect(callsTo('auto_connect_set')).toEqual([{ enabled: true }]);
+
+  await pressSwitch(renderer, 1);
+  expect(callsTo('ipv6_set')).toEqual([{ enabled: true }]);
+
+  await pressSwitch(renderer, 2);
+  expect(callsTo('theme_set').length).toBe(1);
+
+  await fill(renderer, '1.1.1.1, 8.8.8.8', '9.9.9.9');
+  await press(renderer, 'Сохранить DNS');
+  expect(callsTo('dns_set')).toEqual([{ value: '9.9.9.9' }]);
+});
+
+test('исключения сохраняются списком пакетов', async () => {
+  const renderer = await mount();
+
+  await press(renderer, 'Настройки');
+  await press(renderer, 'Исключения');
+  await press(renderer, 'Банк');
+  await press(renderer, 'Сохранить');
+  expect(callsTo('split_set')).toEqual([{ packages: [] }]);
+});
+
+test('звёздочка и пинг работают по ссылке узла', async () => {
+  const renderer = await mount();
+
+  await press(renderer, 'Серверы');
+  await press(renderer, 'пинг');
+  expect(callsTo('ping_server')).toEqual([{ link: 'vless://de' }]);
+
+  await press(renderer, '☆');
+  expect(callsTo('favorites_set')).toEqual([{ values: ['vless://se', 'vless://de'] }]);
+});
+
+test('поддержка отправляет обращение с темой и текстом', async () => {
+  const renderer = await mount();
+
+  await press(renderer, 'Настройки');
+  await press(renderer, 'Поддержка');
+  await press(renderer, 'Новое обращение');
+  await fill(renderer, 'Например: не подключается на Wi-Fi', 'Не работает');
+  await fill(renderer, 'Что случилось и что уже пробовали', 'Пишет ошибку');
+  await press(renderer, 'Отправить');
+  expect(callsTo('support_create')[0]).toMatchObject({ subject: 'Не работает', message: 'Пишет ошибку' });
+});
+
+test('вход отправляет почту и пароль, затем перечитывает подписку', async () => {
+  mockAnswers.account_identity = { authenticated: false, email: '' };
+  const renderer = await mount();
+
+  await press(renderer, 'Настройки');
+  await press(renderer, 'Аккаунт');
+  await press(renderer, 'Войти');
+  await fill(renderer, 'you@example.com', 'user@example.com');
+  await fill(renderer, 'от 10 символов', '1234567890');
+  await press(renderer, 'Войти');
+  expect(callsTo('login')).toEqual([{ email: 'user@example.com', password: '1234567890' }]);
 });

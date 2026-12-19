@@ -30,8 +30,8 @@ export function SplitTunnelScreen(): React.JSX.Element {
         if (!alive) {
           return;
         }
-        setApps(nextApps ?? []);
-        setSelected(nextSelected ?? []);
+        setApps(Array.isArray(nextApps) ? nextApps : []);
+        setSelected(Array.isArray(nextSelected) ? nextSelected : []);
       })
       .finally(() => alive && setLoading(false));
     return () => {

@@ -32,7 +32,7 @@ const PAID = ['paid', 'active', 'succeeded', 'provisioned'];
 export function PlansScreen(): React.JSX.Element {
   const { theme } = useTheme();
   const { pop } = useNav();
-  const { reload } = useAccount();
+  const { reload, account } = useAccount();
 
   const [plans, setPlans] = useState<Plan[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -52,15 +52,21 @@ export function PlansScreen(): React.JSX.Element {
 
   useEffect(() => stopPolling, [stopPolling]);
 
-  useEffect(() => {
-    call<Plan[]>('plans')
-      .then(list => {
-        setPlans(list ?? []);
-        const popular = (list ?? []).find(plan => plan.popular) ?? (list ?? [])[0];
-        setSelected(popular ? popular.id : null);
-      })
-      .catch(e => setError(e instanceof Error ? e.message : String(e)));
+  const loadPlans = useCallback(async () => {
+    setError(null);
+    try {
+      const list = await call<Plan[]>('plans');
+      const safe = Array.isArray(list) ? list : [];
+      setPlans(safe);
+      setSelected(current => current ?? (safe.find(plan => plan.popular) ?? safe[0])?.id ?? null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
   }, []);
+
+  useEffect(() => {
+    loadPlans();
+  }, [loadPlans]);
 
   const run = useCallback(async (key: string, action: () => Promise<void>) => {
     setBusy(key);
@@ -149,10 +155,21 @@ export function PlansScreen(): React.JSX.Element {
       <Notice text={notice} tone="ok" />
       <Notice text={error} tone="error" />
 
+      {account.access ? (
+        <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}>
+          Сейчас: {account.access}
+        </Text>
+      ) : null}
+
       <SectionTitle>Тарифы</SectionTitle>
       <Card>
         {plans.length === 0 ? (
-          <Row last title="Загружаем тарифы" subtitle="если пусто — проверьте связь" />
+          <Row
+            last
+            title="Тарифы не загрузились"
+            subtitle="нажмите, чтобы попробовать снова"
+            onPress={loadPlans}
+          />
         ) : (
           plans.map((plan, index) => {
             const active = plan.id === selected;

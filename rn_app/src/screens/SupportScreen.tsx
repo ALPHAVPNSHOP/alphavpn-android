@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
+import { useAccount } from '../data/account';
 import { useTheme } from '../theme/ThemeProvider';
 import { Field, Hint, Notice } from '../ui/field';
 import { call } from '../native';
@@ -21,6 +22,7 @@ function statusLabel(status: string): string {
 
 export function SupportScreen(): React.JSX.Element {
   const { theme } = useTheme();
+  const { authenticated } = useAccount();
   const [view, setView] = useState<'list' | 'new' | 'thread'>('list');
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [guest, setGuest] = useState(false);
@@ -37,7 +39,7 @@ export function SupportScreen(): React.JSX.Element {
     try {
       const data = await call<{ guest: boolean; tickets: Ticket[] }>('support_list');
       setGuest(data?.guest === true);
-      setTickets(data?.tickets ?? []);
+      setTickets(Array.isArray(data?.tickets) ? data.tickets : []);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -108,8 +110,14 @@ export function SupportScreen(): React.JSX.Element {
         </View>
         <Field label="Тема" value={subject} onChangeText={setSubject} placeholder="Например: не подключается на Wi-Fi" autoCapitalize="sentences" />
         <Field label="Сообщение" value={message} onChangeText={setMessage} placeholder="Что случилось и что уже пробовали" autoCapitalize="sentences" />
-        {guest ? (
-          <Field label="Email для ответа" value={email} onChangeText={setEmail} placeholder="you@example.com" keyboard="email-address" />
+        {guest || !authenticated ? (
+          <Field
+            label="Email для ответа"
+            value={email}
+            onChangeText={setEmail}
+            placeholder="you@example.com"
+            keyboard="email-address"
+          />
         ) : null}
         <Notice text={notice} tone="ok" />
         <Notice text={error} tone="error" />
@@ -124,7 +132,7 @@ export function SupportScreen(): React.JSX.Element {
   }
 
   if (view === 'thread' && openTicket) {
-    const messages = openTicket.messages ?? [];
+    const messages = Array.isArray(openTicket.messages) ? openTicket.messages : [];
     return (
       <Screen>
         <View style={{ paddingTop: 10 }}>

@@ -23,6 +23,7 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     CrashDump.stage(this, "application.onCreate")
+    try { QuestReminder.schedule(this) } catch (_: Throwable) { }
     installCrashHandler()
     loadReactNative(this)
     CrashDump.stage(this, "react native загружен")

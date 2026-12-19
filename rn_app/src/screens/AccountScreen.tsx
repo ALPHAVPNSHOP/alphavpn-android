@@ -28,6 +28,7 @@ type Order = {
   amount: string;
   status: string;
   created_at: string;
+  payment_url?: string | null;
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -51,10 +52,8 @@ function deviceTitle(device: Device): string {
 export function AccountScreen(): React.JSX.Element {
   const { theme } = useTheme();
   const { push, reset } = useNav();
-  const { account, reload } = useAccount();
+  const { account, reload, authenticated } = useAccount();
 
-  const [email, setEmail] = useState('');
-  const [authenticated, setAuthenticated] = useState(false);
   const [devices, setDevices] = useState<DevicesResponse | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [busy, setBusy] = useState(false);
@@ -64,19 +63,22 @@ export function AccountScreen(): React.JSX.Element {
   const loadIdentity = useCallback(async () => {
     try {
       const identity = await call<{ authenticated: boolean; email: string }>('account_identity');
-      setAuthenticated(identity?.authenticated === true);
-      setEmail(identity?.email ?? '');
       if (identity?.authenticated) {
         const [nextDevices, nextOrders] = await Promise.all([
           call<DevicesResponse>('devices').catch(() => null),
           call<Order[]>('account_orders').catch(() => []),
         ]);
-        setDevices(nextDevices);
-        setOrders(nextOrders ?? []);
+        setDevices(
+          nextDevices
+            ? { ...nextDevices, devices: Array.isArray(nextDevices.devices) ? nextDevices.devices : [] }
+            : null,
+        );
+        setOrders(Array.isArray(nextOrders) ? nextOrders : []);
       } else {
         setDevices(null);
         setOrders([]);
       }
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     }
@@ -124,7 +126,11 @@ export function AccountScreen(): React.JSX.Element {
           onPress: () =>
             run(async () => {
               await call('device_delete', { hwid: device.hwid });
-              setDevices(await call<DevicesResponse>('devices'));
+              const list = await call<DevicesResponse>('devices');
+              setDevices({
+                ...list,
+                devices: Array.isArray(list?.devices) ? list.devices : [],
+              });
             }),
         },
       ],
@@ -190,7 +196,7 @@ export function AccountScreen(): React.JSX.Element {
 
       <SectionTitle>Профиль</SectionTitle>
       <Card>
-        <Row title={email || 'Аккаунт'} subtitle="почта аккаунта" trailing={<Tag label="вход" />} last />
+        <Row title={account.email || 'Аккаунт'} subtitle="почта аккаунта" trailing={<Tag label="вход" />} last />
       </Card>
 
       <SectionTitle>Подписка</SectionTitle>
@@ -255,19 +261,32 @@ export function AccountScreen(): React.JSX.Element {
         {orders.length === 0 ? (
           <Row last title="Заказов нет" subtitle="оплата подписки появится здесь" />
         ) : (
-          orders.slice(0, 5).map((order, index) => (
-            <Row
-              key={order.id || String(index)}
-              last={index === Math.min(orders.length, 5) - 1}
-              title={order.plan_name || 'Подписка'}
-              subtitle={`${statusLabel(order.status)}${order.created_at ? ` · ${order.created_at}` : ''}`}
-              trailing={
-                <Text style={{ color: theme.text, fontSize: 13, fontWeight: '700' }}>
-                  {order.amount ? `${order.amount} ₽` : ''}
-                </Text>
-              }
-            />
-          ))
+          orders.slice(0, 5).map((order, index) => {
+            const waiting = ['pending', 'created'].includes((order.status ?? '').toLowerCase());
+            const payable = waiting && Boolean(order.payment_url);
+            return (
+              <Row
+                key={order.id || String(index)}
+                last={index === Math.min(orders.length, 5) - 1}
+                title={order.plan_name || 'Подписка'}
+                subtitle={`${statusLabel(order.status)}${order.created_at ? ` · ${order.created_at}` : ''}`}
+                onPress={
+                  payable
+                    ? () =>
+                        run(async () => {
+                          await call('open_payment', { url: order.payment_url });
+                          setNotice('Открыли страницу оплаты заказа');
+                        })
+                    : undefined
+                }
+                trailing={
+                  <Text style={{ color: payable ? theme.red : theme.text, fontSize: 13, fontWeight: '700' }}>
+                    {payable ? 'оплатить' : order.amount ? `${order.amount} ₽` : ''}
+                  </Text>
+                }
+              />
+            );
+          })
         )}
       </Card>
 

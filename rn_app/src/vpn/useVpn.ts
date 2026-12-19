@@ -42,6 +42,9 @@ export function useVpn(): {
     const off = onEvent(event => {
       if (typeof event.connected === 'boolean') {
         setStatus(event.connected ? 'on' : event.connecting ? 'connecting' : 'off');
+        if (event.connected) {
+          setError(null);
+        }
       }
       if (event.error) {
         setError(String(event.error));
@@ -54,16 +57,36 @@ export function useVpn(): {
   }, [read]);
 
   const toggle = useCallback(async () => {
+    if (busy) {
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
       if (status === 'on') {
         await call('disconnect');
         setStatus('off');
-      } else if (status === 'off') {
-        setStatus('connecting');
-        await call('vpn_reconnect');
+        return;
       }
+      if (status === 'connecting') {
+        setError('Подключение уже идёт — подождите пару секунд');
+        return;
+      }
+
+      setStatus('connecting');
+      // Сначала последний узел. На чистой установке его нет: берём первый из подписки,
+      // иначе кнопка «Подключить» отвечала «Нет сохранённого сервера».
+      const saved = await call<string | null>('last_link').catch(() => null);
+      if (saved) {
+        await call('connect', { link: saved });
+        return;
+      }
+      const cached = await call<{ servers?: { link: string }[] }>('refresh').catch(() => null);
+      const first = cached?.servers?.[0]?.link;
+      if (!first) {
+        throw new Error('Нет доступных серверов: выберите узел во вкладке «Серверы»');
+      }
+      await call('connect', { link: first });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setStatus('off');
@@ -71,7 +94,7 @@ export function useVpn(): {
       setBusy(false);
       read();
     }
-  }, [read, status]);
+  }, [busy, read, status]);
 
   return { status, busy, error, traffic, toggle };
 }

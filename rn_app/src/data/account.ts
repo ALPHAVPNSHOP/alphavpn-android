@@ -18,6 +18,13 @@ export type Account = {
   guest: boolean;
 };
 
+type State = {
+  account: Account;
+  authenticated: boolean;
+  loading: boolean;
+  error: string | null;
+};
+
 const EMPTY: Account = {
   servers: [],
   traffic: '',
@@ -30,7 +37,17 @@ const EMPTY: Account = {
   guest: false,
 };
 
+// Подписка общая для всех экранов: после оплаты, входа или выхода её видят
+// и главная, и настройки, а не только тот экран, где действие произошло.
+let state: State = { account: EMPTY, authenticated: false, loading: true, error: null };
+const listeners = new Set<(next: State) => void>();
 let inflight: Promise<Account> | null = null;
+let started = false;
+
+function emit(patch: Partial<State>) {
+  state = { ...state, ...patch };
+  listeners.forEach(listener => listener(state));
+}
 
 function normalize(data: Partial<Account> | null | undefined): Account {
   return { ...EMPTY, ...(data ?? {}), servers: data?.servers ?? [] };
@@ -42,43 +59,64 @@ async function fetchAccount(): Promise<Account> {
   return normalize(await call<Partial<Account>>('refresh'));
 }
 
+/** Признак входа читаем отдельно: подписка может не загрузиться, а вход известен. */
+async function fetchAuthenticated(): Promise<boolean> {
+  const identity = await call<{ authenticated?: boolean }>('account_identity').catch(() => null);
+  return identity?.authenticated === true;
+}
+
 function load(force: boolean): Promise<Account> {
   if (force || !inflight) {
-    inflight = fetchAccount()
-      .catch(e => {
-        inflight = null;
-        throw e;
-      });
+    inflight = fetchAccount().catch(e => {
+      inflight = null;
+      throw e;
+    });
   }
   return inflight;
 }
 
-/** Подписка и список узлов: их отдаёт bootstrap, отдельного метода нет. */
-export function useAccount(): {
-  account: Account;
-  loading: boolean;
-  error: string | null;
-  reload: (force?: boolean) => Promise<void>;
-} {
-  const [account, setAccount] = useState<Account>(EMPTY);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+/** Сброс кеша: нужен тестам и повторной инициализации после смены аккаунта. */
+export function resetAccountCache(): void {
+  state = { account: EMPTY, authenticated: false, loading: true, error: null };
+  inflight = null;
+  started = false;
+  listeners.forEach(listener => listener(state));
+}
+
+/** Подписка, узлы и признак входа. Данные живут в одном месте на всё приложение. */
+export function useAccount(): State & { reload: (force?: boolean) => Promise<void> } {
+  const [snapshot, setSnapshot] = useState<State>(state);
 
   const reload = useCallback(async (force = false) => {
-    setLoading(true);
+    emit({ loading: true });
+    const identity = fetchAuthenticated();
     try {
-      setAccount(await load(force));
-      setError(null);
+      emit({
+        account: await load(force),
+        authenticated: await identity,
+        loading: false,
+        error: null,
+      });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setLoading(false);
+      emit({
+        loading: false,
+        error: e instanceof Error ? e.message : String(e),
+        authenticated: await identity.catch(() => false),
+      });
     }
   }, []);
 
   useEffect(() => {
-    reload();
+    listeners.add(setSnapshot);
+    setSnapshot(state);
+    if (!started) {
+      started = true;
+      reload();
+    }
+    return () => {
+      listeners.delete(setSnapshot);
+    };
   }, [reload]);
 
-  return { account, loading, error, reload };
+  return { ...snapshot, reload };
 }

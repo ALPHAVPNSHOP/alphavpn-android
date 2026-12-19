@@ -503,6 +503,13 @@ object NativeApi {
 
     fun lastConfig(context: Context): String? = prefs(context).getString("last_config", null)
 
+    /** Ссылка узла, а не собранный конфиг: по ней интерфейс отмечает выбранный сервер. */
+    fun saveLastLink(context: Context, link: String) {
+        prefs(context).edit().putString("last_source_link", link).apply()
+    }
+
+    fun lastLink(context: Context): String? = prefs(context).getString("last_source_link", null)
+
     fun disconnect(context: Context) {
         context.startService(android.content.Intent(context, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
     }

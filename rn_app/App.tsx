@@ -41,6 +41,7 @@ function Root(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    call('boot_ok').catch(() => undefined);
     call('request_notification_permission').catch(() => undefined);
     call('ads_init').catch(() => undefined);
     refreshQuests();
@@ -67,10 +68,12 @@ function Root(): React.JSX.Element {
     () =>
       onEvent(event => {
         if (event.importedSubscription || event.inviteCode) {
+          // Ссылку из кабинета могли добавить в работающее приложение: список узлов меняется.
+          reloadAccount(true);
           refreshQuests();
         }
       }),
-    [refreshQuests],
+    [refreshQuests, reloadAccount],
   );
 
   // Возврат из браузера после оплаты и переход по ссылке: подписка могла измениться.
@@ -134,6 +137,7 @@ function Root(): React.JSX.Element {
                 setTab(item.id);
                 if (item.id === 'quests') {
                   refreshQuests();
+                  call('quests_opened').catch(() => undefined);
                 }
               }}
               style={{ alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingBottom: 8 }}>

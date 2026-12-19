@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { call } from '../native';
 import { DISPLAY_FONT } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
-import { Notice } from '../ui/field';
+import { Field, Notice } from '../ui/field';
 import { Bar, Card, PrimaryButton, Row, Screen, SectionTitle, Tag, Title } from '../ui/kit';
 
 type Quest = {
@@ -19,11 +19,22 @@ type Quest = {
   reason: string;
 };
 
+type Referral = {
+  code?: string;
+  link?: string;
+  invited?: number;
+  inviter_seconds?: number;
+  invitee_seconds?: number;
+};
+
 type QuestsResponse = {
   signed_in?: boolean;
   bonus_seconds_today?: number;
   bonus_seconds_total?: number;
   day_cap_seconds?: number;
+  streak?: number;
+  streak_bonus_seconds?: number;
+  referral?: Referral;
   quests?: Quest[];
 };
 
@@ -43,6 +54,8 @@ export function QuestsScreen(): React.JSX.Element {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteBusy, setInviteBusy] = useState(false);
   const poll = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const stopPolling = useCallback(() => {
@@ -101,7 +114,10 @@ export function QuestsScreen(): React.JSX.Element {
     try {
       await call('ads_show_rewarded');
       setNote('Ролик засчитан, бонус начислен');
+      setAdReady(false);
       await load();
+      call('ads_load_rewarded').catch(() => undefined);
+      watchAdReadiness();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setAdReady(false);
@@ -130,7 +146,25 @@ export function QuestsScreen(): React.JSX.Element {
     [load],
   );
 
-  const quests = data?.quests ?? [];
+  const applyInvite = useCallback(async () => {
+    setInviteBusy(true);
+    setNote(null);
+    setError(null);
+    try {
+      await call('referral_apply', { code: inviteCode.trim() });
+      setInviteCode('');
+      setNote('Код принят: бонусные часы начислены вам и пригласившему');
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setInviteBusy(false);
+    }
+  }, [inviteCode, load]);
+
+  const quests = Array.isArray(data?.quests) ? data.quests : [];
+  const referral = data?.referral ?? {};
+  const inviteLink = referral.link || (referral.code ? `alphavpn://ref?code=${referral.code}` : '');
   const todayShare = (data?.bonus_seconds_today ?? 0) / Math.max(1, data?.day_cap_seconds ?? 1);
 
   return (
@@ -199,7 +233,63 @@ export function QuestsScreen(): React.JSX.Element {
               <Text style={{ color: theme.muted, fontSize: 12, marginTop: 10 }}>
                 Всего за всё время: {formatBonus(data.bonus_seconds_total ?? 0)}
               </Text>
+              {(data.streak ?? 0) > 0 ? (
+                <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
+                  Серия: {data.streak} дн. подряд
+                  {(data.streak_bonus_seconds ?? 0) > 0
+                    ? `, сегодня бонус +${formatBonus(data.streak_bonus_seconds ?? 0)}`
+                    : ''}
+                </Text>
+              ) : null}
             </View>
+          </Card>
+        </>
+      ) : null}
+
+      {referral.code ? (
+        <>
+          <SectionTitle>Пригласите друга</SectionTitle>
+          <Card style={{ padding: 16 }}>
+            <Text style={{ color: theme.text, fontSize: 13, lineHeight: 19 }}>
+              Вы получаете {formatBonus(referral.inviter_seconds ?? 0)}, друг —{' '}
+              {formatBonus(referral.invitee_seconds ?? 0)} после активации пробного доступа.
+            </Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 12 }}>
+              <Text
+                style={{
+                  color: theme.red,
+                  fontSize: 15,
+                  fontWeight: '700',
+                  letterSpacing: 1.5,
+                  paddingHorizontal: 12,
+                  paddingVertical: 7,
+                  borderRadius: 10,
+                  backgroundColor: theme.redSoft,
+                  overflow: 'hidden',
+                }}>
+                {referral.code}
+              </Text>
+              {(referral.invited ?? 0) > 0 ? (
+                <Text style={{ color: theme.muted, fontSize: 12 }}>приглашено: {referral.invited}</Text>
+              ) : null}
+            </View>
+            <PrimaryButton
+              label="Пригласить"
+              tone="ghost"
+              style={{ marginTop: 12 }}
+              onPress={() =>
+                call('share_text', {
+                  text: `AlphaVPN: мой код ${referral.code}. Подключайтесь: ${inviteLink}`,
+                }).catch(() => undefined)
+              }
+            />
+            <Field label="Код друга" value={inviteCode} onChangeText={setInviteCode} placeholder="например AB12CD" />
+            <PrimaryButton
+              label={inviteBusy ? 'Проверяем…' : 'Применить код'}
+              tone="ghost"
+              style={{ marginTop: 10 }}
+              onPress={inviteBusy ? undefined : applyInvite}
+            />
           </Card>
         </>
       ) : null}

@@ -25,6 +25,7 @@ export const METHODS = [
   'ads_ready',
   'quests_list',
   'quest_claim',
+  'quests_opened',
   'referral_apply',
   'take_ref_code',
   'share_text',

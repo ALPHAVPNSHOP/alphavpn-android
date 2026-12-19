@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
@@ -19,6 +19,7 @@ export function LoginScreen({ mode: initialMode }: { mode: 'login' | 'register' 
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [awaitingVerification, setAwaitingVerification] = useState(false);
+  const stopWatch = useRef<null | (() => void)>(null);
 
   const run = useCallback(
     async (action: () => Promise<void>) => {
@@ -50,13 +51,14 @@ export function LoginScreen({ mode: initialMode }: { mode: 'login' | 'register' 
       setNotice(
         `Мы отправили письмо на ${email.trim()}. Подтвердите адрес по ссылке, затем войдите с этим паролем.`,
       );
-      const stop = AppState.addEventListener('change', async state => {
+      stopWatch.current?.();
+      const listener = AppState.addEventListener('change', async state => {
         if (state !== 'active') {
           return;
         }
         try {
           if (await call<boolean>('verification_link')) {
-            stop.remove();
+            listener.remove();
             setAwaitingVerification(false);
             setNotice('Почта подтверждена. Теперь можно войти.');
           }
@@ -64,7 +66,10 @@ export function LoginScreen({ mode: initialMode }: { mode: 'login' | 'register' 
           // ссылка ещё не открывалась
         }
       });
+      stopWatch.current = () => listener.remove();
     });
+
+  React.useEffect(() => () => stopWatch.current?.(), []);
 
   const forgot = () =>
     run(async () => {
