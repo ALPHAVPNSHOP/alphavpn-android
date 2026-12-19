@@ -25,7 +25,7 @@
     l.setAttribute('y1', 143 + Math.sin(a) * r1);
     l.setAttribute('x2', 143 + Math.cos(a) * r2);
     l.setAttribute('y2', 143 + Math.sin(a) * r2);
-    l.setAttribute('stroke', i % 5 === 0 ? '#243446' : '#161f29');
+    l.style.stroke = i % 5 === 0 ? 'var(--tick-strong)' : 'var(--tick)';
     l.setAttribute('stroke-width', '1.4');
     ticks.appendChild(l);
   }
@@ -186,6 +186,7 @@
     { id: 'orange', name: 'Закат', a: '#ff8a2b', b: '#6ee7ff' },
     { id: 'emerald', name: 'Изумруд', a: '#2effb0', b: '#9d7bff' },
     { id: 'steel', name: 'Сталь', a: '#c3d3e3', b: '#4ff0c0' },
+    { id: 'light', name: 'Светлая', a: '#eef2f7', b: '#0091c2' },
   ];
 
   const swatches = document.getElementById('swatches');
@@ -209,10 +210,14 @@
     if (dot) applyTheme(dot.dataset.t);
   });
 
+  // ?theme=light — быстрый просмотр палитры без переключения руками
+  const requested = new URLSearchParams(location.search).get('theme');
   let savedTheme = 'cyan';
   try {
-    savedTheme = localStorage.getItem('alphavpn_theme') || 'cyan';
-  } catch (e) {}
+    savedTheme = requested || localStorage.getItem('alphavpn_theme') || 'cyan';
+  } catch (e) {
+    savedTheme = requested || 'cyan';
+  }
   applyTheme(savedTheme);
 
   nodeName.textContent = 'Амстердам-1';

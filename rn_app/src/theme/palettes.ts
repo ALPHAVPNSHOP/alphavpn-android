@@ -38,6 +38,21 @@ export const PALETTES: Palette[] = [
   { id: 4, key: 'orange', name: 'Закат', accent: '#ff8a2b', ok: '#6ee7ff', bad: '#ff2e88', ...BASE },
   { id: 5, key: 'emerald', name: 'Изумруд', accent: '#2effb0', ok: '#9d7bff', bad: '#ff5c7a', ...BASE },
   { id: 6, key: 'steel', name: 'Сталь', accent: '#c3d3e3', ok: '#4ff0c0', bad: '#ff7a8a', ...BASE },
+  {
+    id: 7,
+    key: 'light',
+    name: 'Светлая',
+    accent: '#0091c2',
+    ok: '#17a86b',
+    bad: '#d92d5b',
+    warn: '#b26a00',
+    bg: '#eef2f7',
+    panel: '#ffffff',
+    line: '#d7e0ea',
+    text: '#0b1220',
+    muted: '#5a6a7b',
+    dim: '#8b9aab',
+  },
 ];
 
 export const DEFAULT_THEME_ID = 0;
