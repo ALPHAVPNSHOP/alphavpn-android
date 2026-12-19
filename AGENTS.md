@@ -183,3 +183,12 @@ Start.io (`com.startapp:inapp-sdk:5.5.2`) — только ролик за во�
 App ID `211383286` лежит там же как `com.startapp.sdk.APPLICATION_ID`.
 Мост: `ads_init`, `ads_available`, `ads_load_rewarded`, `ads_show_rewarded`, `ads_ready`;
 награда подтверждается событием `adEvent: completed` из `VideoListener.onVideoCompleted`.
+
+## Темы оформления
+
+7 палитр «техно»: Циан, Магента, Кислота, Аметист, Закат, Изумруд, Сталь.
+`id` палитры совпадает с `theme_id` в SharedPreferences «alphavpn_ui», поэтому выбор
+переживает обновление с Flutter-версии. В прототипе темы переключаются в разделе
+«Аккаунт → Тема», в приложении — `usePalette()` (`src/theme/`), чтение и запись через
+`theme_get` / `theme_set`. Акцент (`accent`) и «успех» (`ok`) меняются местами между
+палитрами, поэтому состояние «защищено» всегда контрастно акценту.

@@ -177,6 +177,44 @@
     }),
   );
 
+
+  const THEMES = [
+    { id: 'cyan', name: 'Циан', a: '#00e5ff', b: '#a8ff3e' },
+    { id: 'magenta', name: 'Магента', a: '#ff2e88', b: '#00e5ff' },
+    { id: 'lime', name: 'Кислота', a: '#b6ff2e', b: '#00e5ff' },
+    { id: 'amethyst', name: 'Аметист', a: '#9d7bff', b: '#4ff0c0' },
+    { id: 'orange', name: 'Закат', a: '#ff8a2b', b: '#6ee7ff' },
+    { id: 'emerald', name: 'Изумруд', a: '#2effb0', b: '#9d7bff' },
+    { id: 'steel', name: 'Сталь', a: '#c3d3e3', b: '#4ff0c0' },
+  ];
+
+  const swatches = document.getElementById('swatches');
+  const themeName = document.getElementById('themeName');
+
+  function applyTheme(id) {
+    const theme = THEMES.find(t => t.id === id) || THEMES[0];
+    phone.dataset.theme = theme.id;
+    themeName.textContent = theme.name;
+    [...swatches.children].forEach(el => el.classList.toggle('on', el.dataset.t === theme.id));
+    try {
+      localStorage.setItem('alphavpn_theme', theme.id);
+    } catch (e) {}
+  }
+
+  swatches.innerHTML = THEMES.map(
+    t => `<button class="sw" data-t="${t.id}" style="--sw-a:${t.a};--sw-b:${t.b}" aria-label="${t.name}"></button>`,
+  ).join('');
+  swatches.addEventListener('click', e => {
+    const dot = e.target.closest('[data-t]');
+    if (dot) applyTheme(dot.dataset.t);
+  });
+
+  let savedTheme = 'cyan';
+  try {
+    savedTheme = localStorage.getItem('alphavpn_theme') || 'cyan';
+  } catch (e) {}
+  applyTheme(savedTheme);
+
   nodeName.textContent = 'Амстердам-1';
   document.getElementById('pingChip').textContent = '42 мс';
   paint();
