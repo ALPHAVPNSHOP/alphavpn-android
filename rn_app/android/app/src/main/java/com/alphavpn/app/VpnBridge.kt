@@ -8,6 +8,8 @@ import com.facebook.react.bridge.Promise
 import android.os.Build
 import android.Manifest
 import android.content.pm.PackageManager
+import android.net.VpnService
+import android.util.Log
 
 /**
  * Мост «нативное ядро ↔ React Native».
@@ -30,6 +32,8 @@ class VpnBridge(private val host: Host) {
     private val ctx: Context get() = host.ctx
     private val ads = AdsBridge(host)
     private var pendingConfig: String? = null
+    /** Почта подтверждена ссылкой alphavpn://email-verified, но JS ещё не спросил. */
+    private var emailVerifiedFromLink = false
 
     fun call(method: String, args: Map<String, Any?>, promise: Promise) {
         try {
@@ -150,13 +154,12 @@ class VpnBridge(private val host: Host) {
 "onboarding_seen" -> promise.resolve(NativeApi.onboardingSeen(ctx))
 "onboarding_mark_seen" -> { NativeApi.setOnboardingSeen(ctx); promise.resolve(true) }
 "verification_link" -> {
-    val p = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
-    val data = intent?.data
-    val fromIntent = data?.scheme == "alphavpn" && data.host == "email-verified"
-    val pending = p.getBoolean("email_verified_pending", false)
-    p.edit().remove("email_verified_pending").apply()
-    if (fromIntent) intent?.data = null
-    promise.resolve(fromIntent || pending)
+    val prefs = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
+    val pending = prefs.getBoolean("email_verified_pending", false)
+    prefs.edit().remove("email_verified_pending").apply()
+    val verified = emailVerifiedFromLink || pending
+    emailVerifiedFromLink = false
+    promise.resolve(verified)
 }
 "register" -> Thread {
     try {
@@ -284,7 +287,7 @@ class VpnBridge(private val host: Host) {
         try {
             UpdateInstaller.download(ctx, url, sha) { done, total ->
                 host.runOnUi {
-                    methods?.invokeMethod("update_progress", mapOf("done" to done, "total" to total))
+                    host.emit(mapOf("updateEvent" to "progress", "done" to done, "total" to total))
                 }
             }
         } catch (e: Exception) { Log.w("AlphaVPN-Update", "prefetch failed", e) }
@@ -302,14 +305,16 @@ class VpnBridge(private val host: Host) {
             try {
                 UpdateInstaller.installCachedOrDownloaded(ctx, url, sha) { done, total ->
                     host.runOnUi {
-                        methods?.invokeMethod("update_progress", mapOf("done" to done, "total" to total))
+                        host.emit(mapOf("updateEvent" to "progress", "done" to done, "total" to total))
                     }
                 }
             } catch (e: Exception) {
                 host.runOnUi {
-                    methods?.invokeMethod(
-                        "update_error",
-                        mapOf("message" to (e.message ?: "Не удалось скачать обновление")),
+                    host.emit(
+                        mapOf(
+                            "updateEvent" to "error",
+                            "message" to (e.message ?: "Не удалось скачать обновление"),
+                        ),
                     )
                 }
             }
@@ -431,11 +436,11 @@ class VpnBridge(private val host: Host) {
         val config = org.json.JSONObject(XrayConfig.build(link))
         val endpoint = config.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
-        val host = endpoint.getString("address")
+        val address = endpoint.getString("address")
         val port = endpoint.getInt("port")
         val startedAt = System.nanoTime()
         java.net.Socket().use { socket ->
-            socket.connect(java.net.InetSocketAddress(host, port), 3500)
+            socket.connect(java.net.InetSocketAddress(address, port), 3500)
         }
         val elapsedMs = ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
         host.runOnUi { promise.resolve(elapsedMs) }
@@ -462,7 +467,7 @@ class VpnBridge(private val host: Host) {
             val ms = probeThroughSocks(XrayConfig.SOCKS_PORT, 6000)
             host.runOnUi { promise.resolve(mapOf("ok" to true, "ms" to ms, "mode" to "tunnel")) }
         } else {
-            XrayCore.start(applicationContext, XrayConfig.build(link))
+            XrayCore.start(ctx.applicationContext, XrayConfig.build(link))
             try {
                 var ms = -1
                 var lastError: Exception? = null
@@ -556,6 +561,7 @@ class VpnBridge(private val host: Host) {
             "email-verified" -> {
                 ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE).edit()
                     .putBoolean("email_verified_pending", true).apply()
+                emailVerifiedFromLink = true
                 host.emit(mapOf("emailVerified" to true))
                 true
             }
@@ -611,6 +617,25 @@ class VpnBridge(private val host: Host) {
             host.emit(mapOf("connected" to false, "error" to "Разрешение на VPN не предоставлено"))
         }
         pendingConfig = null
+    }
+
+    /** Проверка «насквозь»: HTTP-запрос через локальный SOCKS-порт Xray. */
+    private fun probeThroughSocks(port: Int, timeoutMs: Int): Int {
+        val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", port))
+        val conn = java.net.URL("https://cp.cloudflare.com/generate_204")
+            .openConnection(proxy) as java.net.HttpURLConnection
+        conn.connectTimeout = timeoutMs
+        conn.readTimeout = timeoutMs
+        conn.instanceFollowRedirects = false
+        conn.requestMethod = "GET"
+        val startedAt = System.nanoTime()
+        try {
+            val code = conn.responseCode
+            if (code != 204 && code != 200) throw IllegalStateException("HTTP $code")
+        } finally {
+            conn.disconnect()
+        }
+        return ((System.nanoTime() - startedAt) / 1_000_000L).coerceAtLeast(1L).toInt()
     }
 
     companion object {
