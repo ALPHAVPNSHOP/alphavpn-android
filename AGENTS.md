@@ -194,6 +194,16 @@ SMTP из настроек. Telegram в коде подключён, но с э�
   Прогресс приходит событием `updateEvent`. Манифест публикуется отдельно от CI,
   поэтому новая сборка в манифест сама не попадает.
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
+- `promise.resolve` не принимает Kotlin `Map`/`List`: падает с
+  `Cannot convert argument of type class java.util.LinkedHashMap` и роняет процесс
+  на вызывающем потоке (было причиной мгновенного закрытия приложения). В мосту
+  используйте `resolveAny()` из `PromiseResolve.kt` — она конвертирует в нативные структуры.
+- Один APK на все ABI весил 205 МБ: Xray тянет ~34 МБ `.so` на каждую архитектуру.
+  Сборка идёт `splits.abi` по `arm64-v8a` и `armeabi-v7a` (`universalApk false`),
+  `reactNativeArchitectures` в `gradle.properties` — те же две.
+- Падение до первого экрана разбирается по `Download/alphavpn-crash.txt`: `CrashDump`
+  пишет метки фаз (`application.onCreate`, `react native загружен`, `activity.onCreate`)
+  и стектрейс; JS вызывает `boot_ok` после первого рендера и `boot_fail` при падении.
 - Deep link `alphavpn://` объявлен в манифесте; разбор — `VpnBridge.handleDeepLink`,
   из JS вызывается как `handle_deep_link` с `{url}`.
 
