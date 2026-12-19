@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.util.Base64
 import java.io.ByteArrayOutputStream
 
 /**
@@ -69,6 +70,18 @@ object SplitTunnel {
             }
             .sortedBy { (it["label"] as String).lowercase() }
             .toList()
+    }
+
+    private val iconCache = HashMap<String, String>()
+
+    /** PNG в base64: ByteArray через мост в JS не передаётся, картинка приходила пустой. */
+    fun iconDataUri(context: Context, pkg: String): String? = synchronized(iconCache) {
+        iconCache[pkg]?.let { return it }
+        val bytes = icon(context, pkg) ?: return null
+        val uri = "data:image/png;base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+        if (iconCache.size > 400) iconCache.clear()
+        iconCache[pkg] = uri
+        uri
     }
 
     fun icon(context: Context, pkg: String): ByteArray? = try {

@@ -354,8 +354,8 @@ class VpnBridge(private val host: Host) {
 }.start()
 "split_icon" -> Thread {
     val pkg = arg<String>(args, "package") ?: ""
-    val bytes = try { SplitTunnel.icon(ctx, pkg) } catch (e: Exception) { null }
-    host.runOnUi { promise.resolveAny(bytes) }
+    val uri = try { SplitTunnel.iconDataUri(ctx, pkg) } catch (e: Exception) { null }
+    host.runOnUi { promise.resolveAny(uri) }
 }.start()
 "split_selected" -> promise.resolveAny(SplitTunnel.selected(ctx).toList())
 "split_set" -> {

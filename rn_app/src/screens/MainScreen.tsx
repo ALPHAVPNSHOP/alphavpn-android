@@ -132,7 +132,7 @@ export function MainScreen({
       : 'туннель активен'
     : status === 'connecting'
       ? 'проверка туннеля'
-      : 'бесплатная';
+      : 'нажмите, чтобы подключиться';
 
   return (
     <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>

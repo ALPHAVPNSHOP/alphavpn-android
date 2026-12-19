@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Image, Text, TextInput, View } from 'react-native';
 import { useNav } from '../nav';
 import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
@@ -7,6 +7,63 @@ import { Hint, Notice } from '../ui/field';
 import { Card, PrimaryButton, Row, Screen, SectionTitle, Title } from '../ui/kit';
 
 type AppEntry = { package: string; label: string; system: boolean };
+
+// Иконки приходят строкой data:image/png;base64. Кеш общий на экран и очередь
+// последовательная: 200 картинок разом через мост подвешивали список.
+const iconCache = new Map<string, string>();
+let iconQueue: Promise<unknown> = Promise.resolve();
+
+function loadIcon(pkg: string): Promise<string | null> {
+  const cached = iconCache.get(pkg);
+  if (cached) {
+    return Promise.resolve(cached);
+  }
+  const next = iconQueue
+    .then(() => call<string | null>('split_icon', { package: pkg }))
+    .then(uri => {
+      if (uri) {
+        iconCache.set(pkg, uri);
+      }
+      return uri ?? null;
+    })
+    .catch(() => null);
+  iconQueue = next;
+  return next;
+}
+
+function AppIcon({ pkg, placeholder }: { pkg: string; placeholder: string }): React.JSX.Element {
+  const [uri, setUri] = useState<string | null>(() => iconCache.get(pkg) ?? null);
+
+  useEffect(() => {
+    let alive = true;
+    if (!uri) {
+      loadIcon(pkg).then(next => {
+        if (alive && next) {
+          setUri(next);
+        }
+      });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [pkg, uri]);
+
+  if (uri) {
+    return <Image source={{ uri }} style={{ width: 34, height: 34, borderRadius: 9 }} />;
+  }
+  return (
+    <View
+      style={{
+        width: 34,
+        height: 34,
+        borderRadius: 9,
+        backgroundColor: placeholder,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    />
+  );
+}
 
 export function SplitTunnelScreen(): React.JSX.Element {
   const { theme } = useTheme();
@@ -119,6 +176,7 @@ export function SplitTunnelScreen(): React.JSX.Element {
                 key={app.package}
                 last={index === visible.length - 1}
                 onPress={() => toggle(app.package)}
+                leading={<AppIcon pkg={app.package} placeholder={theme.card} />}
                 title={app.label}
                 subtitle={app.system ? `${app.package} · системное` : app.package}
                 trailing={
