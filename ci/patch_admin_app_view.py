@@ -21,55 +21,90 @@ NAV_LINK = """  h += '<div class="nav-g">Приложение</div>' +
     '<a href="/api/admin/app/ui"><span>Установки и обновления</span></a>';
 """
 
-PANELS = r"""      '<div class="panel" style="margin-top:12px"><h2>Установки</h2>' +
+PANELS = r"""      '<!-- AV-APP-PANELS START -->' +
+      '<div class="panel" style="margin-top:12px"><h2>Установки</h2>' +
+        '<div class="mu2" style="font-size:12.5px;line-height:1.55;margin-bottom:12px">' +
+          'Устройства, где приложение хотя бы раз запускалось. Галочка слева выбирает устройство, ' +
+          'чтобы отправить ему обновление. Поиск ищет по модели, аккаунту или id.</div>' +
         '<div class="cards" id="appInstKpi" style="margin-bottom:14px"></div>' +
         '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
-          '<div class="fd grow" style="min-width:220px"><label>Поиск</label><input id="appInstQ" placeholder="модель, аккаунт или id"></div>' +
+          '<div class="fd grow" style="min-width:220px"><label>Поиск</label>' +
+            '<input id="appInstQ" placeholder="модель, аккаунт или id"></div>' +
           '<div class="fd" style="min-width:150px"><label>Период</label><select id="appInstDays">' +
             '<option value="7">за 7 дней</option><option value="30" selected>за 30 дней</option>' +
-            '<option value="90">за 90 дней</option><option value="0">все время</option></select></div>' +
+            '<option value="90">за 90 дней</option><option value="0">все время</option></select>' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">кто запускал приложение за это время</div></div>' +
           '<span class="grow"></span>' +
-          '<button class="b" id="appInstAll">Выбрать все</button>' +
-          '<button class="b" id="appInstNone">Снять выбор</button>' +
+          '<button class="b" id="appInstAll" title="Отметить все устройства из списка">Выбрать все</button>' +
+          '<button class="b" id="appInstNone" title="Снять все галочки">Снять выбор</button>' +
         '</div>' +
         '<div class="mu2" style="font-size:12px;margin:10px 0 8px" id="appInstSel">выбрано: 0</div>' +
         '<div class="twrap" style="max-height:420px"><table><thead><tr>' +
-          '<th style="width:34px"></th><th>Устройство</th><th>Версия</th><th>Аккаунт</th>' +
-          '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th><th>Установка</th>' +
+          '<th style="width:34px" title="Отметьте устройство, чтобы отправить ему обновление"></th>' +
+          '<th title="Модель телефона и версия Android">Устройство</th>' +
+          '<th title="Версия приложения, с которой устройство выходило в последний раз">Версия</th>' +
+          '<th title="Аккаунт, под которым вошли в приложение">Аккаунт</th>' +
+          '<th title="Когда приложение последний раз выходило на связь">Последний запуск</th>' +
+          '<th class="num" title="Сколько раз приложение запускалось">Запусков</th>' +
+          '<th title="Ждёт — на устройстве версия старше активной доставки">Обновление</th>' +
+          '<th title="На каком шаге остановилась установка обновления">Установка</th>' +
         '</tr></thead><tbody id="appInstRows"><tr><td colspan="8" class="mu2">загрузка…</td></tr></tbody></table></div>' +
       '</div>' +
       '<div class="panel" style="margin-top:12px"><h2>Доставка обновления</h2>' +
-        '<div class="mu2" style="font-size:12px;margin-bottom:12px">Отметьте устройства выше или укажите аккаунты: доставка уйдёт только им. ' +
-          'Общий version.json она не заменяет и применяется, только если новее установленной сборки.</div>' +
+        '<div class="mu2" style="font-size:12.5px;line-height:1.55;margin-bottom:12px">' +
+          'Порядок: отметьте устройства в таблице выше или впишите аккаунты, нажмите «Заполнить из version.json» — ' +
+          'поля заполнятся с сайта, затем «Отправить выбранным». Общий version.json не меняется: ' +
+          'обновление увидят только выбранные, и только если оно новее их сборки.</div>' +
         '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
-          '<div class="fd" style="min-width:130px"><label>versionCode</label><input id="appRollCode" type="number" min="1"></div>' +
-          '<div class="fd grow" style="min-width:150px"><label>Версия</label><input id="appRollVer"></div>' +
-          '<div class="fd grow" style="min-width:260px"><label>APK для 64-бит</label><input id="appRollUrl" placeholder="https://alphavpnshop.ru/download/alphavpn.apk"></div>' +
+          '<div class="fd" style="min-width:150px"><label>Код версии (versionCode)</label>' +
+            '<input id="appRollCode" type="number" min="1">' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">число, больше установленного</div></div>' +
+          '<div class="fd grow" style="min-width:150px"><label>Название версии</label>' +
+            '<input id="appRollVer">' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">как показывать, например 4.1.7-rn</div></div>' +
+          '<div class="fd grow" style="min-width:260px"><label>Ссылка на APK, 64-бит</label>' +
+            '<input id="appRollUrl" placeholder="https://alphavpnshop.ru/download/alphavpn.apk">' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">прямая ссылка на файл</div></div>' +
         '</div>' +
         '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">' +
-          '<div class="fd grow" style="min-width:260px"><label>sha256 64-бит</label><input id="appRollSha"></div>' +
-          '<div class="fd" style="min-width:130px"><label>Размер, байт</label><input id="appRollSize" type="number" min="0"></div>' +
+          '<div class="fd grow" style="min-width:260px"><label>Контрольная сумма sha256, 64-бит</label>' +
+            '<input id="appRollSha">' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">чтобы приложение не поставило битый файл</div></div>' +
+          '<div class="fd" style="min-width:150px"><label>Размер файла, байт</label><input id="appRollSize" type="number" min="0"></div>' +
         '</div>' +
         '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">' +
-          '<div class="fd grow" style="min-width:260px"><label>APK для 32-бит</label><input id="appRollUrl32" placeholder="https://alphavpnshop.ru/download/alphavpn-armv7.apk"></div>' +
-          '<div class="fd grow" style="min-width:200px"><label>sha256 32-бит</label><input id="appRollSha32"></div>' +
-          '<div class="fd" style="min-width:130px"><label>Размер 32-бит</label><input id="appRollSize32" type="number" min="0"></div>' +
+          '<div class="fd grow" style="min-width:260px"><label>Ссылка на APK, 32-бит</label>' +
+            '<input id="appRollUrl32" placeholder="https://alphavpnshop.ru/download/alphavpn-armv7.apk">' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">для старых телефонов, можно оставить пустой</div></div>' +
+          '<div class="fd grow" style="min-width:200px"><label>Контрольная сумма sha256, 32-бит</label><input id="appRollSha32"></div>' +
+          '<div class="fd" style="min-width:130px"><label>Размер 32-бит, байт</label><input id="appRollSize32" type="number" min="0"></div>' +
         '</div>' +
-        '<div class="fd" style="margin-top:10px"><label>Что нового</label><input id="appRollNotes" placeholder="Коротко, одной строкой"></div>' +
-        '<div class="fd" style="margin-top:10px"><label>Или аккаунты по email, через запятую</label><input id="appRollEmails" placeholder="client@example.com"></div>' +
+        '<div class="fd" style="margin-top:10px"><label>Что нового</label>' +
+          '<input id="appRollNotes" placeholder="Коротко, одной строкой">' +
+          '<div class="mu2" style="font-size:11.5px;margin-top:4px">этот текст человек увидит в окне обновления</div></div>' +
+        '<div class="fd" style="margin-top:10px"><label>Или аккаунты по email, через запятую</label>' +
+          '<input id="appRollEmails" placeholder="client@example.com">' +
+          '<div class="mu2" style="font-size:11.5px;margin-top:4px">пригодится, если устройство ещё не присылало отчёт</div></div>' +
         '<div class="row" style="margin-top:12px;gap:10px;align-items:center;flex-wrap:wrap">' +
-          '<label class="row" style="gap:8px;align-items:center;cursor:pointer"><input id="appRollReq" type="checkbox"> <span>обязательное</span></label>' +
+          '<label class="row" style="gap:8px;align-items:center;cursor:pointer" ' +
+            'title="Обязательное обновление нельзя отложить: приложение не даст пользоваться, пока не обновится">' +
+            '<input id="appRollReq" type="checkbox"> <span>обязательное</span></label>' +
           '<span class="grow"></span>' +
-          '<button class="b" id="appRollFill">Заполнить из version.json</button>' +
-          '<button class="b" id="appRollAll">Отправить всем</button>' +
-          '<button class="b pri" id="appRollSel">Отправить выбранным</button>' +
+          '<button class="b" id="appRollFill" title="Взять версию, ссылки и контрольные суммы с сайта">Заполнить из version.json</button>' +
+          '<button class="b" id="appRollAll" title="Доставка всем устройствам, как общий релиз">Отправить всем</button>' +
+          '<button class="b pri" id="appRollSel" title="Только отмеченным устройствам и указанным аккаунтам">Отправить выбранным</button>' +
         '</div>' +
       '</div>' +
       '<div class="panel" style="margin-top:12px"><h2>Отправленные доставки</h2>' +
+        '<div class="mu2" style="font-size:12.5px;margin-bottom:10px">' +
+          'История. «Остановить» — устройства перестанут видеть это обновление.</div>' +
         '<div class="twrap" style="max-height:320px"><table><thead><tr>' +
-          '<th>#</th><th>Версия</th><th>Кому</th><th>Создана</th><th>Статус</th><th></th>' +
+          '<th title="Номер доставки">#</th><th title="Какая версия уходит">Версия</th>' +
+          '<th title="Кому отправлено">Кому</th><th title="Когда создана">Создана</th>' +
+          '<th title="Активна — устройства видят обновление">Статус</th><th></th>' +
         '</tr></thead><tbody id="appRollRows"><tr><td colspan="6" class="mu2">загрузка…</td></tr></tbody></table></div>' +
-      '</div>'"""
+      '</div>' +
+      '<!-- AV-APP-PANELS END -->'"""
 
 FUNCTIONS = r"""/* ===== AV-APP-VIEW START ===== */
 /* Установки и адресные доставки внутри раздела «Приложение». */
@@ -118,14 +153,14 @@ async function loadAppInstalls() {
     const d = await get("/app/installs?days=" + encodeURIComponent(days) + "&q=" + encodeURIComponent(q));
     APP_INST = d.installs || [];
     $("#appInstKpi").innerHTML =
-      kpi({ l: "Установок всего", v: int(d.total), i: "phone" }) +
-      kpi({ l: "Активны за 7 дней", v: int(d.active7), i: "users" }) +
-      kpi({ l: "В выборке", v: int(APP_INST.length), s: q ? "поиск: " + q : "" }) +
-      kpi({ l: "Ждут доставки", v: int(APP_INST.filter((i) => i.pending).length), i: "download" });
+      kpi({ l: "Устройств всего", v: int(d.total), s: "когда-либо отчитывались", i: "phone" }) +
+      kpi({ l: "Запускались за неделю", v: int(d.active7), i: "users" }) +
+      kpi({ l: "В выборке", v: int(APP_INST.length), s: q ? "поиск: " + q : "по фильтру" }) +
+      kpi({ l: "Ждут обновления", v: int(APP_INST.filter((i) => i.pending).length), s: "версия старше доставки", i: "download" });
     $("#appInstRows").innerHTML = appInstRows(APP_INST);
     appSelText();
   } catch (e) {
-    $("#appInstRows").innerHTML = '<tr><td colspan="7" class="mu2">не удалось загрузить</td></tr>';
+    $("#appInstRows").innerHTML = '<tr><td colspan="8" class="mu2">не удалось загрузить</td></tr>';
   }
 }
 
@@ -239,6 +274,51 @@ function appUpdatesMount(meta) {
 """
 
 
+HINT_BLOCK = (
+    '<div class="mu2" style="font-size:12.5px;line-height:1.55;margin-bottom:12px">%s</div>'
+)
+HINT_FIELD = '<div class="mu2" style="font-size:11.5px;margin:2px 0 5px">%s</div>'
+
+FIELD_HINTS = [
+    ("<h2>Загрузить новую сборку</h2>",
+     "Общий релиз для всех: файл заменит alphavpn.apk на сайте и обновит version.json. "
+     "Проверить обновление на одном телефоне можно ниже, в «Доставке обновления»."),
+    ("<label>Версия</label>", "как показывать пользователю, например 4.1.7-rn"),
+    ("<label>versionCode</label>",
+     "целое число, больше установленного, иначе телефон не поставит обновление"),
+    ("<label>Что нового</label>", "этот текст покажется в окне обновления"),
+    ("<h2>Текущий файл</h2>", "Что сейчас лежит на сайте и что получат пользователи."),
+    ("<h2>Параметры клиента</h2>",
+     "Настройки, которые приложение забирает при запуске. Сохраняются кнопкой справа."),
+    ("<label>DNS в туннеле</label>", "какой DNS использовать внутри VPN; пусто — системный"),
+    ("<label>Минимальный versionCode</label>",
+     "ниже этого кода приложение попросит обновиться и не даст подключиться"),
+    ("<label>Почта поддержки</label>", "адрес, на который пишут из приложения"),
+    ("<label>Сообщение о работах</label>",
+     "показывается всем в приложении; пусто — не показывать"),
+    ("<h2>Публичные файлы</h2>", "Ссылки на сборки и манифест, которые отдаёт сайт."),
+]
+
+
+def add_field_hints(html: str) -> tuple[str, bool]:
+    """Подписи к полям раздела «Приложение»: без них непонятно, что куда вписывать."""
+    start = html.find("V.apk = async function")
+    end = html.find("<h2>Установки</h2>", start)
+    if start < 0 or end < 0:
+        return html, False
+    segment = html[start:end]
+    changed = False
+    for anchor, text in FIELD_HINTS:
+        if anchor not in segment:
+            continue
+        block = HINT_BLOCK % text if anchor.startswith("<h2>") else HINT_FIELD % text
+        if block in segment:
+            continue
+        segment = segment.replace(anchor, anchor + block, 1)
+        changed = True
+    return html[:start] + segment + html[end:], changed
+
+
 def patch(html: str) -> tuple[str, list[str]]:
     done = []
     if NAV_LINK in html:
@@ -258,7 +338,26 @@ def patch(html: str) -> tuple[str, list[str]]:
         html = html[:idx] + FUNCTIONS + html[idx:]
         done.append("блок функций добавлен")
 
-    if 'id="appInstStageCol"' not in html and '<th>Установка</th>' not in html:
+    html, hinted = add_field_hints(html)
+    if hinted:
+        done.append("подписи к полям раздела добавлены")
+
+    start_marker = "'<!-- AV-APP-PANELS START -->'"
+    end_marker = "'<!-- AV-APP-PANELS END -->'"
+    if start_marker in html and end_marker in html:
+        a = html.index(start_marker)
+        b = html.index(end_marker) + len(end_marker)
+        html = html[:a] + PANELS + html[b:]
+        done.append("панели обновлены по маркерам")
+    elif '<h2>Установки</h2>' in html:
+        head = "\'<div class=\"panel\" style=\"margin-top:12px\"><h2>Установки</h2>\'"
+        a = html.index(head)
+        b = html.index('<tbody id="appRollRows">', a)
+        tail1 = html.index("</tbody></table></div>' +", b)
+        tail2 = html.index("'</div>'", tail1) + len("'</div>'")
+        html = html[:a] + PANELS + html[tail2:]
+        done.append("панели заменены на новые с пояснениями")
+    elif 'id="appInstStageCol"' not in html and '<th>Установка</th>' not in html:
         before = html
         html = html.replace(
             '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th>',
