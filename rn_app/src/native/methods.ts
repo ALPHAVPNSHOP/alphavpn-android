@@ -22,6 +22,8 @@ export const METHODS = [
   'account_identity',
   'take_deep_link',
   'referral_apply',
+  'push_pending',
+  'push_seen',
   'take_ref_code',
   'share_text',
   'onboarding_seen',

@@ -149,6 +149,19 @@ class VpnBridge(private val host: Host) {
         host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("REFERRAL", e.message, null) } }
 }.start()
+"push_pending" -> Thread {
+    try {
+        val value = NativeApi.pushPending(ctx)
+        host.runOnUi { promise.resolveAny(value) }
+    } catch (e: Exception) { host.runOnUi { promise.resolveAny(emptyList<Any?>()) } }
+}.start()
+"push_seen" -> Thread {
+    try {
+        val ids = (arg<List<Any?>>(args, "ids") ?: emptyList()).mapNotNull { (it as? Number)?.toInt() }
+        NativeApi.pushSeen(ctx, ids)
+        host.runOnUi { promise.resolveAny(true) }
+    } catch (e: Exception) { host.runOnUi { promise.resolveAny(false) } }
+}.start()
 "take_ref_code" -> {
     val prefs = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
     val code = prefs.getString("pending_ref_code", "").orEmpty()

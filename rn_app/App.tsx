@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from './src/data/account';
+import { showPendingMessages } from './src/app/push';
 import { track } from './src/analytics/track';
 import { NavProvider, useNav } from './src/nav';
 import { Routes } from './src/nav/Routes';
@@ -35,6 +36,7 @@ function Root(): React.JSX.Element {
     call('boot_ok').catch(() => undefined);
     call('take_deep_link').catch(() => undefined);
     call('request_notification_permission').catch(() => undefined);
+    showPendingMessages().catch(() => undefined);
 
     // Первый запуск: короткое знакомство. Гость по ссылке получает пригласившего.
     call<boolean>('onboarding_seen')

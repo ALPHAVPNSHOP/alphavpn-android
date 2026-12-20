@@ -167,6 +167,23 @@ object Api {
         return JSONObject(text).optString("ip")
     }
 
+    /** GET /api/push/pending -> сообщения рассылки, которые этот пользователь ещё не видел. */
+    fun pushPending(token: String?, headers: Map<String, String>): JSONArray {
+        val c = open(BuildConfig.BASE_URL + "/api/push/pending", "GET", token, headers)
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) return JSONArray()
+        return JSONObject(text).optJSONArray("messages") ?: JSONArray()
+    }
+
+    /** POST /api/push/seen -> сообщение больше не показывать на этом устройстве. */
+    fun pushSeen(token: String?, headers: Map<String, String>, ids: List<Int>) {
+        val c = open(BuildConfig.BASE_URL + "/api/push/seen", "POST", token, headers)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(JSONObject().put("ids", JSONArray(ids)).toString().toByteArray()) }
+        readBody(c)
+    }
+
     /** GET /api/me -> the single account response every client prints from. */
     fun me(token: String): JSONObject {
         val c = open(BuildConfig.BASE_URL + "/api/me", "GET", token, null)

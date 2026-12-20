@@ -50,6 +50,17 @@ object NativeApi {
     fun applyReferral(context: Context, code: String): Map<String, Any?> =
         jsonMap(Api.applyReferral(TokenStore.get(context), apiHeaders(context), code))
 
+    /** Сообщения рассылки из админки: сервер отдаёт только непоказанные этому пользователю. */
+    fun pushPending(context: Context): List<Map<String, Any?>> {
+        val arr = Api.pushPending(TokenStore.get(context), apiHeaders(context))
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it)?.let(::jsonMap) }
+    }
+
+    fun pushSeen(context: Context, ids: List<Int>) {
+        if (ids.isEmpty()) return
+        Api.pushSeen(TokenStore.get(context), apiHeaders(context), ids)
+    }
+
     fun supportTickets(context: Context): Map<String, Any?> {
         val token = TokenStore.get(context)
         if (token == null) return mapOf("guest" to true, "tickets" to guestTickets(context))
