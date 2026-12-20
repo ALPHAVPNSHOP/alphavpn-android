@@ -13,16 +13,10 @@ import { formatDuration, formatGigabytes, useVpn } from '../vpn/useVpn';
 const TRAFFIC_LIMIT_BYTES = 10 * 1024 ** 3;
 
 type Props = {
-  questCount: number;
-  onOpenQuests: () => void;
   onOpenServers: () => void;
 };
 
-export function MainScreen({
-  questCount,
-  onOpenQuests,
-  onOpenServers,
-}: Props): React.JSX.Element {
+export function MainScreen({ onOpenServers }: Props): React.JSX.Element {
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
   const { status, busy, error, traffic, toggle, retry, reconnectAttempt } = useVpn();
@@ -90,17 +84,20 @@ export function MainScreen({
     return () => clearInterval(tick);
   }, [status]);
 
-  // Экран не прокручивается: кольцо с ореолом (1.3 диаметра) ужимается под место,
+  // Экран не прокручивается: кольцо с ореолом ужимается под место,
   // которое реально осталось после заголовка, трафика, строки сервера и меню.
   const [ringBox, setRingBox] = useState({ width: 0, height: 0 });
-  const CHROME_HEIGHT = 468;
+  // Ореол выходит за кнопку на 10% (анимация вспышки — ровно на 10), поэтому
+  // кнопку можно растить почти до краёв экрана, не обрезая свечение.
+  const HALO = 1.1;
+  const CHROME_HEIGHT = 380;
   const ringSize = Math.max(
     120,
     Math.round(
       Math.min(
-        252,
-        (width - 32) / 1.3,
-        (ringBox.height > 0 ? ringBox.height : height - CHROME_HEIGHT) / 1.3,
+        320,
+        (width - 32) / HALO,
+        (ringBox.height > 0 ? ringBox.height : height - CHROME_HEIGHT) / HALO,
       ),
     ),
   );
@@ -141,9 +138,9 @@ export function MainScreen({
   }, [live, status, pulse]);
 
   const haloOpacity = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.55, 0] });
-  const haloScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.22] });
+  const haloScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.09] });
   const haloOpacity2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0] });
-  const haloScale2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
+  const haloScale2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.05] });
 
   const busyState =
     status === 'connecting' || status === 'reconnecting' || status === 'disconnecting';
@@ -214,42 +211,6 @@ export function MainScreen({
           </View>
         </View>
 
-        <Pressable
-          onPress={onOpenQuests}
-          style={({ pressed }) => ({
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            paddingLeft: 16,
-            paddingRight: 8,
-            paddingVertical: 12,
-            borderRadius: RADIUS.pill,
-            backgroundColor: theme.red,
-            opacity: pressed ? 0.8 : 1,
-          })}>
-          <Text
-            style={{
-              color: '#fff',
-              fontSize: 13,
-              fontWeight: '700',
-              letterSpacing: 0.8,
-              textTransform: 'uppercase',
-            }}>
-            Квесты
-          </Text>
-          <View
-            style={{
-              minWidth: 22,
-              height: 22,
-              borderRadius: 11,
-              backgroundColor: '#fff',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 4,
-            }}>
-            <Text style={{ color: theme.red, fontSize: 13, fontWeight: '700' }}>{questCount}</Text>
-          </View>
-        </Pressable>
       </View>
 
       <View style={{ marginTop: 16 }}>
@@ -288,8 +249,8 @@ export function MainScreen({
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <View
           style={{
-            width: ringSize * 1.3,
-            height: ringSize * 1.3,
+            width: ringSize * HALO,
+            height: ringSize * HALO,
             alignItems: 'center',
             justifyContent: 'center',
           }}>
@@ -337,7 +298,7 @@ export function MainScreen({
                 opacity: flash,
                 transform: [
                   {
-                    scale: flash.interpolate({ inputRange: [0, 1], outputRange: [1.28, 1] }),
+                    scale: flash.interpolate({ inputRange: [0, 1], outputRange: [1.1, 1] }),
                   },
                 ],
               }}
@@ -495,12 +456,6 @@ export function MainScreen({
           title={account.email || 'Аккаунт и подписка'}
           subtitle={account.access || 'войти, продлить, посмотреть устройства'}
           onPress={() => push({ name: 'account' })}
-        />
-        <Row
-          icon="list"
-          title="Через VPN"
-          subtitle="какие приложения ходят только через туннель"
-          onPress={() => push({ name: 'split' })}
         />
         <Row
           icon="shield"

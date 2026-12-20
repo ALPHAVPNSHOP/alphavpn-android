@@ -233,50 +233,6 @@ object Api {
         return JSONObject(text)
     }
 
-    /** GET /api/quests -> quest list with bonus usage for the current account or install. */
-    fun quests(token: String?, headers: Map<String, String>): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/quests", "GET", token, headers)
-        val text = readBody(c)
-        if (c.responseCode == 401) throw ApiException("Войдите в аккаунт или активируйте бесплатный доступ")
-        if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить квесты (" + c.responseCode + ")")
-        return JSONObject(text)
-    }
-
-    /** POST /api/quests/claim -> extend the subscription for the finished quest. */
-    /** Отметка «квест начат»: сервер выдаёт одноразовый токен для начисления. */
-    fun startQuest(token: String?, headers: Map<String, String>, questId: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/quests/start", "POST", token, headers)
-        c.doOutput = true
-        c.setRequestProperty("Content-Type", "application/json")
-        c.outputStream.use { it.write(JSONObject().put("quest_id", questId).toString().toByteArray()) }
-        val text = readBody(c)
-        if (c.responseCode !in 200..299) {
-            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
-            throw ApiException(detail ?: "Не удалось начать квест (" + c.responseCode + ")")
-        }
-        return JSONObject(text)
-    }
-
-    fun claimQuest(
-        token: String?,
-        headers: Map<String, String>,
-        questId: String,
-        startToken: String? = null,
-    ): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/quests/claim", "POST", token, headers)
-        c.doOutput = true
-        c.setRequestProperty("Content-Type", "application/json")
-        val body = JSONObject().put("quest_id", questId)
-        if (!startToken.isNullOrEmpty()) body.put("token", startToken)
-        c.outputStream.use { it.write(body.toString().toByteArray()) }
-        val text = readBody(c)
-        if (c.responseCode !in 200..299) {
-            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
-            throw ApiException(detail ?: "Не удалось начислить бонус (" + c.responseCode + ")")
-        }
-        return JSONObject(text)
-    }
-
     /** POST /api/quests/referral/apply -> pay the invite bonus to both sides. */
     fun applyReferral(token: String?, headers: Map<String, String>, code: String): JSONObject {
         require(code.matches(Regex("[A-Za-z0-9]{4,16}"))) { "Код приглашения состоит из букв и цифр" }

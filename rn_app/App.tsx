@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppState, Pressable, StatusBar, Text, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAccount } from './src/data/account';
@@ -7,7 +7,6 @@ import { NavProvider, useNav } from './src/nav';
 import { Routes } from './src/nav/Routes';
 import { call, onEvent } from './src/native';
 import { MainScreen } from './src/screens/MainScreen';
-import { QuestsScreen } from './src/screens/QuestsScreen';
 import { ServersScreen } from './src/screens/ServersScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { ThemeProvider, useTheme } from './src/theme/ThemeProvider';
@@ -15,12 +14,11 @@ import { UpdateProvider, useUpdate } from './src/update/UpdateProvider';
 import { Icon, IconName } from './src/ui/kit';
 import { ScreenBoundary } from './src/ui/ScreenBoundary';
 
-type Tab = 'main' | 'servers' | 'quests' | 'settings';
+type Tab = 'main' | 'servers' | 'settings';
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: 'main', label: 'Главная', icon: 'home' },
   { id: 'servers', label: 'Серверы', icon: 'globe' },
-  { id: 'quests', label: 'Квесты', icon: 'gift' },
   { id: 'settings', label: 'Настройки', icon: 'gear' },
 ];
 
@@ -31,24 +29,12 @@ function Root(): React.JSX.Element {
   const { reload: reloadAccount } = useAccount();
   const update = useUpdate();
   const [tab, setTab] = useState<Tab>('main');
-  const [questCount, setQuestCount] = useState(0);
-
-  const refreshQuests = useCallback(async () => {
-    try {
-      const data = await call<{ quests?: { available?: boolean }[] }>('quests_list');
-      setQuestCount((data?.quests ?? []).filter(quest => quest.available).length);
-    } catch {
-      // гость без сети: счётчик остаётся нулевым
-    }
-  }, []);
 
   useEffect(() => {
     track('app_open');
     call('boot_ok').catch(() => undefined);
     call('take_deep_link').catch(() => undefined);
     call('request_notification_permission').catch(() => undefined);
-    call('ads_init').catch(() => undefined);
-    refreshQuests();
 
     // Первый запуск: короткое знакомство. Гость по ссылке получает пригласившего.
     call<boolean>('onboarding_seen')
@@ -66,7 +52,7 @@ function Root(): React.JSX.Element {
         return undefined;
       })
       .catch(() => undefined);
-  }, [push, refreshQuests]);
+  }, [push]);
 
   useEffect(
     () =>
@@ -74,10 +60,9 @@ function Root(): React.JSX.Element {
         if (event.importedSubscription || event.inviteCode) {
           // Ссылку из кабинета могли добавить в работающее приложение: список узлов меняется.
           reloadAccount(true);
-          refreshQuests();
         }
       }),
-    [refreshQuests, reloadAccount],
+    [reloadAccount],
   );
 
   // Возврат из браузера после оплаты и переход по ссылке: подписка могла измениться.
@@ -86,11 +71,10 @@ function Root(): React.JSX.Element {
       if (state === 'active') {
         call('take_deep_link').catch(() => undefined);
         reloadAccount(true);
-        refreshQuests();
       }
     });
     return () => subscription.remove();
-  }, [reloadAccount, refreshQuests]);
+  }, [reloadAccount]);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
@@ -113,21 +97,12 @@ function Root(): React.JSX.Element {
       <View style={{ flex: 1 }}>
         {tab === 'main' ? (
           <ScreenBoundary name="Главная">
-            <MainScreen
-              questCount={questCount}
-              onOpenQuests={() => setTab('quests')}
-              onOpenServers={() => setTab('servers')}
-            />
+            <MainScreen onOpenServers={() => setTab('servers')} />
           </ScreenBoundary>
         ) : null}
         {tab === 'servers' ? (
           <ScreenBoundary name="Серверы">
             <ServersScreen />
-          </ScreenBoundary>
-        ) : null}
-        {tab === 'quests' ? (
-          <ScreenBoundary name="Квесты">
-            <QuestsScreen />
           </ScreenBoundary>
         ) : null}
         {tab === 'settings' ? (
@@ -154,10 +129,6 @@ function Root(): React.JSX.Element {
               key={item.id}
               onPress={() => {
                 setTab(item.id);
-                if (item.id === 'quests') {
-                  refreshQuests();
-                  call('quests_opened').catch(() => undefined);
-                }
               }}
               style={{ alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 8 }}>
               <Icon name={item.icon} color={active ? theme.red : theme.muted} size={22} />

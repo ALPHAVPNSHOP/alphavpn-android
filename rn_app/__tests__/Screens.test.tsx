@@ -6,7 +6,6 @@ import React from 'react';
 import { TextInput } from 'react-native';
 import ReactTestRenderer from 'react-test-renderer';
 import { MainScreen } from '../src/screens/MainScreen';
-import { QuestsScreen } from '../src/screens/QuestsScreen';
 import { ServersScreen } from '../src/screens/ServersScreen';
 import { SettingsScreen } from '../src/screens/SettingsScreen';
 import { NavProvider } from '../src/nav';
@@ -44,16 +43,15 @@ async function mount(element: React.ReactElement): Promise<ReactTestRenderer.Rea
 
 test('главный экран показывает состояние подключения', async () => {
   const renderer = await mount(
-    <MainScreen
-      questCount={3}
-      onOpenQuests={noop}
-      onOpenServers={noop}
-    />,
+    <MainScreen onOpenServers={noop} />,
   );
   const text = textsOf(renderer);
   expect(text).toContain('Подключить');
   expect(text).toContain('Не защищено');
   expect(text).toContain('Трафик');
+  // Квестов в приложении больше нет, а «Через VPN» переехало в настройки.
+  expect(text).not.toContain('Квесты');
+  expect(text).not.toContain('Через VPN');
 });
 
 test('серверы ищутся по названию', async () => {
@@ -74,12 +72,10 @@ test('серверы ищутся по названию', async () => {
   expect(text).not.toContain('Швеция');
 });
 
-test('квесты и настройки открываются без ядра', async () => {
-  const quests = await mount(<QuestsScreen />);
-  expect(textsOf(quests)).toContain('Посмотри рекламу');
-
+test('настройки открываются без ядра', async () => {
   const settings = await mount(<SettingsScreen />);
   const text = textsOf(settings);
   expect(text).toContain('Kill Switch');
   expect(text).toContain('Тёмная тема');
+  expect(text).toContain('Через VPN');
 });

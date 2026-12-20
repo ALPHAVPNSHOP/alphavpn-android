@@ -135,9 +135,6 @@ dependencies {
     // Токен доступа в Keystore: TokenStore использует EncryptedSharedPreferences
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
-    // Start.io: ролик за вознаграждение (квесты)
-    implementation("com.startapp:inapp-sdk:5.5.2")
-
     // VPN-ядро: Xray (скачивается в CI) и tun2socks
     implementation files("libs/libv2ray.aar")
     implementation files("libs/hev-socks5-tunnel.aar")

@@ -29,7 +29,6 @@ const mockAnswers: Record<string, unknown> = {
   },
   last_link: 'vless://se',
   ping_server: 42,
-  quest_start: { token: 'start-token', min_seconds: 0 },
   favorites_get: ['vless://de'],
   account_identity: { authenticated: true, email: 'user@example.com' },
   devices: { total: 2, limit: 5, remaining: 3, devices: [{ hwid: 'a', platform: 'android', os_version: '14', model: 'Pixel', updated_at: 'сегодня' }] },
@@ -38,19 +37,6 @@ const mockAnswers: Record<string, unknown> = {
   promo_check: { valid: true, percent: 10, reason: '' },
   create_order: { id: 'o1', order_id: 'o1', amount: '269', status: 'created', payment_url: 'https://pay.example/1' },
   pay_order: { order_id: 'o1', payment_url: 'https://pay.example/1', reused: false },
-  quests_list: {
-    signed_in: false,
-    quests: [
-      { id: 'ad', title: 'Ролик', description: 'смотрите до конца', reward_label: '1 ч', limit: 2, used: 0, once: false, available: true, reason: '', reward_seconds: 3600 },
-      { id: 'daily', title: 'Заходить каждый день', description: 'раз в сутки', reward_label: '1 ч', limit: 1, used: 0, once: false, available: true, reason: '', reward_seconds: 3600 },
-      { id: 'telegram', title: 'Подписаться на канал', description: 'новости', reward_label: '3 ч', limit: 1, used: 0, once: true, available: true, reason: '', reward_seconds: 10800 },
-    ],
-    bonus_seconds_today: 0,
-    bonus_seconds_total: 7200,
-    day_cap_seconds: 10800,
-  },
-  ads_available: true,
-  ads_ready: true,
   split_apps: [{ package: 'ru.bank', label: 'Банк', system: false }],
   split_selected: ['ru.bank'],
   support_list: { guest: false, tickets: [{ id: 't1', subject: 'Не подключается', status: 'answered', created_at: 'сегодня' }] },
@@ -232,9 +218,6 @@ test('каждая вкладка открывает свой раздел', asy
   expect(screenText(renderer)).toContain('Ваши узлы');
   expect(screenText(renderer)).toContain('Швеция');
 
-  await press(renderer, 'Квесты');
-  expect(screenText(renderer)).toContain('Ролик');
-
   await press(renderer, 'Настройки');
   expect(screenText(renderer)).toContain('Автоподключение');
   expect(screenText(renderer)).toContain('Kill Switch');
@@ -378,96 +361,6 @@ test('техработы на сервере видны баннером на в
     expect(screenText(renderer)).toContain('Идут работы до 20:00');
   } finally {
     target.fetch = original;
-  }
-});
-
-test('квест «ролик»: без досмотра награды нет, после досмотра — начисляется', async () => {
-  const renderer = await mount();
-  await press(renderer, 'Квесты');
-  await flush();
-  bridge.mockClear();
-
-  await press(renderer, 'Смотреть и получить 1 ч');
-  expect(callsTo('ads_show_rewarded')).toHaveLength(1);
-  expect(callsTo('quest_claim')).toHaveLength(0);
-
-  eventHandlers.forEach(handler => handler({ adEvent: 'completed' }));
-  await flush();
-
-  const claims = callsTo('quest_claim');
-  expect(claims).toHaveLength(1);
-  expect(claims[0].quest_id).toBe('ad');
-});
-
-test('квест «telegram» открывает канал и только потом начисляет', async () => {
-  const renderer = await mount();
-  await press(renderer, 'Квесты');
-  await flush();
-  bridge.mockClear();
-
-  await pressIn(renderer, 'Подписаться на канал', 'выполнить');
-  const opened = callsTo('open_url');
-  expect(opened).toHaveLength(1);
-  expect(String(opened[0].url)).toContain('t.me/alphavpnshop');
-  // Награда только по токену, который сервер выдал перед действием: иначе квест
-  // начислялся простым нажатием, без открытия канала.
-  expect(callsTo('quest_start').map(item => item.quest_id)).toContain('telegram');
-  const claim = callsTo('quest_claim').find(item => item.quest_id === 'telegram');
-  expect(claim?.token).toBe('start-token');
-});
-
-test('если сервер требует доступ — предлагаем активировать пробный', async () => {
-  const original = bridge.getMockImplementation();
-  bridge.mockImplementation((method: string) => {
-    if (method === 'quest_claim') {
-      return Promise.reject(new Error('Сначала активируйте подписку или пробный доступ'));
-    }
-    return Promise.resolve(mockAnswers[method] ?? null);
-  });
-
-  try {
-    const renderer = await mount();
-    await press(renderer, 'Квесты');
-    await flush();
-    await press(renderer, 'выполнить');
-    expect(screenText(renderer)).toContain('Активируйте бесплатный доступ');
-
-    bridge.mockClear();
-    await press(renderer, 'Активировать бесплатно');
-    expect(callsTo('guest')).toHaveLength(1);
-  } finally {
-    bridge.mockImplementation(original!);
-  }
-});
-
-test('квест «только для аккаунта» ведёт на экран входа, а не в тупик', async () => {
-  const original = bridge.getMockImplementation();
-  bridge.mockImplementation((method: string) => {
-    if (method === 'quests_list') {
-      return Promise.resolve({
-        signed_in: false,
-        quests: [
-          { id: 'telegram', title: 'Подписаться на канал', description: 'новости', reward_label: '3 ч', limit: 1, used: 0, once: true, available: false, reason: 'Войдите в аккаунт, чтобы выполнить квест', reward_seconds: 10800 },
-        ],
-        bonus_seconds_today: 0,
-        bonus_seconds_total: 0,
-        day_cap_seconds: 10800,
-      });
-    }
-    return Promise.resolve(mockAnswers[method] ?? null);
-  });
-
-  try {
-    const renderer = await mount();
-    await press(renderer, 'Квесты');
-    await flush();
-    expect(screenText(renderer)).toContain('Войдите в аккаунт');
-
-    await pressIn(renderer, 'Подписаться на канал', 'войти');
-    await flush();
-    expect(screenText(renderer)).toContain('you@example.com');
-  } finally {
-    bridge.mockImplementation(original!);
   }
 });
 

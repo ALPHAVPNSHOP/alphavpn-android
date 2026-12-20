@@ -15,25 +15,11 @@ const mockAnswers: Record<string, unknown> = {
   last_link: 'vless://abc@de.example:443#DE-1',
   favorites_get: [],
   account: { authenticated: false, email: '', subscription: null },
-  quests_list: {
-    signed_in: false,
-    quests: [
-      { id: 'ad', title: 'Ролик', description: 'смотрите', reward_label: '1 ч', limit: 2, used: 0, once: false, available: true, reason: '', reward_seconds: 3600 },
-      { id: 'daily', title: 'Заходить каждый день', description: 'раз в сутки', reward_label: '1 ч', limit: 1, used: 0, once: false, available: true, reason: '', reward_seconds: 3600 },
-      { id: 'telegram', title: 'Подписаться на канал', description: 'новости', reward_label: '3 ч', limit: 1, used: 0, once: true, available: true, reason: '', reward_seconds: 10800 },
-    ],
-    bonus_seconds_today: 0,
-    bonus_seconds_total: 0,
-    day_cap_seconds: 10800,
-    referral: { code: 'ab12cd', invited: 0, inviter_seconds: 172800, invitee_seconds: 86400 },
-  },
   plans_list: [{ id: 'p1', title: '1 месяц', price: '269', days: 30 }],
   plans: [{ id: 'p1', title: '1 месяц', price: '269', days: 30 }],
   promo_check: { valid: true, percent: 10, reason: '' },
   create_order: { order_id: 'o1', amount: '269', payment_url: 'https://pay.example/1' },
   pay_order: { order_id: 'o1', payment_url: 'https://pay.example/1' },
-  ads_available: true,
-  ads_ready: true,
   split_apps: [{ package: 'ru.bank', label: 'Банк', system: false }],
   split_selected: [],
   split_get: [],
@@ -109,7 +95,7 @@ test('обход кнопок: ни одно нажатие не падает и
 
   const failures: string[] = [];
   const pressed = new Set<string>();
-  const tabs = ['Главная', 'Серверы', 'Квесты', 'Настройки'];
+  const tabs = ['Главная', 'Серверы', 'Настройки'];
 
   for (const tab of tabs) {
     const tabButton = renderer.root

@@ -31,7 +31,6 @@ class VpnBridge(private val host: Host) {
     }
 
     private val ctx: Context get() = host.ctx
-    private val ads = AdsBridge(host)
     private var pendingConfig: String? = null
     /** Почта подтверждена ссылкой alphavpn://email-verified, но JS ещё не спросил. */
     private var emailVerifiedFromLink = false
@@ -144,43 +143,12 @@ class VpnBridge(private val host: Host) {
     } catch (e: Exception) { host.runOnUi { promise.reject3("LOGIN", e.message, null) } }
 }.start()
 "account_identity" -> promise.resolveAny(NativeApi.accountIdentity(ctx))
-"ads_available" -> promise.resolveAny(ads.available())
-"ads_init" -> ads.init(promise)
-"ads_load_rewarded" -> ads.loadRewarded(promise)
-"ads_show_rewarded" -> ads.showRewarded(promise)
-"ads_ready" -> promise.resolveAny(ads.isReady())
-"quests_list" -> Thread {
-    try {
-        val value = NativeApi.quests(ctx)
-        host.runOnUi { promise.resolveAny(value) }
-    } catch (e: Exception) { host.runOnUi { promise.reject3("QUESTS", e.message, null) } }
-}.start()
-"quest_start" -> Thread {
-    try {
-        val value = NativeApi.startQuest(ctx, arg<String>(args, "quest_id") ?: "")
-        host.runOnUi { promise.resolveAny(value) }
-    } catch (e: Exception) { host.runOnUi { promise.reject3("QUEST_START", e.message, null) } }
-}.start()
-"quest_claim" -> Thread {
-    try {
-        val value = NativeApi.claimQuest(
-            ctx,
-            arg<String>(args, "quest_id") ?: "",
-            arg<String>(args, "token"),
-        )
-        host.runOnUi { promise.resolveAny(value) }
-    } catch (e: Exception) { host.runOnUi { promise.reject3("QUEST_CLAIM", e.message, null) } }
-}.start()
 "referral_apply" -> Thread {
     try {
         val value = NativeApi.applyReferral(ctx, arg<String>(args, "code") ?: "")
         host.runOnUi { promise.resolveAny(value) }
     } catch (e: Exception) { host.runOnUi { promise.reject3("REFERRAL", e.message, null) } }
 }.start()
-"quests_opened" -> {
-    QuestReminder.markOpenedToday(ctx)
-    promise.resolveAny(true)
-}
 "take_ref_code" -> {
     val prefs = ctx.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
     val code = prefs.getString("pending_ref_code", "").orEmpty()
