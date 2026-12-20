@@ -26,6 +26,17 @@ export function SettingsScreen(): React.JSX.Element {
   const [dns, setDns] = useState('');
   const [dnsDraft, setDnsDraft] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
+  const [speed, setSpeed] = useState<{ mbps?: number; busy?: boolean; error?: string }>({});
+
+  const measureSpeed = useCallback(async () => {
+    setSpeed({ busy: true });
+    try {
+      const result = await call<{ mbps?: number }>('speed_test');
+      setSpeed({ mbps: Number(result?.mbps ?? 0) });
+    } catch (e) {
+      setSpeed({ error: e instanceof Error ? e.message : String(e) });
+    }
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
@@ -283,6 +294,24 @@ export function SettingsScreen(): React.JSX.Element {
           title="Журнал событий"
           subtitle="диагностика подключений"
           onPress={() => push({ name: 'logs' })}
+        />
+        <Row
+          icon="shield"
+          title="Проверить скорость"
+          subtitle={
+            speed.busy
+              ? 'замеряем через туннель…'
+              : speed.error
+                ? speed.error
+                : typeof speed.mbps === 'number'
+                  ? `${speed.mbps} Мбит/с через VPN`
+                  : 'сколько даёт текущий сервер'
+          }
+          onPress={() => {
+            if (!speed.busy) {
+              measureSpeed();
+            }
+          }}
           last
         />
       </Card>

@@ -446,6 +446,45 @@ object NativeApi {
     /** Exit address of the current connection; empty when the request fails. */
     fun exitIp(): String = try { Api.myIp() } catch (_: Exception) { "" }
 
+    /**
+     * Скорость приёма через туннель. Свои сокеты приложение в VPN не отправляет,
+     * поэтому качаем через локальный SOCKS ядра — иначе замер был бы про домашний канал.
+     */
+    fun speedTest(bytes: Int = 5_000_000): Map<String, Any> {
+        if (!AlphaVpnService.running) throw ApiException("Сначала подключите VPN")
+        val proxy = java.net.Proxy(
+            java.net.Proxy.Type.SOCKS,
+            java.net.InetSocketAddress("127.0.0.1", XrayConfig.SOCKS_PORT),
+        )
+        val connection = java.net.URL("https://speed.cloudflare.com/__down?bytes=$bytes")
+            .openConnection(proxy) as java.net.HttpURLConnection
+        connection.connectTimeout = 10_000
+        connection.readTimeout = 20_000
+        connection.setRequestProperty("User-Agent", "AlphaVPN-Android/1.0")
+        val started = System.currentTimeMillis()
+        var total = 0L
+        try {
+            connection.inputStream.use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (System.currentTimeMillis() - started < 15_000) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+        val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
+        val mbps = total * 8.0 / elapsed / 1000.0
+        if (total < 100_000) throw ApiException("Туннель не пропускает трафик")
+        return mapOf(
+            "mbps" to Math.round(mbps * 10) / 10.0,
+            "bytes" to total,
+            "ms" to elapsed,
+        )
+    }
+
     fun getFavorites(context: Context): List<String> =
         prefs(context).getStringSet("favorite_servers", emptySet())?.toList() ?: emptyList()
 

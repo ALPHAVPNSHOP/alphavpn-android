@@ -91,7 +91,7 @@ class AlphaVpnService : VpnService() {
 
             val builder = Builder()
                 .setSession("ALPHAVPN")
-                .setMtu(8500)
+                .setMtu(1400)
                 .addAddress("198.18.0.1", 30)
                 .addRoute("0.0.0.0", 0)
                 // Kill Switch: блокировать весь трафик при обрыве туннеля
@@ -132,7 +132,7 @@ class AlphaVpnService : VpnService() {
 
             val yml = File(filesDir, "hev.yml")
             yml.writeText(
-                "tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\n" +
+                "tunnel:\n  mtu: 1400\n  ipv4: 198.18.0.1\n" +
                 (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +
                 "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
                 "misc:\n  log-level: warn\n"

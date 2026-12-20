@@ -132,6 +132,10 @@ class VpnBridge(private val host: Host) {
     val value = NativeApi.exitIp()
     host.runOnUi { promise.resolveAny(value) }
 }
+"speed_test" -> Thread {
+    try { val value = NativeApi.speedTest(); host.runOnUi { promise.resolveAny(value) } }
+    catch (e: Exception) { host.runOnUi { promise.reject3("SPEED", e.message ?: "Не удалось измерить скорость", null) } }
+}.start()
 "refresh" -> Thread {
     try { val value = NativeApi.refresh(ctx); host.runOnUi { promise.resolveAny(value) } }
     catch (e: Exception) { host.runOnUi { promise.reject3("API", e.message, null) } }

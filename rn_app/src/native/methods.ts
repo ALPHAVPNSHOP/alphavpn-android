@@ -17,6 +17,7 @@ export const METHODS = [
   'log_event',
   'session_traffic',
   'exit_ip',
+  'speed_test',
   'refresh',
   'login',
   'account_identity',
