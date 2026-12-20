@@ -501,6 +501,12 @@ class AlphaVpnService : VpnService() {
                 val capabilities = manager.getNetworkCapabilities(network) ?: return
                 if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
                 if (network != manager.activeNetwork) return
+                // Пока трафик идёт, смена сети не повод рвать соединения: ядро само
+                // переустановит свои сокеты. Перезапуск нужен только мёртвому туннелю.
+                if (now - lastActivityAt < 8000L) {
+                    try { setUnderlyingNetworks(arrayOf(network)) } catch (_: Exception) { }
+                    return
+                }
                 lastRestartAt = now
                 restartTunnel()
             }

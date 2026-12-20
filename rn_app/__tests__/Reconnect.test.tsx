@@ -131,3 +131,39 @@ test('ручное отключение не запускает переподк
 
   renderer.unmount();
 });
+
+let toggleRef: (() => Promise<void>) | null = null;
+
+function ToggleHarness(): React.JSX.Element {
+  const { status, reconnectAttempt, toggle } = useVpn();
+  toggleRef = toggle;
+  return React.createElement(Text, null, `${status}|${reconnectAttempt}|`);
+}
+
+test('подключение не принимается за обрыв, пока сервис не поднялся', async () => {
+  // Сервис отвечает "ещё не подключено" первые секунды: это нормальный старт,
+  // а не обрыв. Раньше такой ответ запускал переподключение и гасил живой туннель.
+  state.answers.vpn_status = { connected: false, connecting: false };
+  let renderer!: ReactTestRenderer.ReactTestRenderer;
+  await ReactTestRenderer.act(async () => {
+    renderer = ReactTestRenderer.create(React.createElement(ToggleHarness));
+  });
+  await flush();
+  expect(rendered(renderer)).toContain('off|');
+
+  await ReactTestRenderer.act(async () => {
+    await toggleRef?.();
+  });
+  await flush();
+  expect(bridge).toHaveBeenCalledWith('connect', expect.anything());
+
+  await advance(5000);
+  await flush();
+  expect(bridge.mock.calls.filter(([name]) => name === 'vpn_reconnect')).toHaveLength(0);
+  expect(rendered(renderer)).not.toContain('reconnecting');
+
+  state.answers.vpn_status = { connected: true, connecting: false };
+  await advance(2100);
+  await flush();
+  expect(rendered(renderer)).toContain('on|');
+});

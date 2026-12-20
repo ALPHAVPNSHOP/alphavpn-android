@@ -63,6 +63,9 @@ export function useVpn(): {
   // Пока идёт переподключение, опрос статуса не должен запускать ещё одно:
   // иначе пауза между disconnect и connect выглядит как обрыв и цикл не кончается.
   const reconnectGuard = useRef(false);
+  // connect() возвращается раньше, чем сервис выставит running: без запаса времени
+  // опрос статуса принимал это за обрыв и гасил только что поднятый туннель.
+  const graceUntil = useRef(0);
   const connectedAt = useRef(0);
   const schedule = useRef<() => void>(() => undefined);
 
@@ -100,7 +103,8 @@ export function useVpn(): {
     timer.current = setTimeout(async () => {
       timer.current = null;
       reconnectGuard.current = true;
-      call('log_event', { type: 'СЕТЬ', message: `Переподключение, попытка ${attempts.current}` }).catch(() => undefined);
+      graceUntil.current = Date.now() + 20000;
+      call('log_event', { text: `Переподключение, попытка ${attempts.current}` }).catch(() => undefined);
       let restored = false;
       try {
         await call('vpn_reconnect').catch(() => undefined);
@@ -155,9 +159,9 @@ export function useVpn(): {
         attempts.current = 0;
         setReconnectAttempt(0);
         setStatus('off');
-      } else if (state.connecting) {
+      } else if (state.connecting || Date.now() < graceUntil.current) {
         setStatus(attempts.current > 0 ? 'reconnecting' : 'connecting');
-      } else if (wanted.current && !reconnectGuard.current) {
+      } else if (wanted.current && !reconnectGuard.current && Date.now() > graceUntil.current) {
         // Обрыв, о котором не пришло событие: поднимаем туннель сами.
         connectedAt.current = 0;
         connected.current = false;
@@ -210,7 +214,7 @@ export function useVpn(): {
           if (!wasConnected) {
             track('connect_ok');
           }
-        } else if (wanted.current && !event.connecting) {
+        } else if (wanted.current && !event.connecting && Date.now() > graceUntil.current) {
           connected.current = false;
           setStatus('reconnecting');
           schedule.current();
@@ -274,6 +278,7 @@ export function useVpn(): {
       wanted.current = true;
       manualOff.current = false;
       attempts.current = 0;
+      graceUntil.current = Date.now() + 20000;
       setStatus('connecting');
       await connect();
     } catch (e) {
@@ -292,6 +297,7 @@ export function useVpn(): {
     setReconnectAttempt(0);
     wanted.current = true;
     manualOff.current = false;
+    graceUntil.current = Date.now() + 20000;
     setStatus('reconnecting');
     try {
       await call('vpn_reconnect');

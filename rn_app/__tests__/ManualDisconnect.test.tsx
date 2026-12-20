@@ -74,7 +74,7 @@ test('отключение кнопкой не запускает восстан
   expect(reconnects).toHaveLength(0);
 });
 
-test('обрыв после отключения снова поднимает туннель, если пользователь подключился', async () => {
+test('затянувшийся обрыв после подключения поднимает туннель заново', async () => {
   let renderer: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(async () => {
     renderer = ReactTestRenderer.create(React.createElement(Harness));
@@ -92,8 +92,12 @@ test('обрыв после отключения снова поднимает �
     await button(renderer!).props.onPress();
   });
 
-  // Соединение пропало сразу после ручного подключения — это уже обрыв.
-  await advance(2000);
+  // Первые секунды после подключения сервис ещё не поднялся — это не обрыв.
+  await advance(5000);
+  expect(bridge.mock.calls.filter(([method]) => method === 'vpn_reconnect')).toHaveLength(0);
+
+  // Но если туннеля нет и спустя запас времени, соединение восстанавливается.
+  await advance(25000);
   const reconnects = bridge.mock.calls.filter(([method]) => method === 'vpn_reconnect');
   expect(reconnects.length).toBeGreaterThan(0);
 });

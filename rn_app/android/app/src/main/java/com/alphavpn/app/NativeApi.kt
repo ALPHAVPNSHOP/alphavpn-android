@@ -559,6 +559,7 @@ object NativeApi {
             .put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}")
             .put("verdict", verdict.take(200))
             .put("checks", checks)
+            .put("version", appVersion(context)["name"].toString() + " (" + appVersion(context)["code"] + ")")
             .put("log", AppEventLog.read(context).takeLast(4000) +
                 "\n--- TUN-прослойка ---\n" + hevTail(context) +
                 "\n--- ядро ---\n" + XrayCore.statusTail(1200) +
@@ -621,6 +622,9 @@ object NativeApi {
     }
 
     fun connect(context: Context, config: String) {
+        // Флаг ставится до startService: иначе первый же опрос статуса видит
+        // «не подключено, не подключается» и запускает лишнее переподключение.
+        AlphaVpnService.starting = true
         // Remember the last working config so the boot receiver can restore the tunnel.
         prefs(context).edit().putString("last_config", config).apply()
         val intent = android.content.Intent(context, AlphaVpnService::class.java)
