@@ -48,11 +48,11 @@ function ErrorCard({
       <Text style={{ color: theme.red, fontSize: 15, fontWeight: '700', marginBottom: 8 }}>
         Раздел «{name}» не открылся
       </Text>
-      <Text style={{ color: theme.muted, fontSize: 12, marginBottom: 10 }}>
+      <Text style={{ color: theme.muted, fontSize: 13, marginBottom: 12 }}>
         Причина записана в Download/alphavpn-crash.txt — пришлите файл разработчику.
       </Text>
       <ScrollView style={{ flex: 1 }}>
-        <Text selectable style={{ color: theme.text, fontSize: 11, lineHeight: 16 }}>
+        <Text selectable style={{ color: theme.text, fontSize: 11, lineHeight: 18 }}>
           {text}
         </Text>
       </ScrollView>
@@ -63,7 +63,7 @@ function ErrorCard({
           fontSize: 13,
           fontWeight: '700',
           textAlign: 'center',
-          paddingVertical: 14,
+          paddingVertical: 16,
           marginBottom: 16,
           borderRadius: 12,
           borderWidth: 1,

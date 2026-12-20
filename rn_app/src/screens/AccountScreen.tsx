@@ -147,7 +147,7 @@ export function AccountScreen(): React.JSX.Element {
   if (!authenticated) {
     return (
       <Screen>
-        <View style={{ paddingTop: 10 }}>
+        <View style={{ paddingTop: 12 }}>
           <Title>Аккаунт</Title>
         </View>
         <Notice text={notice} tone="ok" />
@@ -162,19 +162,19 @@ export function AccountScreen(): React.JSX.Element {
         <PrimaryButton
           label="Войти"
           onPress={() => push({ name: 'login', mode: 'login' })}
-          style={{ marginTop: 18 }}
+          style={{ marginTop: 16 }}
         />
         <PrimaryButton
           label="Зарегистрироваться"
           tone="ghost"
           onPress={() => push({ name: 'login', mode: 'register' })}
-          style={{ marginTop: 10 }}
+          style={{ marginTop: 12 }}
         />
         <PrimaryButton
           label={busy ? 'Подождите…' : 'Попробовать бесплатно'}
           tone="ghost"
           onPress={busy ? undefined : startTrial}
-          style={{ marginTop: 10 }}
+          style={{ marginTop: 12 }}
         />
         <Hint>
           Пробный доступ даётся один раз на устройство и работает 3 дня. Потом нужен аккаунт с
@@ -188,7 +188,7 @@ export function AccountScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>Аккаунт</Title>
       </View>
 
@@ -203,7 +203,7 @@ export function AccountScreen(): React.JSX.Element {
       <SectionTitle>Подписка</SectionTitle>
       <Card>
         <Row title={account.access || 'Нет активной подписки'} subtitle={account.traffic || 'трафик неизвестен'} />
-        <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
           <Bar
             value={
               Number.isFinite(usagePercent) ? Math.min(1, Math.max(0, usagePercent / 100)) : 0
@@ -248,7 +248,7 @@ export function AccountScreen(): React.JSX.Element {
               trailing={
                 <Text
                   onPress={() => removeDevice(device)}
-                  style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
+                  style={{ color: theme.red, fontSize: 13, fontWeight: '700' }}>
                   отключить
                 </Text>
               }
@@ -335,7 +335,7 @@ export function AccountScreen(): React.JSX.Element {
         }
         style={{ marginTop: 16 }}
       />
-      <PrimaryButton label="На главную" tone="ghost" onPress={reset} style={{ marginTop: 10 }} />
+      <PrimaryButton label="На главную" tone="ghost" onPress={reset} style={{ marginTop: 12 }} />
     </Screen>
   );
 }

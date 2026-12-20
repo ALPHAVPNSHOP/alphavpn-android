@@ -130,7 +130,7 @@ export function SplitTunnelScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>Через VPN</Title>
       </View>
       <Hint>
@@ -147,15 +147,15 @@ export function SplitTunnelScreen(): React.JSX.Element {
         placeholder="Поиск приложения"
         placeholderTextColor={theme.muted}
         style={{
-          marginTop: 14,
-          paddingVertical: 13,
+          marginTop: 16,
+          paddingVertical: 12,
           paddingHorizontal: 16,
           borderRadius: 12,
           borderWidth: 1,
           borderColor: theme.line,
           backgroundColor: theme.card,
           color: theme.text,
-          fontSize: 14,
+          fontSize: 15,
         }}
       />
 
@@ -192,7 +192,7 @@ export function SplitTunnelScreen(): React.JSX.Element {
                       backgroundColor: active ? theme.red : 'transparent',
                     }}>
                     {active ? (
-                      <Text style={{ color: '#fff', fontSize: 12, fontWeight: '700' }}>✓</Text>
+                      <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>✓</Text>
                     ) : null}
                   </View>
                 }
@@ -211,9 +211,9 @@ export function SplitTunnelScreen(): React.JSX.Element {
         label="Очистить список"
         tone="ghost"
         onPress={() => setSelected([])}
-        style={{ marginTop: 10 }}
+        style={{ marginTop: 12 }}
       />
-      <PrimaryButton label="Назад" tone="ghost" onPress={pop} style={{ marginTop: 10 }} />
+      <PrimaryButton label="Назад" tone="ghost" onPress={pop} style={{ marginTop: 12 }} />
     </Screen>
   );
 }

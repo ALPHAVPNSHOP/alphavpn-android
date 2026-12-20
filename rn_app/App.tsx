@@ -94,17 +94,17 @@ function Root(): React.JSX.Element {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
-      <StatusBar barStyle={theme.mode === 'dark' ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle={theme.mode === 'light' ? 'dark-content' : 'light-content'} />
 
       {update.maintenance ? (
         <Text
           style={{
             color: theme.text,
             backgroundColor: theme.redSoft,
-            paddingVertical: 9,
+            paddingVertical: 12,
             paddingHorizontal: 16,
-            fontSize: 12,
-            lineHeight: 17,
+            fontSize: 13,
+            lineHeight: 18,
           }}>
           {update.maintenanceMessage || 'Идут технические работы: возможны перебои с подключением.'}
         </Text>
@@ -141,7 +141,7 @@ function Root(): React.JSX.Element {
         style={{
           flexDirection: 'row',
           justifyContent: 'space-around',
-          paddingTop: 10,
+          paddingTop: 12,
           paddingBottom: insets.bottom + 8,
           backgroundColor: theme.bg,
           borderTopWidth: 1,
@@ -159,12 +159,12 @@ function Root(): React.JSX.Element {
                   call('quests_opened').catch(() => undefined);
                 }
               }}
-              style={{ alignItems: 'center', gap: 7, paddingHorizontal: 8, paddingBottom: 8 }}>
+              style={{ alignItems: 'center', gap: 8, paddingHorizontal: 8, paddingBottom: 8 }}>
               <Icon name={item.icon} color={active ? theme.red : theme.muted} size={22} />
               <Text
                 style={{
                   color: active ? theme.red : theme.muted,
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: '600',
                   letterSpacing: 0.6,
                   textTransform: 'uppercase',

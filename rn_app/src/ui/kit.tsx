@@ -14,16 +14,16 @@ import { DISPLAY_FONT, RADIUS } from '../theme/theme';
 export type IconName = 'home' | 'globe' | 'gift' | 'gear' | 'shield' | 'list' | 'device' | 'doc';
 
 /** Иконки собраны из простых фигур: минимальный набор без лишних зависимостей. */
-export function Icon({
+function Glyph({
   name,
   color,
-  size = 22,
 }: {
   name: IconName;
   color: string;
-  size?: number;
 }): React.JSX.Element {
-  const box = { width: size, height: size, alignItems: 'center', justifyContent: 'center' } as const;
+  // Глиф рисуется в сетке 22 и масштабируется целиком: так все иконки
+  // сохраняют одинаковые пропорции при любом запрошенном размере.
+  const box = { width: 22, height: 22, alignItems: 'center', justifyContent: 'center' } as const;
   const stroke = { borderColor: color, borderWidth: 1.6 };
   const line = (width: number, height: number, extra: ViewStyle = {}) => ({
     position: 'absolute' as const,
@@ -40,9 +40,9 @@ export function Icon({
         <View
           style={{
             position: 'absolute',
-            top: size * 0.16,
-            width: size * 0.52,
-            height: size * 0.52,
+            top: 22 * 0.16,
+            width: 22 * 0.52,
+            height: 22 * 0.52,
             borderColor: color,
             borderWidth: 1.6,
             transform: [{ rotate: '45deg' }],
@@ -51,9 +51,9 @@ export function Icon({
         <View
           style={{
             position: 'absolute',
-            bottom: size * 0.14,
-            width: size * 0.62,
-            height: size * 0.39,
+            bottom: 22 * 0.14,
+            width: 22 * 0.62,
+            height: 22 * 0.39,
             borderColor: color,
             borderWidth: 1.6,
             borderTopWidth: 0,
@@ -63,7 +63,7 @@ export function Icon({
     );
   }
   if (name === 'globe') {
-    const d = size - 3;
+    const d = 19;
     return (
       <View style={box}>
         <View style={{ width: d, height: d, borderRadius: d / 2, borderColor: color, borderWidth: 1.6 }} />
@@ -90,19 +90,19 @@ export function Icon({
             key={angle}
             style={{
               position: 'absolute',
-              width: size * 0.15,
-              height: size * 0.3,
-              borderRadius: size * 0.04,
+              width: 22 * 0.15,
+              height: 22 * 0.3,
+              borderRadius: 22 * 0.04,
               backgroundColor: color,
-              transform: [{ rotate: `${angle}deg` }, { translateY: -size * 0.33 }],
+              transform: [{ rotate: `${angle}deg` }, { translateY: -22 * 0.33 }],
             }}
           />
         ))}
         <View
           style={{
-            width: size * 0.6,
-            height: size * 0.6,
-            borderRadius: size * 0.3,
+            width: 22 * 0.6,
+            height: 22 * 0.6,
+            borderRadius: 22 * 0.3,
             borderColor: color,
             borderWidth: 1.6,
           }}
@@ -111,44 +111,44 @@ export function Icon({
     );
   }
   if (name === 'gift') {
-    const bodyTop = size * 0.34;
+    const bodyTop = 22 * 0.34;
     return (
       <View style={box}>
         <View
           style={{
             position: 'absolute',
             top: bodyTop,
-            width: size - 2,
-            height: size - bodyTop - 1,
+            width: 20,
+            height: 22 - bodyTop - 1,
             borderColor: color,
             borderWidth: 1.6,
             borderRadius: 3,
           }}
         />
-        <View style={line(size - 2, 1.6, { top: bodyTop })} />
-        <View style={{ position: 'absolute', top: bodyTop, width: 1.6, height: size - bodyTop - 1, backgroundColor: color }} />
+        <View style={line(20, 1.6, { top: bodyTop })} />
+        <View style={{ position: 'absolute', top: bodyTop, width: 1.6, height: 22 - bodyTop - 1, backgroundColor: color }} />
         <View
           style={{
             position: 'absolute',
-            top: size * 0.1,
-            left: size * 0.16,
-            width: size * 0.3,
-            height: size * 0.22,
+            top: 22 * 0.1,
+            left: 22 * 0.16,
+            width: 22 * 0.3,
+            height: 22 * 0.22,
             borderColor: color,
             borderWidth: 1.4,
-            borderRadius: size * 0.12,
+            borderRadius: 22 * 0.12,
           }}
         />
         <View
           style={{
             position: 'absolute',
-            top: size * 0.1,
-            right: size * 0.16,
-            width: size * 0.3,
-            height: size * 0.22,
+            top: 22 * 0.1,
+            right: 22 * 0.16,
+            width: 22 * 0.3,
+            height: 22 * 0.22,
             borderColor: color,
             borderWidth: 1.4,
-            borderRadius: size * 0.12,
+            borderRadius: 22 * 0.12,
           }}
         />
       </View>
@@ -159,26 +159,26 @@ export function Icon({
       <View style={box}>
         <View
           style={{
-            width: size * 0.82,
-            height: size * 0.94,
+            width: 22 * 0.82,
+            height: 22 * 0.94,
             borderColor: color,
             borderWidth: 1.6,
-            borderTopLeftRadius: size * 0.42,
-            borderTopRightRadius: size * 0.42,
-            borderBottomLeftRadius: size * 0.34,
-            borderBottomRightRadius: size * 0.34,
+            borderTopLeftRadius: 22 * 0.42,
+            borderTopRightRadius: 22 * 0.42,
+            borderBottomLeftRadius: 22 * 0.34,
+            borderBottomRightRadius: 22 * 0.34,
           }}
         />
         <View
           style={{
             position: 'absolute',
-            width: size * 0.11,
-            height: size * 0.2,
+            width: 22 * 0.11,
+            height: 22 * 0.2,
             borderColor: color,
             borderRightWidth: 1.6,
             borderBottomWidth: 1.6,
             transform: [{ rotate: '45deg' }],
-            marginTop: -size * 0.04,
+            marginTop: -22 * 0.04,
           }}
         />
       </View>
@@ -187,8 +187,8 @@ export function Icon({
   if (name === 'device') {
     return (
       <View style={box}>
-        <View style={{ width: size * 0.62, height: size, borderRadius: 3.5, borderColor: color, borderWidth: 1.6 }} />
-        <View style={line(size * 0.2, 1.6, { bottom: size * 0.12 })} />
+        <View style={{ width: 22 * 0.62, height: 22, borderRadius: 3.5, borderColor: color, borderWidth: 1.6 }} />
+        <View style={line(22 * 0.2, 1.6, { bottom: 22 * 0.12 })} />
       </View>
     );
   }
@@ -197,15 +197,15 @@ export function Icon({
       <View style={box}>
         <View
           style={{
-            width: size * 0.72,
-            height: size * 0.92,
+            width: 22 * 0.72,
+            height: 22 * 0.92,
             borderRadius: 2.5,
             borderColor: color,
             borderWidth: 1.6,
           }}
         />
         {[0.32, 0.5, 0.68].map(top => (
-          <View key={top} style={line(size * (top === 0.68 ? 0.32 : 0.44), 1.6, { top: size * top })} />
+          <View key={top} style={line(22 * (top === 0.68 ? 0.32 : 0.44), 1.6, { top: 22 * top })} />
         ))}
       </View>
     );
@@ -216,7 +216,7 @@ export function Icon({
         {[0.24, 0.48, 0.72].map(top => (
           <View
             key={top}
-            style={{ position: 'absolute', top: size * top, width: size - 3, height: 1.6, backgroundColor: color }}
+            style={{ position: 'absolute', top: 22 * top, width: 19, height: 1.6, backgroundColor: color }}
           />
         ))}
       </View>
@@ -224,13 +224,31 @@ export function Icon({
   }
   return (
     <View style={box}>
-      <View style={[{ width: size - 4, height: size - 4, borderRadius: 5 }, stroke]} />
+      <View style={[{ width: 18, height: 18, borderRadius: 5 }, stroke]} />
+    </View>
+  );
+}
+
+export function Icon({
+  name,
+  color,
+  size = 24,
+}: {
+  name: IconName;
+  color: string;
+  size?: number;
+}): React.JSX.Element {
+  return (
+    <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ transform: [{ scale: size / 22 }] }}>
+        <Glyph name={name} color={color} />
+      </View>
     </View>
   );
 }
 
 export function Chevron({ color }: { color: string }): React.JSX.Element {
-  return <Text style={{ color, fontSize: 24, lineHeight: 24, marginTop: -3 }}>›</Text>;
+  return <Text style={{ color, fontSize: 26, lineHeight: 24, marginTop: -3 }}>›</Text>;
 }
 
 export function Screen({ children }: { children: React.ReactNode }): React.JSX.Element {
@@ -252,7 +270,18 @@ export function Card({
   children: React.ReactNode;
   style?: ViewStyle;
 }): React.JSX.Element {
-  const { theme } = useTheme();
+  const { theme, mode } = useTheme();
+  // В светлой теме карточка почти сливается с фоном (1,1:1) — её держит тень.
+  const lift =
+    mode === 'light'
+      ? {
+          shadowColor: '#0b0b0f',
+          shadowOpacity: 0.07,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 3 },
+          elevation: 2,
+        }
+      : null;
   return (
     <View
       style={[
@@ -263,6 +292,7 @@ export function Card({
           borderColor: theme.line,
           overflow: 'hidden',
         },
+        lift,
         style,
       ]}>
       {children}
@@ -291,8 +321,8 @@ export function Row({
   const shell: ViewStyle = {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 13,
-    paddingVertical: 15,
+    gap: 12,
+    paddingVertical: 16,
     paddingHorizontal: 16,
     borderBottomWidth: last ? 0 : StyleSheet.hairlineWidth * 2,
     borderBottomColor: theme.line,
@@ -304,7 +334,7 @@ export function Row({
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>{title}</Text>
         {subtitle ? (
-          <Text style={{ color: theme.muted, fontSize: 12.5, marginTop: 3, lineHeight: 17 }}>{subtitle}</Text>
+          <Text style={{ color: theme.muted, fontSize: 13, marginTop: 4, lineHeight: 18 }}>{subtitle}</Text>
         ) : null}
       </View>
       {trailing !== undefined ? trailing : <Chevron color={theme.dim} />}
@@ -324,11 +354,11 @@ export function Row({
 export function SectionTitle({ children }: { children: string }): React.JSX.Element {
   const { theme } = useTheme();
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 22, marginBottom: 12 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 24, marginBottom: 12 }}>
       <Text
         style={{
           color: theme.muted,
-          fontSize: 11.5,
+          fontSize: 11,
           letterSpacing: 0.9,
           textTransform: 'uppercase',
           fontWeight: '600',
@@ -345,7 +375,7 @@ export function Title({ children }: { children: string }): React.JSX.Element {
   const style: TextStyle = {
     color: theme.text,
     fontFamily: DISPLAY_FONT,
-    fontSize: 30,
+    fontSize: 26,
     lineHeight: 34,
     fontWeight: '700',
     letterSpacing: 0.6,
@@ -368,11 +398,11 @@ export function Tag({
         alignSelf: 'flex-start',
         backgroundColor: tone === 'red' ? theme.red : theme.card2,
         color: tone === 'red' ? '#fff' : theme.muted,
-        fontSize: 10.5,
+        fontSize: 11,
         fontWeight: '700',
         letterSpacing: 0.8,
         textTransform: 'uppercase',
-        paddingHorizontal: 9,
+        paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: RADIUS.tag,
         overflow: 'hidden',
@@ -387,11 +417,13 @@ export function PrimaryButton({
   onPress,
   tone = 'red',
   style,
+  disabled = false,
 }: {
   label: string;
   onPress?: () => void;
   tone?: 'red' | 'ghost' | 'white';
   style?: ViewStyle;
+  disabled?: boolean;
 }): React.JSX.Element {
   const { theme } = useTheme();
   const bg = tone === 'red' ? theme.red : tone === 'white' ? '#fff' : 'transparent';
@@ -399,22 +431,26 @@ export function PrimaryButton({
   return (
     <Pressable
       onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, busy: disabled }}
       style={({ pressed }) => [
         {
           backgroundColor: bg,
           borderRadius: RADIUS.pill,
-          paddingVertical: 14,
+          paddingVertical: 16,
           alignItems: 'center',
           borderWidth: tone === 'ghost' ? 1 : 0,
           borderColor: theme.line,
-          opacity: pressed ? 0.75 : 1,
+          opacity: disabled ? 0.5 : pressed ? 0.75 : 1,
         },
         style,
       ]}>
       <Text
         style={{
           color,
-          fontSize: 13.5,
+          fontSize: 13,
           fontWeight: '700',
           letterSpacing: 0.8,
           textTransform: 'uppercase',
@@ -444,7 +480,7 @@ export function Toggle({
         borderRadius: 14,
         backgroundColor: value ? theme.red : theme.track,
         justifyContent: 'center',
-        paddingHorizontal: 3,
+        paddingHorizontal: 4,
       }}>
       <View
         style={{

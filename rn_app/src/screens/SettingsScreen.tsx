@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 import { showAlert } from '../ui/alert';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
@@ -13,7 +13,7 @@ import { Bar, Card, PrimaryButton, Row, Screen, SectionTitle, Toggle } from '../
 const PRIVACY_URL = 'https://alphavpnshop.ru/privacy.html';
 
 export function SettingsScreen(): React.JSX.Element {
-  const { theme, mode, toggle } = useTheme();
+  const { theme, mode, toggle, setMode } = useTheme();
   const update = useUpdate();
   const { push } = useNav();
   const { account, reload } = useAccount();
@@ -55,12 +55,22 @@ export function SettingsScreen(): React.JSX.Element {
     refresh();
   }, [refresh]);
 
+  // Пользователь возвращается из системных настроек — статус мог измениться.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        refresh();
+      }
+    });
+    return () => subscription.remove();
+  }, [refresh]);
+
   const goKillSwitch = useCallback(async () => {
     try {
       if (killSwitch) {
         showAlert(
           'Kill Switch',
-          'Уже включён в настройках Android: туннель не пропускает трафик мимо себя. Выключить можно там же.',
+          'Уже включён: при обрыве туннеля телефон не выпускает трафик в обход VPN. Выключить можно там же.',
           [
             { text: 'Открыть настройки', onPress: () => call('open_kill_switch_settings').catch(() => undefined) },
             { text: 'Закрыть', style: 'cancel' },
@@ -68,7 +78,17 @@ export function SettingsScreen(): React.JSX.Element {
         );
         return;
       }
-      await call('open_kill_switch_settings');
+      // Без этой настройки при обрыве трафик уходит напрямую — человек об этом обычно не знает.
+      showAlert(
+        'Kill Switch выключен',
+        'Сейчас при обрыве туннеля часть трафика может уйти в обход VPN.\n\n' +
+          'Как включить: откройте настройки Android → «VPN» → шестерёнка у AlphaVPN → ' +
+          '«Блокировать соединения без VPN».',
+        [
+          { text: 'Открыть настройки', onPress: () => call('open_kill_switch_settings').catch(() => undefined) },
+          { text: 'Позже', style: 'cancel' },
+        ],
+      );
     } catch (e) {
       showAlert('Kill Switch', e instanceof Error ? e.message : String(e));
     }
@@ -93,12 +113,12 @@ export function SettingsScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 12 }}>
         <Text
           style={{
             color: theme.text,
             fontFamily: DISPLAY_FONT,
-            fontSize: 30,
+            fontSize: 26,
             lineHeight: 34,
             fontWeight: '700',
             letterSpacing: 0.6,
@@ -110,12 +130,12 @@ export function SettingsScreen(): React.JSX.Element {
           onPress={() => push({ name: 'account' })}
           style={{
             color: theme.text,
-            fontSize: 11.5,
+            fontSize: 11,
             fontWeight: '700',
             letterSpacing: 0.7,
             textTransform: 'uppercase',
-            paddingHorizontal: 15,
-            paddingVertical: 9,
+            paddingHorizontal: 16,
+            paddingVertical: 8,
             borderRadius: RADIUS.pill,
             borderWidth: 1,
             borderColor: theme.line,
@@ -137,7 +157,7 @@ export function SettingsScreen(): React.JSX.Element {
           }}
         />
         {unlimitedTraffic ? null : (
-          <View style={{ paddingHorizontal: 16, paddingBottom: 14 }}>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
             <Bar value={Number.isFinite(usagePercent) ? Math.min(1, Math.max(0, usagePercent / 100)) : 0} />
           </View>
         )}
@@ -198,7 +218,9 @@ export function SettingsScreen(): React.JSX.Element {
         />
         <Row
           title="Kill Switch"
-          subtitle={killSwitch ? 'включён в Android' : 'блокировать трафик без VPN'}
+          subtitle={
+            killSwitch ? 'включён в Android' : 'выключен — при обрыве трафик идёт напрямую'
+          }
           onPress={goKillSwitch}
         />
         <Row
@@ -214,7 +236,7 @@ export function SettingsScreen(): React.JSX.Element {
 
       <SectionTitle>DNS</SectionTitle>
       <Card style={{ padding: 16 }}>
-        <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17 }}>
+        <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18 }}>
           Пусто — системный DNS. Можно указать свои через запятую, например 1.1.1.1, 8.8.8.8.
           Сейчас: {dns || 'системный'}
         </Text>
@@ -258,9 +280,26 @@ export function SettingsScreen(): React.JSX.Element {
       <Card>
         <Row
           title="Тёмная тема"
-          subtitle={mode === 'dark' ? 'включена' : 'выключена'}
+          subtitle={mode === 'light' ? 'выключена' : 'включена'}
           onPress={() => toggle()}
-          trailing={<Toggle value={mode === 'dark'} onChange={() => toggle()} />}
+          trailing={<Toggle value={mode !== 'light'} onChange={() => toggle()} />}
+        />
+        <Row
+          title="Чёрный фон"
+          subtitle={
+            mode === 'light'
+              ? 'доступен в тёмной теме'
+              : mode === 'black'
+                ? 'включён: экономит батарею на OLED'
+                : 'чистый чёрный вместо серого'
+          }
+          onPress={mode === 'light' ? undefined : () => setMode(mode === 'black' ? 'dark' : 'black')}
+          trailing={
+            <Toggle
+              value={mode === 'black'}
+              onChange={next => setMode(next ? 'black' : 'dark')}
+            />
+          }
           last
         />
       </Card>
@@ -271,7 +310,7 @@ export function SettingsScreen(): React.JSX.Element {
           title="Версия приложения"
           subtitle={version || '—'}
           trailing={
-            <Text style={{ color: theme.red, fontSize: 12, fontWeight: '700' }} onPress={runCheck}>
+            <Text style={{ color: theme.red, fontSize: 13, fontWeight: '700' }} onPress={runCheck}>
               проверить
             </Text>
           }
@@ -297,7 +336,7 @@ export function SettingsScreen(): React.JSX.Element {
         />
       </Card>
 
-      <Text style={{ color: theme.muted, fontSize: 12, textAlign: 'center', marginTop: 20 }}>
+      <Text style={{ color: theme.muted, fontSize: 13, textAlign: 'center', marginTop: 24 }}>
         AlphaVPN {version || '—'}
       </Text>
     </Screen>

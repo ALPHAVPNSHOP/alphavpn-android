@@ -6,21 +6,10 @@ import { call, onEvent } from '../native';
 import { track } from '../analytics/track';
 import { DISPLAY_FONT } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
+import { EmptyState } from '../ui/EmptyState';
 import { Field, Hint, Notice } from '../ui/field';
 import { Bar, Card, PrimaryButton, Row, Screen, SectionTitle, Tag, Title } from '../ui/kit';
-
-type Quest = {
-  id: string;
-  title: string;
-  description: string;
-  reward_label: string;
-  reward_seconds: number;
-  limit: number;
-  used: number;
-  once: boolean;
-  available: boolean;
-  reason: string;
-};
+import { Quest, QuestRow } from './quests/QuestRow';
 
 type Referral = {
   code?: string;
@@ -392,10 +381,10 @@ export function QuestsScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>Квесты</Title>
       </View>
-      <Text style={{ color: theme.muted, fontSize: 13.5, lineHeight: 20, marginTop: 10 }}>
+      <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 20, marginTop: 12 }}>
         Смотрите ролик и получайте часы VPN без оплаты.
       </Text>
 
@@ -403,24 +392,24 @@ export function QuestsScreen(): React.JSX.Element {
       <Notice text={error} tone="error" />
 
       {sessionExpired ? (
-        <Card style={{ marginTop: 14, padding: 16 }}>
+        <Card style={{ marginTop: 16, padding: 16 }}>
           <Tag label="сессия истекла" tone="grey" />
-          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
+          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600', marginTop: 8 }}>
             Сервер видит вас как гостя
           </Text>
-          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+          <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
             Вы вошли в аккаунт, но срок действия входа закончился. Войдите заново — квесты для
             аккаунта сразу откроются.
           </Text>
           <PrimaryButton label="Войти заново" onPress={relogin} style={{ marginTop: 12 }} />
         </Card>
       ) : !signedIn ? (
-        <Card style={{ marginTop: 14, padding: 16 }}>
+        <Card style={{ marginTop: 16, padding: 16 }}>
           <Tag label="гостевой режим" tone="grey" />
-          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
+          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600', marginTop: 8 }}>
             Войдите в аккаунт
           </Text>
-          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+          <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
             Ролик и ежедневный вход работают и без аккаунта. Репост, канал и оценка открываются
             после входа.
           </Text>
@@ -435,12 +424,12 @@ export function QuestsScreen(): React.JSX.Element {
       ) : null}
 
       {trialOffer ? (
-        <Card style={{ marginTop: 14, padding: 16 }}>
+        <Card style={{ marginTop: 16, padding: 16 }}>
           <Tag label="нужен доступ" />
-          <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600', marginTop: 8 }}>
+          <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600', marginTop: 8 }}>
             Активируйте бесплатный доступ
           </Text>
-          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 4 }}>
+          <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
             Награды начисляются к активной подписке. Пробный доступ на 3 дня даётся один раз на
             устройство.
           </Text>
@@ -452,7 +441,7 @@ export function QuestsScreen(): React.JSX.Element {
         </Card>
       ) : null}
 
-      <Card style={{ marginTop: 14 }}>
+      <Card style={{ marginTop: 16 }}>
         <View style={{ padding: 16 }}>
           <Tag
             label={adReady ? 'доступен' : adsAvailable ? 'загружается' : 'нет роликов'}
@@ -466,11 +455,11 @@ export function QuestsScreen(): React.JSX.Element {
               fontWeight: '700',
               letterSpacing: 0.5,
               textTransform: 'uppercase',
-              marginTop: 10,
+              marginTop: 12,
             }}>
             Посмотри рекламу
           </Text>
-          <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 6 }}>
+          <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
             {adQuest
               ? `Досмотрите ролик до конца — и ${adQuest.reward_label} доступа начислит сервер.`
               : 'Короткий ролик внутри приложения. Награда начисляется за досмотренный ролик.'}
@@ -498,7 +487,7 @@ export function QuestsScreen(): React.JSX.Element {
                 call('ads_load_rewarded').catch(() => undefined);
                 watchAdReadiness();
               }}
-              style={{ color: theme.muted, fontSize: 12, textAlign: 'center', marginTop: 10 }}>
+              style={{ color: theme.muted, fontSize: 13, textAlign: 'center', marginTop: 12 }}>
               Загрузить ролик ещё раз
             </Text>
           ) : null}
@@ -512,20 +501,20 @@ export function QuestsScreen(): React.JSX.Element {
             <View style={{ padding: 16 }}>
               <View
                 style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <Text style={{ color: theme.text, fontSize: 14, fontWeight: '600' }}>Получено</Text>
-                <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
+                <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>Получено</Text>
+                <Text style={{ color: theme.text, fontSize: 15, fontWeight: '700' }}>
                   {formatBonus(data.bonus_seconds_today ?? 0)} из{' '}
                   {formatBonus(data.day_cap_seconds ?? 0)}
                 </Text>
               </View>
-              <View style={{ marginTop: 10 }}>
+              <View style={{ marginTop: 12 }}>
                 <Bar value={todayShare} />
               </View>
-              <Text style={{ color: theme.muted, fontSize: 12, marginTop: 10 }}>
+              <Text style={{ color: theme.muted, fontSize: 13, marginTop: 12 }}>
                 Всего за всё время: {formatBonus(data.bonus_seconds_total ?? 0)}
               </Text>
               {(data.streak ?? 0) > 0 ? (
-                <Text style={{ color: theme.muted, fontSize: 12, marginTop: 4 }}>
+                <Text style={{ color: theme.muted, fontSize: 13, marginTop: 4 }}>
                   Серия: {data.streak} дн. подряд
                   {(data.streak_bonus_seconds ?? 0) > 0
                     ? `, сегодня бонус +${formatBonus(data.streak_bonus_seconds ?? 0)}`
@@ -541,7 +530,7 @@ export function QuestsScreen(): React.JSX.Element {
         <>
           <SectionTitle>Пригласите друга</SectionTitle>
           <Card style={{ padding: 16 }}>
-            <Text style={{ color: theme.text, fontSize: 13, lineHeight: 19 }}>
+            <Text style={{ color: theme.text, fontSize: 13, lineHeight: 20 }}>
               Вы получаете {formatBonus(referral.inviter_seconds ?? 0)}, друг —{' '}
               {formatBonus(referral.invitee_seconds ?? 0)} после активации пробного доступа.
             </Text>
@@ -553,7 +542,7 @@ export function QuestsScreen(): React.JSX.Element {
                   fontWeight: '700',
                   letterSpacing: 1.5,
                   paddingHorizontal: 12,
-                  paddingVertical: 7,
+                  paddingVertical: 8,
                   borderRadius: 10,
                   backgroundColor: theme.redSoft,
                   overflow: 'hidden',
@@ -561,7 +550,7 @@ export function QuestsScreen(): React.JSX.Element {
                 {referral.code}
               </Text>
               {(referral.invited ?? 0) > 0 ? (
-                <Text style={{ color: theme.muted, fontSize: 12 }}>
+                <Text style={{ color: theme.muted, fontSize: 13 }}>
                   приглашено: {referral.invited}
                 </Text>
               ) : null}
@@ -585,7 +574,7 @@ export function QuestsScreen(): React.JSX.Element {
             <PrimaryButton
               label={inviteBusy ? 'Проверяем…' : 'Применить код'}
               tone="ghost"
-              style={{ marginTop: 10 }}
+              style={{ marginTop: 12 }}
               onPress={inviteBusy ? undefined : applyInvite}
             />
           </Card>
@@ -600,63 +589,28 @@ export function QuestsScreen(): React.JSX.Element {
         />
       ) : null}
       {quests.length === 0 ? (
-        <Card>
-          <Row
-            last
-            title="Список пуст"
-            subtitle="нажмите, чтобы запросить задания ещё раз"
-            onPress={load}
+        <Card style={{ marginTop: 12 }}>
+          <EmptyState
+            icon="gift"
+            title="Заданий пока нет"
+            body="Обычно они появляются в течение минуты. Запросите список ещё раз."
+            actionLabel="Обновить"
+            onAction={load}
           />
         </Card>
       ) : (
         <Card>
-          {quests.map((quest, index) => {
-            const progress =
-              quest.limit > 1 ? `${Math.min(quest.used, quest.limit)}/${quest.limit}` : null;
-            const busy = busyId === quest.id;
-            const dailyLimit = !quest.available && /лимит/i.test(quest.reason);
-            const done = !quest.available && /выполн/i.test(quest.reason);
-            return (
-              <Row
-                key={quest.id}
-                last={index === quests.length - 1}
-                title={quest.title}
-                subtitle={[
-                  quest.description,
-                  quest.reward_label,
-                  progress,
-                  !quest.available
-                    ? needsAccount(quest)
-                      ? 'доступно после входа в аккаунт'
-                      : dailyLimit
-                        ? null
-                        : quest.reason
-                    : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                trailing={
-                  quest.available ? (
-                    <Text
-                      onPress={busyId ? undefined : () => runQuest(quest)}
-                      style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
-                      {busy ? '…' : quest.id === 'ad' ? 'смотреть' : 'выполнить'}
-                    </Text>
-                  ) : needsAccount(quest) ? (
-                    <Text onPress={openLogin} style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>
-                      войти
-                    </Text>
-                  ) : dailyLimit ? (
-                    <Tag label="на сегодня всё" tone="grey" />
-                  ) : done ? (
-                    <Tag label="выполнено" tone="grey" />
-                  ) : (
-                    <Tag label="недоступен" tone="grey" />
-                  )
-                }
-              />
-            );
-          })}
+          {quests.map((quest, index) => (
+            <QuestRow
+              key={quest.id}
+              quest={quest}
+              last={index === quests.length - 1}
+              busy={busyId === quest.id}
+              needsAccount={needsAccount(quest)}
+              onRun={() => runQuest(quest)}
+              onLogin={openLogin}
+            />
+          ))}
         </Card>
       )}
 

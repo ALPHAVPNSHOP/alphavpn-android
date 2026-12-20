@@ -6,7 +6,9 @@ import { describeServer, ServerEntry } from '../data/servers';
 import { call } from '../native';
 import { RADIUS } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
+import { EmptyState } from '../ui/EmptyState';
 import { Notice } from '../ui/field';
+import { SkeletonRows } from '../ui/Skeleton';
 import { Card, Row, Screen, SectionTitle, Title } from '../ui/kit';
 
 /** «1 узел / 2 узла / 5 узлов» — иначе подпись про число узлов читается криво. */
@@ -22,7 +24,7 @@ function nodesWord(count: number): string {
   return mod10 >= 2 && mod10 <= 4 ? 'узла' : 'узлов';
 }
 
-function ServerRow({
+const ServerRow = React.memo(function ServerRow({
   server,
   selected,
   favorite,
@@ -48,11 +50,15 @@ function ServerRow({
   return (
     <Pressable
       onPress={onSelect}
+      accessibilityRole="button"
+      accessibilityLabel={`${title}${selected ? ', выбран' : ''}`}
+      accessibilityHint="Подключает туннель через этот узел"
+      accessibilityState={{ selected }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 13,
-        paddingVertical: 13,
+        gap: 12,
+        paddingVertical: 12,
         paddingHorizontal: 16,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: theme.line,
@@ -68,9 +74,9 @@ function ServerRow({
           justifyContent: 'center',
         }}>
         {flag ? (
-          <Text style={{ fontSize: 17 }}>{flag}</Text>
+          <Text style={{ fontSize: 15 }}>{flag}</Text>
         ) : (
-          <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6 }}>
+          <Text style={{ color: theme.muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}>
             {code}
           </Text>
         )}
@@ -80,7 +86,7 @@ function ServerRow({
         numberOfLines={2}
         style={{ flex: 1, color: theme.text, fontSize: 15, fontWeight: '600' }}>
         {title}
-        <Text style={{ color: theme.muted, fontSize: 12, fontWeight: '400' }}>
+        <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '400' }}>
           {subtitle ? `\n${subtitle}` : ''}
           {ping === -1 ? ' · проверяем…' : ping !== null ? ` · ${ping} мс` : ''}
         </Text>
@@ -88,9 +94,11 @@ function ServerRow({
 
       <Text
         onPress={onPing}
+        accessibilityRole="button"
+        accessibilityLabel={ping === null ? `Измерить пинг: ${title}` : `Повторить замер пинга: ${title}`}
         style={{
           color: ping === -1 ? theme.dim : theme.muted,
-          fontSize: 11.5,
+          fontSize: 11,
           fontWeight: '600',
           paddingHorizontal: 4,
         }}>
@@ -99,11 +107,13 @@ function ServerRow({
 
       <Text
         onPress={onFavorite}
+        accessibilityRole="button"
+        accessibilityLabel={favorite ? `Убрать из избранного: ${title}` : `Закрепить в избранном: ${title}`}
         style={{
           color: favorite ? theme.red : theme.dim,
-          fontSize: 17,
+          fontSize: 15,
           lineHeight: 20,
-          paddingHorizontal: 2,
+          paddingHorizontal: 4,
         }}>
         {favorite ? '★' : '☆'}
       </Text>
@@ -128,7 +138,7 @@ function ServerRow({
       )}
     </Pressable>
   );
-}
+});
 
 export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): React.JSX.Element {
   const { theme } = useTheme();
@@ -271,7 +281,7 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>Серверы</Title>
       </View>
 
@@ -281,22 +291,22 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
         placeholder="Поиск"
         placeholderTextColor={theme.muted}
         style={{
-          marginTop: 14,
-          paddingVertical: 13,
+          marginTop: 16,
+          paddingVertical: 12,
           paddingHorizontal: 16,
           borderRadius: 12,
           borderWidth: 1,
           borderColor: theme.line,
           backgroundColor: theme.card,
           color: theme.text,
-          fontSize: 14,
+          fontSize: 15,
         }}
       />
 
       <Notice text={notice} tone="ok" />
       <Notice text={failure} tone="error" />
 
-      <Card style={{ marginTop: 14 }}>
+      <Card style={{ marginTop: 16 }}>
         <Row
           icon="globe"
           title={autoBusy ? 'Ищем быстрейший узел…' : 'Подключиться к быстрейшему'}
@@ -313,17 +323,18 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
       <SectionTitle>Ваши узлы</SectionTitle>
       <Card>
         {loading && !servers ? (
-          <Row last title="Загружаем список" subtitle="данные приходят из подписки" trailing={<ActivityIndicator size="small" color={theme.red} />} />
+          <SkeletonRows count={4} />
         ) : visible.length === 0 ? (
-          <Row
-            last
-            onPress={() => reload(true)}
-            title={query.trim() ? 'Ничего не нашлось' : 'Список пуст'}
-            subtitle={
+          <EmptyState
+            icon="globe"
+            title={query.trim() ? 'Ничего не нашлось' : 'Узлов пока нет'}
+            body={
               query.trim()
-                ? 'попробуйте другое название'
-                : error ?? 'нажмите, чтобы запросить узлы ещё раз'
+                ? 'Попробуйте другое название — например, страну или город.'
+                : error ?? 'Список приходит из подписки. Запросите его ещё раз.'
             }
+            actionLabel={query.trim() ? undefined : 'Обновить подписку'}
+            onAction={query.trim() ? undefined : () => reload(true)}
           />
         ) : (
           visible.map((server, index) => (
@@ -343,7 +354,7 @@ export function ServersScreen({ servers }: { servers?: ServerEntry[] } = {}): Re
         )}
       </Card>
 
-      <Text style={{ color: theme.muted, fontSize: 12, marginTop: 14, textAlign: 'center' }}>
+      <Text style={{ color: theme.muted, fontSize: 13, marginTop: 16, textAlign: 'center' }}>
         Нажатие на узел переключает туннель, звёздочка закрепляет наверху
       </Text>
     </Screen>

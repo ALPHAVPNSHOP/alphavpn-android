@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useAccount } from '../data/account';
+import { haptic } from '../native/haptics';
 import { useNav } from '../nav';
 import { describeServer } from '../data/servers';
 import { call } from '../native';
@@ -24,13 +25,16 @@ export function MainScreen({
 }: Props): React.JSX.Element {
   const { theme } = useTheme();
   const { width, height } = useWindowDimensions();
-  const { status, busy, error, traffic, toggle } = useVpn();
+  const { status, busy, error, traffic, toggle, retry, reconnectAttempt } = useVpn();
   const { account } = useAccount();
   const { push } = useNav();
   const [currentLink, setCurrentLink] = useState<string | null>(null);
   const [exitIp, setExitIp] = useState('');
   const [now, setNow] = useState(() => Date.now());
   const pulse = useRef(new Animated.Value(0)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  const press = useRef(new Animated.Value(1)).current;
+  const previousStatus = useRef(status);
 
   useEffect(() => {
     if (status !== 'on') {
@@ -49,6 +53,26 @@ export function MainScreen({
       clearInterval(timer);
     };
   }, [status]);
+
+  useEffect(() => {
+    const previous = previousStatus.current;
+    previousStatus.current = status;
+    if (previous === status) {
+      return;
+    }
+    if (status === 'on') {
+      haptic('success');
+      flash.setValue(1);
+      Animated.timing(flash, {
+        toValue: 0,
+        duration: 480,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+    } else if (status === 'off' && (previous === 'connecting' || previous === 'reconnecting')) {
+      haptic('error');
+    }
+  }, [status, flash]);
 
   useEffect(() => {
     call<string | null>('last_link')
@@ -92,7 +116,7 @@ export function MainScreen({
 
   // Красный — только «выключено». Подключение и защищённый туннель — зелёные,
   // иначе кнопка выглядела одинаково до и после нажатия.
-  const live = connected || status === 'connecting';
+  const live = connected || status === 'connecting' || status === 'reconnecting';
   const accent = live ? theme.ok : theme.red;
   const accentSoft = live ? theme.okSoft : theme.redSoft;
 
@@ -104,7 +128,7 @@ export function MainScreen({
     const loop = Animated.loop(
       Animated.timing(pulse, {
         toValue: 1,
-        duration: status === 'connecting' ? 1100 : 1800,
+        duration: status === 'connecting' || status === 'reconnecting' ? 1100 : 1800,
         easing: Easing.out(Easing.ease),
         useNativeDriver: true,
       }),
@@ -121,22 +145,32 @@ export function MainScreen({
   const haloOpacity2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [0.3, 0] });
   const haloScale2 = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
 
-  const tag = connected ? 'Защищено' : status === 'connecting' ? 'Подключение' : 'Не защищено';
-  const action = connected
-    ? 'Отключить'
-    : status === 'connecting' || busy
-      ? 'Подождите'
-      : 'Подключить';
+  const busyState =
+    status === 'connecting' || status === 'reconnecting' || status === 'disconnecting';
+  const tag = connected
+    ? 'Защищено'
+    : status === 'reconnecting'
+      ? `Восстановление${reconnectAttempt > 1 ? `, попытка ${reconnectAttempt}` : ''}`
+      : status === 'connecting'
+        ? 'Подключение'
+        : status === 'disconnecting'
+          ? 'Отключение'
+          : 'Не защищено';
+  const action = connected ? 'Отключить' : busyState || busy ? 'Подождите' : 'Подключить';
   const sub = connected
     ? exitIp
       ? `выход: ${exitIp}`
       : 'туннель активен'
-    : status === 'connecting'
-      ? 'проверка туннеля'
-      : 'нажмите для подключения';
+    : status === 'reconnecting'
+      ? 'связь прервалась, поднимаем туннель'
+      : status === 'connecting'
+        ? 'проверка туннеля'
+        : status === 'disconnecting'
+          ? 'закрываем соединение'
+          : 'нажмите для подключения';
 
   return (
-    <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>
+    <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
           <View>
@@ -159,8 +193,8 @@ export function MainScreen({
                   fontSize: 13,
                   fontWeight: '700',
                   letterSpacing: 1.6,
-                  marginBottom: 7,
-                  marginLeft: 5,
+                  marginBottom: 8,
+                  marginLeft: 4,
                 }}>
                 VPN
               </Text>
@@ -172,7 +206,7 @@ export function MainScreen({
                 fontWeight: '600',
                 letterSpacing: 1.1,
                 textTransform: 'uppercase',
-                marginTop: 2,
+                marginTop: 4,
               }}
               numberOfLines={1}>
               {activeServer ? describeServer(activeServer.name).title : 'Автовыбор узла'}
@@ -186,9 +220,9 @@ export function MainScreen({
             flexDirection: 'row',
             alignItems: 'center',
             gap: 8,
-            paddingLeft: 18,
+            paddingLeft: 16,
             paddingRight: 8,
-            paddingVertical: 10,
+            paddingVertical: 12,
             borderRadius: RADIUS.pill,
             backgroundColor: theme.red,
             opacity: pressed ? 0.8 : 1,
@@ -211,9 +245,9 @@ export function MainScreen({
               backgroundColor: '#fff',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingHorizontal: 5,
+              paddingHorizontal: 4,
             }}>
-            <Text style={{ color: theme.red, fontSize: 12, fontWeight: '700' }}>{questCount}</Text>
+            <Text style={{ color: theme.red, fontSize: 13, fontWeight: '700' }}>{questCount}</Text>
           </View>
         </Pressable>
       </View>
@@ -221,13 +255,13 @@ export function MainScreen({
       <View style={{ marginTop: 16 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
           <Text style={{ color: theme.muted, fontSize: 13 }}>Трафик</Text>
-          <Text style={{ color: theme.text, fontSize: 13.5, fontWeight: '600' }}>
+          <Text style={{ color: theme.text, fontSize: 13, fontWeight: '600' }}>
             {trafficValue}
           </Text>
         </View>
         <View style={{ marginTop: 8 }}>
           {unlimitedTraffic ? (
-            <Text style={{ color: theme.dim, fontSize: 11.5, letterSpacing: 0.4 }}>
+            <Text style={{ color: theme.dim, fontSize: 11, letterSpacing: 0.4 }}>
               без ограничения по объёму
             </Text>
           ) : (
@@ -290,12 +324,39 @@ export function MainScreen({
             </>
           ) : null}
 
+          {connected ? (
+            <Animated.View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                width: ringSize,
+                height: ringSize,
+                borderRadius: ringSize / 2,
+                borderWidth: 3,
+                borderColor: theme.ok,
+                opacity: flash,
+                transform: [
+                  {
+                    scale: flash.interpolate({ inputRange: [0, 1], outputRange: [1.28, 1] }),
+                  },
+                ],
+              }}
+            />
+          ) : null}
+          <Animated.View style={{ transform: [{ scale: press }] }}>
           <Pressable
-            onPress={toggle}
-            disabled={busy && status !== 'connecting'}
+            onPress={() => {
+              haptic('tap');
+              Animated.sequence([
+                Animated.timing(press, { toValue: 0.96, duration: 90, useNativeDriver: true }),
+                Animated.spring(press, { toValue: 1, friction: 4, useNativeDriver: true }),
+              ]).start();
+              toggle();
+            }}
+            disabled={(busy || busyState) && !connected}
             accessibilityRole="button"
             accessibilityLabel={action}
-            accessibilityState={{ busy: status === 'connecting' }}
+            accessibilityState={{ busy: busyState }}
             style={({ pressed }) => ({
               width: ringSize,
               height: ringSize,
@@ -316,9 +377,9 @@ export function MainScreen({
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
-                gap: 7,
+                gap: 8,
                 paddingHorizontal: 12,
-                paddingVertical: 5,
+                paddingVertical: 4,
                 borderRadius: 6,
                 backgroundColor: live ? accentSoft : theme.card,
                 marginBottom: 8,
@@ -336,7 +397,7 @@ export function MainScreen({
               <Text
                 style={{
                   color: live ? accent : theme.text,
-                  fontSize: 11.5,
+                  fontSize: 11,
                   fontWeight: '700',
                   letterSpacing: 0.8,
                   textTransform: 'uppercase',
@@ -367,7 +428,7 @@ export function MainScreen({
                   lineHeight: Math.round(timerSize * 1.15),
                   letterSpacing: 1.4,
                   fontVariant: ['tabular-nums'],
-                  marginTop: 2,
+                  marginTop: 4,
                 }}>
                 {formatDuration(elapsed)}
               </Text>
@@ -376,7 +437,7 @@ export function MainScreen({
             <Text
               style={{
                 color: theme.muted,
-                fontSize: 11.5,
+                fontSize: 11,
                 letterSpacing: 1.4,
                 textTransform: 'uppercase',
                 textAlign: 'center',
@@ -386,13 +447,19 @@ export function MainScreen({
               {sub}
             </Text>
           </Pressable>
+          </Animated.View>
         </View>
       </View>
 
       {error ? (
-        <Text style={{ color: theme.red, fontSize: 12.5, marginBottom: 8, textAlign: 'center' }}>
-          {error}
-        </Text>
+        <View style={{ alignItems: 'center', marginBottom: 8 }}>
+          <Text style={{ color: theme.red, fontSize: 13, textAlign: 'center' }}>{error}</Text>
+          {status === 'off' ? (
+            <Pressable onPress={retry} accessibilityRole="button" accessibilityLabel="Повторить подключение">
+              <Text style={{ color: theme.text, fontSize: 13, marginTop: 4, textDecorationLine: 'underline' }}>Повторить</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
 
       <Pressable
@@ -401,7 +468,7 @@ export function MainScreen({
           flexDirection: 'row',
           alignItems: 'center',
           gap: 12,
-          paddingVertical: 14,
+          paddingVertical: 16,
           paddingHorizontal: 16,
           marginBottom: 12,
           borderRadius: RADIUS.row,
@@ -415,7 +482,7 @@ export function MainScreen({
           <Text style={{ color: theme.text, fontSize: 15, fontWeight: '600' }}>
             {activeServer ? 'Сменить сервер' : 'Выбрать сервер'}
           </Text>
-          <Text style={{ color: theme.muted, fontSize: 12, marginTop: 2 }}>
+          <Text style={{ color: theme.muted, fontSize: 13, marginTop: 4 }}>
             {activeServer ? activeServer.name : 'список узлов из подписки'}
           </Text>
         </View>

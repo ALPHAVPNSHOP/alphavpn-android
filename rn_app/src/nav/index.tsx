@@ -1,5 +1,5 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/ThemeProvider';
 
@@ -74,9 +74,19 @@ export function Overlay({
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { pop } = useNav();
+  const enter = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    Animated.timing(enter, {
+      toValue: 1,
+      duration: 170,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  }, [enter]);
 
   return (
-    <View
+    <Animated.View
       style={{
         position: 'absolute',
         top: 0,
@@ -85,6 +95,10 @@ export function Overlay({
         bottom: 0,
         backgroundColor: theme.bg,
         paddingTop: insets.top,
+        opacity: enter,
+        transform: [
+          { translateX: enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) },
+        ],
       }}>
       <View
         style={{
@@ -96,13 +110,18 @@ export function Overlay({
           borderBottomWidth: 1,
           borderBottomColor: theme.line,
         }}>
-        <Pressable onPress={pop} hitSlop={12} style={{ paddingVertical: 4, paddingRight: 4 }}>
-          <Text style={{ color: theme.red, fontSize: 24, lineHeight: 24, fontWeight: '700' }}>‹</Text>
+        <Pressable
+          onPress={pop}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Назад"
+          style={{ paddingVertical: 4, paddingRight: 4 }}>
+          <Text style={{ color: theme.red, fontSize: 26, lineHeight: 24, fontWeight: '700' }}>‹</Text>
         </Pressable>
         <Text
           style={{
             color: theme.text,
-            fontSize: 17,
+            fontSize: 15,
             fontWeight: '700',
             letterSpacing: 0.4,
             textTransform: 'uppercase',
@@ -113,6 +132,6 @@ export function Overlay({
         </Text>
       </View>
       <View style={{ flex: 1 }}>{children}</View>
-    </View>
+    </Animated.View>
   );
 }

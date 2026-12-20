@@ -4,8 +4,10 @@ import { useAccount } from '../data/account';
 import { track } from '../analytics/track';
 import { useNav } from '../nav';
 import { call } from '../native';
+import { DISPLAY_FONT } from '../theme/theme';
 import { useTheme } from '../theme/ThemeProvider';
 import { Field, Hint, Notice } from '../ui/field';
+import { EmptyState } from '../ui/EmptyState';
 import { Card, PrimaryButton, Row, Screen, SectionTitle, Tag, Title } from '../ui/kit';
 
 type Plan = {
@@ -150,7 +152,7 @@ export function PlansScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>Подписка</Title>
       </View>
 
@@ -158,7 +160,7 @@ export function PlansScreen(): React.JSX.Element {
       <Notice text={error} tone="error" />
 
       {account.access ? (
-        <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}>
+        <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 12 }}>
           Сейчас: {account.access}
         </Text>
       ) : null}
@@ -166,31 +168,54 @@ export function PlansScreen(): React.JSX.Element {
       <SectionTitle>Тарифы</SectionTitle>
       <Card>
         {plans.length === 0 ? (
-          <Row
-            last
+          <EmptyState
+            icon="list"
             title="Тарифы не загрузились"
-            subtitle="нажмите, чтобы попробовать снова"
-            onPress={loadPlans}
+            body="Проверьте соединение и попробуйте ещё раз."
+            actionLabel="Загрузить"
+            onAction={loadPlans}
           />
         ) : (
           plans.map((plan, index) => {
             const active = plan.id === selected;
+            const perDay = plan.days > 0 ? Math.round(plan.price / plan.days) : 0;
             return (
-              <Row
+              <View
                 key={plan.id}
-                last={index === plans.length - 1}
-                onPress={() => setSelected(plan.id)}
-                title={`${plan.name}${plan.days ? ` · ${plan.days} дн` : ''}`}
-                subtitle={plan.description || (plan.popular ? 'выбор большинства' : '')}
-                trailing={
-                  <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                    <Text style={{ color: theme.text, fontSize: 14, fontWeight: '700' }}>
-                      {plan.price} ₽
-                    </Text>
-                    {active ? <Tag label="выбран" /> : plan.popular ? <Tag label="хит" tone="grey" /> : null}
-                  </View>
-                }
-              />
+                style={
+                  plan.popular && !active ? { backgroundColor: theme.redSoft } : undefined
+                }>
+                <Row
+                  last={index === plans.length - 1}
+                  onPress={() => setSelected(plan.id)}
+                  title={plan.name}
+                  subtitle={[
+                    plan.days ? `${plan.days} дн` : null,
+                    plan.description || (plan.popular ? 'выбор большинства' : null),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  trailing={
+                    <View style={{ alignItems: 'flex-end', gap: 4 }}>
+                      <Text
+                        style={{
+                          color: theme.text,
+                          fontFamily: DISPLAY_FONT,
+                          fontSize: 21,
+                          fontWeight: '700',
+                        }}>
+                        {plan.price} ₽
+                      </Text>
+                      {perDay > 0 ? (
+                        <Text style={{ color: theme.muted, fontSize: 11 }}>
+                          {perDay} ₽ в день
+                        </Text>
+                      ) : null}
+                      {active ? <Tag label="выбран" /> : plan.popular ? <Tag label="хит" tone="grey" /> : null}
+                    </View>
+                  }
+                />
+              </View>
             );
           })
         )}
@@ -208,7 +233,7 @@ export function PlansScreen(): React.JSX.Element {
       <PrimaryButton
         label={busy === 'buy' ? 'Создаём заказ…' : 'Перейти к оплате'}
         onPress={busy ? undefined : buy}
-        style={{ marginTop: 20 }}
+        style={{ marginTop: 24 }}
       />
       <Hint>
         Оплата открывается в браузере. После неё вернитесь в приложение: статус заказа проверяется

@@ -79,7 +79,7 @@ export function LoginScreen({ mode: initialMode }: { mode: 'login' | 'register' 
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>{mode === 'login' ? 'Вход' : 'Регистрация'}</Title>
       </View>
 
@@ -104,14 +104,14 @@ export function LoginScreen({ mode: initialMode }: { mode: 'login' | 'register' 
       <PrimaryButton
         label={busy ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Зарегистрироваться'}
         onPress={busy ? undefined : mode === 'login' ? signIn : signUp}
-        style={{ marginTop: 20 }}
+        style={{ marginTop: 24 }}
       />
 
       {mode === 'login' ? (
-        <PrimaryButton label="Забыли пароль?" tone="ghost" onPress={forgot} style={{ marginTop: 10 }} />
+        <PrimaryButton label="Забыли пароль?" tone="ghost" onPress={forgot} style={{ marginTop: 12 }} />
       ) : null}
 
-      <Card style={{ marginTop: 18 }}>
+      <Card style={{ marginTop: 16 }}>
         <Text
           onPress={() => {
             setMode(mode === 'login' ? 'register' : 'login');
@@ -142,14 +142,14 @@ export function LoginScreen({ mode: initialMode }: { mode: 'login' | 'register' 
       ) : null}
 
       <SectionTitle>Зачем аккаунт</SectionTitle>
-      <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18 }}>
+      <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18 }}>
         Подписка, продление, устройства и обращения привязаны к аккаунту. Без него доступен только
         пробный период на одном устройстве.
       </Text>
       <Hint>Регистрация требует подтверждения почты — иначе вход не сработает.</Hint>
       <Text
         onPress={() => push({ name: 'plans' })}
-        style={{ color: theme.red, fontSize: 12.5, fontWeight: '700', marginTop: 16 }}>
+        style={{ color: theme.red, fontSize: 13, fontWeight: '700', marginTop: 16 }}>
         Посмотреть тарифы
       </Text>
     </Screen>

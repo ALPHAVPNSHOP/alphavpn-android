@@ -1,5 +1,7 @@
 export const METHODS = [
   'request_notification_permission',
+  'notify_tunnel_drop',
+  'haptic',
   'bootstrap',
   'trial_identifier',
   'open_support_email',

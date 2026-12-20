@@ -33,9 +33,11 @@ export function ThemeProvider({ children }: { children: React.ReactNode }): Reac
     call('theme_set', { theme: THEME_IDS[next] }).catch(() => undefined);
   }, []);
 
+  // Светлая ↔ тёмная. Чёрная (AMOLED) — это тёмная с выключенным фоном,
+  // поэтому переключатель света возвращает именно тёмную, а не чёрную.
   const toggle = useCallback(() => {
     setModeState(current => {
-      const next: ThemeMode = current === 'dark' ? 'light' : 'dark';
+      const next: ThemeMode = current === 'light' ? 'dark' : 'light';
       call('theme_set', { theme: THEME_IDS[next] }).catch(() => undefined);
       return next;
     });

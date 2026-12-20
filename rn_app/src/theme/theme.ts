@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 
-export type ThemeMode = 'dark' | 'light';
+export type ThemeMode = 'dark' | 'light' | 'black';
 
 export type Theme = {
   mode: ThemeMode;
@@ -32,7 +32,7 @@ export const THEMES: Record<ThemeMode, Theme> = {
     line: '#2b2b31',
     text: '#f2f2f4',
     muted: '#8c8c95',
-    dim: '#5c5c64',
+    dim: '#8a8a93',
     red: '#ff1f3d',
     redSoft: '#331117',
     ok: '#2ee06a',
@@ -45,10 +45,10 @@ export const THEMES: Record<ThemeMode, Theme> = {
     bg: '#ffffff',
     card: '#f4f4f6',
     card2: '#ececf0',
-    line: '#e5e5ea',
+    line: '#dcdce2',
     text: '#111114',
-    muted: '#7c7c86',
-    dim: '#b9b9c2',
+    muted: '#6b6b75',
+    dim: '#6f6f79',
     red: '#e8102e',
     redSoft: '#fde8ec',
     ok: '#12a94b',
@@ -56,7 +56,45 @@ export const THEMES: Record<ThemeMode, Theme> = {
     track: '#e7e7ec',
     onAd: '#111',
   },
+  black: {
+    mode: 'black',
+    bg: '#000000',
+    card: '#0d0d0f',
+    card2: '#151518',
+    line: '#232327',
+    text: '#f2f2f4',
+    muted: '#8c8c95',
+    dim: '#8a8a93',
+    red: '#ff1f3d',
+    redSoft: '#2a0e13',
+    ok: '#2ee06a',
+    okSoft: '#0c2417',
+    track: '#1c1c20',
+    onAd: '#111',
+  },
 };
+
+/**
+ * Шкала типографики: шесть размеров на всё приложение. Промежуточные
+ * значения вроде 12.5 глазом не отличаются, зато плодят несогласованность.
+ */
+export const FONT = {
+  tag: 11,
+  body: 13,
+  bodyLg: 15,
+  h3: 21,
+  h2: 26,
+  display: 38,
+} as const;
+
+/** Шкала отступов с шагом 4: поля и интервалы перестают спорить друг с другом. */
+export const SPACING = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+} as const;
 
 /** Широкий шрифт заголовков: в системе Android он есть, на iOS — Avenir. */
 export const DISPLAY_FONT = Platform.select({
@@ -74,8 +112,14 @@ export const RADIUS = {
 };
 
 /** Значение theme_id, которым записываем тему в настройки. */
-export const THEME_IDS: Record<ThemeMode, number> = { dark: 0, light: 1 };
+export const THEME_IDS: Record<ThemeMode, number> = { dark: 0, light: 1, black: 2 };
 
 export function modeFromThemeId(id: number): ThemeMode {
-  return id === THEME_IDS.light ? 'light' : 'dark';
+  if (id === THEME_IDS.light) {
+    return 'light';
+  }
+  if (id === THEME_IDS.black) {
+    return 'black';
+  }
+  return 'dark';
 }

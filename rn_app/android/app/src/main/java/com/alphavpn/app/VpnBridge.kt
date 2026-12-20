@@ -10,6 +10,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.VpnService
 import android.util.Log
+import android.view.HapticFeedbackConstants
 
 /**
  * Мост «нативное ядро ↔ React Native».
@@ -49,6 +50,24 @@ class VpnBridge(private val host: Host) {
     if (Build.VERSION.SDK_INT >= 33 &&
         ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
         host.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_POST_NOTIFICATIONS)
+    }
+    promise.resolveAny(true)
+}
+"notify_tunnel_drop" -> {
+    TunnelNotice.show(ctx)
+    promise.resolveAny(true)
+}
+// Тактильный отклик: интерфейс должен чувствоваться пальцем, а не только глазом.
+"haptic" -> {
+    val kind = arg<String>(args, "kind") ?: "tap"
+    host.runOnUi {
+        val view = host.activity()?.window?.decorView
+        val constant = when (kind) {
+            "success" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS
+            "error" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
+            else -> HapticFeedbackConstants.VIRTUAL_KEY
+        }
+        view?.performHapticFeedback(constant)
     }
     promise.resolveAny(true)
 }
@@ -449,6 +468,7 @@ class VpnBridge(private val host: Host) {
             host.startActivityForResult(permission, REQUEST_VPN)
             promise.resolveAny("permission_required")
         } else {
+            TunnelNotice.clear(ctx)
             NativeApi.connect(ctx, config)
             promise.resolveAny("started")
         }

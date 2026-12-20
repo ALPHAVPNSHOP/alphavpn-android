@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { call, onEvent } from '../native';
 import { track } from '../analytics/track';
 
-export type VpnStatus = 'off' | 'connecting' | 'on';
+export type VpnStatus = 'off' | 'connecting' | 'on' | 'disconnecting' | 'reconnecting';
 
 export type SessionTraffic = {
   rx: number;
@@ -14,104 +15,246 @@ export type SessionTraffic = {
 };
 
 const POLL_MS = 2000;
+const RECONNECT_DELAYS = [1500, 3000, 6000, 12000, 20000];
+
+const ERROR_RULES: [RegExp, string][] = [
+  [/permission|разрешени/i, 'Разрешите подключение VPN в системном окне'],
+  [/подписк|expired|402|403|trial/i, 'Подписка закончилась. Продлите её в разделе «Тарифы»'],
+  [/нет сохранённого|не выбран/i, 'Сервер не выбран. Откройте вкладку «Серверы»'],
+  [/timeout|timed out|таймаут|не отвеча/i, 'Сервер не отвечает. Выберите другой узел'],
+  [/unreachable|EHOSTUNREACH|ENETUNREACH|network|нет сети|нет интернет/i,
+    'Нет интернета. Проверьте соединение и попробуйте снова'],
+  [/auth|unauthorized|401|token|токен|сессия/i, 'Сессия истекла. Войдите в аккаунт снова'],
+  [/server|узел|link|config/i, 'Сервер недоступен. Выберите другой узел'],
+];
+
+/** Превращает текст исключения в понятную фразу с подсказкой. */
+export function describeError(raw: string): string {
+  for (const [pattern, message] of ERROR_RULES) {
+    if (pattern.test(raw)) {
+      return message;
+    }
+  }
+  return 'Не удалось подключиться. Попробуйте ещё раз или выберите другой узел';
+}
 
 export function useVpn(): {
   status: VpnStatus;
   busy: boolean;
   error: string | null;
   traffic: SessionTraffic | null;
+  reconnectAttempt: number;
   toggle: () => Promise<void>;
+  retry: () => Promise<void>;
 } {
   const [status, setStatus] = useState<VpnStatus>('off');
   const [traffic, setTraffic] = useState<SessionTraffic | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reconnectAttempt, setReconnectAttempt] = useState(0);
+
   const connected = useRef(false);
+  const wanted = useRef(false);
+  const attempts = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const schedule = useRef<() => void>(() => undefined);
+
+  const clearTimer = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+
+  const giveUp = useCallback((message: string) => {
+    clearTimer();
+    // Пользователь мог уйти из приложения: без уведомления он узнает об обрыве слишком поздно.
+    call('notify_tunnel_drop').catch(() => undefined);
+    wanted.current = false;
+    attempts.current = 0;
+    setReconnectAttempt(0);
+    setStatus('off');
+    setError(message);
+  }, [clearTimer]);
+
+  // Переподключение с нарастающей паузой: 1,5 → 3 → 6 → 12 → 20 секунд.
+  const attemptReconnect = useCallback(() => {
+    if (!wanted.current || timer.current) {
+      return;
+    }
+    if (attempts.current >= RECONNECT_DELAYS.length) {
+      giveUp('Не удалось восстановить соединение. Проверьте интернет или выберите другой узел');
+      return;
+    }
+    const delay = RECONNECT_DELAYS[attempts.current];
+    attempts.current += 1;
+    setReconnectAttempt(attempts.current);
+    setStatus('reconnecting');
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      call('vpn_reconnect')
+        .catch(() => undefined)
+        .finally(() => {
+          // Итог проверяет ближайший опрос статуса, а не сам вызов.
+          if (wanted.current && !connected.current) {
+            attemptReconnect();
+          }
+        });
+    }, delay);
+  }, [giveUp]);
+
+  schedule.current = attemptReconnect;
 
   const read = useCallback(async () => {
     try {
       const state = await call<{ connected?: boolean; connecting?: boolean }>('vpn_status');
-      setStatus(state.connected ? 'on' : state.connecting ? 'connecting' : 'off');
+      if (state.connected) {
+        connected.current = true;
+        wanted.current = true;
+        attempts.current = 0;
+        setReconnectAttempt(0);
+        setStatus('on');
+        setError(null);
+      } else if (state.connecting) {
+        setStatus(attempts.current > 0 ? 'reconnecting' : 'connecting');
+      } else if (wanted.current) {
+        // Обрыв, о котором не пришло событие: поднимаем туннель сами.
+        connected.current = false;
+        setStatus('reconnecting');
+        schedule.current();
+      } else {
+        connected.current = false;
+        setStatus('off');
+      }
       setTraffic(await call<SessionTraffic>('session_traffic'));
     } catch {
       // ядро может быть ещё не поднято: ждём следующего опроса
     }
   }, []);
 
+  // Стартуем как активные: в некоторых сборках currentState приходит 'unknown',
+  // и тогда первый опрос статуса не выполнялся бы вовсе.
+  const [active, setActive] = useState<AppStateStatus>('active');
+
   useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => setActive(next));
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (active !== 'active') {
+      return;
+    }
     read();
-    const timer = setInterval(read, POLL_MS);
+    const poll = setInterval(read, POLL_MS);
+    return () => clearInterval(poll);
+  }, [active, read]);
+
+  useEffect(() => {
     const off = onEvent(event => {
       if (typeof event.connected === 'boolean') {
-        setStatus(event.connected ? 'on' : event.connecting ? 'connecting' : 'off');
         if (event.connected) {
+          const wasConnected = connected.current;
+          connected.current = true;
+          wanted.current = true;
+          attempts.current = 0;
+          setReconnectAttempt(0);
+          clearTimer();
+          setStatus('on');
           setError(null);
-          if (!connected.current) {
-            connected.current = true;
+          if (!wasConnected) {
             track('connect_ok');
           }
+        } else if (wanted.current && !event.connecting) {
+          connected.current = false;
+          setStatus('reconnecting');
+          schedule.current();
         } else {
           connected.current = false;
+          setStatus(event.connecting ? 'connecting' : 'off');
         }
       }
       if (event.error) {
-        setError(String(event.error));
+        setError(describeError(String(event.error)));
       }
     });
     return () => {
-      clearInterval(timer);
       off();
+      clearTimer();
     };
-  }, [read]);
+  }, [clearTimer]);
+
+  const connect = useCallback(async (): Promise<void> => {
+    // Сначала последний узел. На чистой установке его нет: берём первый из подписки,
+    // иначе кнопка «Подключить» отвечала «Нет сохранённого сервера».
+    const saved = await call<string | null>('last_link').catch(() => null);
+    if (saved) {
+      const result = await call<string>('connect', { link: saved });
+      if (result === 'permission_required') {
+        setError('Разрешите подключение VPN в системном окне');
+      }
+      return;
+    }
+    const cached = await call<{ servers?: { link: string }[] }>('refresh').catch(() => null);
+    const first = cached?.servers?.[0]?.link;
+    if (!first) {
+      throw new Error('Нет доступных серверов: выберите узел во вкладке «Серверы»');
+    }
+    const result = await call<string>('connect', { link: first });
+    if (result === 'permission_required') {
+      setError('Разрешите подключение VPN в системном окне');
+    }
+  }, []);
 
   const toggle = useCallback(async () => {
     if (busy) {
       return;
     }
+    if (status === 'connecting' || status === 'reconnecting' || status === 'disconnecting') {
+      return;
+    }
     setBusy(true);
     setError(null);
-    // Пока открыт системный запрос разрешения, туннель ещё не стартовал:
-    // опрос статуса в этот момент вернул бы «выключено» и кнопка мигала бы красным.
-    let waitingPermission = false;
     try {
       if (status === 'on') {
+        wanted.current = false;
+        attempts.current = 0;
+        clearTimer();
+        setStatus('disconnecting');
         await call('disconnect');
         setStatus('off');
         return;
       }
-      if (status === 'connecting') {
-        setError('Подключение уже идёт — подождите пару секунд');
-        return;
-      }
-
+      wanted.current = true;
+      attempts.current = 0;
       setStatus('connecting');
-      // Сначала последний узел. На чистой установке его нет: берём первый из подписки,
-      // иначе кнопка «Подключить» отвечала «Нет сохранённого сервера».
-      const saved = await call<string | null>('last_link').catch(() => null);
-      if (saved) {
-        waitingPermission = (await call<string>('connect', { link: saved })) === 'permission_required';
-        return;
-      }
-      const cached = await call<{ servers?: { link: string }[] }>('refresh').catch(() => null);
-      const first = cached?.servers?.[0]?.link;
-      if (!first) {
-        throw new Error('Нет доступных серверов: выберите узел во вкладке «Серверы»');
-      }
-      waitingPermission = (await call<string>('connect', { link: first })) === 'permission_required';
+      await connect();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      wanted.current = false;
       setStatus('off');
+      setError(describeError(e instanceof Error ? e.message : String(e)));
     } finally {
       setBusy(false);
-      if (waitingPermission) {
-        setError('Разрешите подключение VPN в системном окне');
-        return;
-      }
       read();
     }
-  }, [busy, read, status]);
+  }, [busy, clearTimer, connect, read, status]);
 
-  return { status, busy, error, traffic, toggle };
+  const retry = useCallback(async () => {
+    setError(null);
+    attempts.current = 0;
+    setReconnectAttempt(0);
+    wanted.current = true;
+    setStatus('reconnecting');
+    try {
+      await call('vpn_reconnect');
+    } catch (e) {
+      giveUp(describeError(e instanceof Error ? e.message : String(e)));
+    } finally {
+      read();
+    }
+  }, [giveUp, read]);
+
+  return { status, busy, error, traffic, reconnectAttempt, toggle, retry };
 }
 
 export function formatGigabytes(bytes: number): string {

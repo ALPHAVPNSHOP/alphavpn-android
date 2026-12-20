@@ -105,7 +105,7 @@ export function SupportScreen(): React.JSX.Element {
   if (view === 'new') {
     return (
       <Screen>
-        <View style={{ paddingTop: 10 }}>
+        <View style={{ paddingTop: 12 }}>
           <Title>Новое обращение</Title>
         </View>
         <Field label="Тема" value={subject} onChangeText={setSubject} placeholder="Например: не подключается на Wi-Fi" autoCapitalize="sentences" />
@@ -124,9 +124,9 @@ export function SupportScreen(): React.JSX.Element {
         <PrimaryButton
           label={busy ? 'Отправляем…' : 'Отправить'}
           onPress={busy ? undefined : sendNew}
-          style={{ marginTop: 18 }}
+          style={{ marginTop: 16 }}
         />
-        <PrimaryButton label="К списку" tone="ghost" onPress={() => setView('list')} style={{ marginTop: 10 }} />
+        <PrimaryButton label="К списку" tone="ghost" onPress={() => setView('list')} style={{ marginTop: 12 }} />
       </Screen>
     );
   }
@@ -135,14 +135,14 @@ export function SupportScreen(): React.JSX.Element {
     const messages = Array.isArray(openTicket.messages) ? openTicket.messages : [];
     return (
       <Screen>
-        <View style={{ paddingTop: 10 }}>
+        <View style={{ paddingTop: 12 }}>
           <Title>{openTicket.subject || 'Обращение'}</Title>
         </View>
         <Tag label={statusLabel(openTicket.status)} />
         <Notice text={error} tone="error" />
         <Notice text={notice} tone="ok" />
 
-        <View style={{ marginTop: 14, gap: 10 }}>
+        <View style={{ marginTop: 16, gap: 12 }}>
           {messages.length === 0 ? (
             <Card>
               <Row last title="Пока без сообщений" subtitle="ответ придёт сюда" />
@@ -160,14 +160,14 @@ export function SupportScreen(): React.JSX.Element {
                     borderRadius: 14,
                     borderWidth: 1,
                     borderColor: theme.line,
-                    paddingVertical: 11,
-                    paddingHorizontal: 13,
+                    paddingVertical: 12,
+                    paddingHorizontal: 12,
                   }}>
-                  <Text style={{ color: theme.muted, fontSize: 10.5, fontWeight: '700', marginBottom: 4, textTransform: 'uppercase' }}>
+                  <Text style={{ color: theme.muted, fontSize: 11, fontWeight: '700', marginBottom: 4, textTransform: 'uppercase' }}>
                     {admin ? 'поддержка' : 'вы'}
                     {item.created_at ? ` · ${item.created_at}` : ''}
                   </Text>
-                  <Text style={{ color: theme.text, fontSize: 13, lineHeight: 19 }}>{item.body ?? ''}</Text>
+                  <Text style={{ color: theme.text, fontSize: 13, lineHeight: 20 }}>{item.body ?? ''}</Text>
                 </View>
               );
             })
@@ -182,7 +182,7 @@ export function SupportScreen(): React.JSX.Element {
             <PrimaryButton
               label={busy ? 'Отправляем…' : 'Отправить'}
               onPress={busy ? undefined : sendReply}
-              style={{ marginTop: 14 }}
+              style={{ marginTop: 16 }}
             />
           </>
         )}
@@ -194,7 +194,7 @@ export function SupportScreen(): React.JSX.Element {
             setView('list');
             loadList();
           }}
-          style={{ marginTop: 10 }}
+          style={{ marginTop: 12 }}
         />
       </Screen>
     );
@@ -202,7 +202,7 @@ export function SupportScreen(): React.JSX.Element {
 
   return (
     <Screen>
-      <View style={{ paddingTop: 10 }}>
+      <View style={{ paddingTop: 12 }}>
         <Title>Поддержка</Title>
       </View>
       <Hint>

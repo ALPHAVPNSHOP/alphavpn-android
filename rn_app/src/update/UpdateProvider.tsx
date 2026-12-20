@@ -214,7 +214,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
             flex: 1,
             backgroundColor: 'rgba(0,0,0,0.55)',
             justifyContent: 'center',
-            paddingHorizontal: 20,
+            paddingHorizontal: 24,
           }}>
           <View
             style={{
@@ -222,7 +222,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
               borderRadius: RADIUS.card,
               borderWidth: 1,
               borderColor: theme.line,
-              padding: 20,
+              padding: 24,
             }}>
             <Text
               style={{
@@ -238,7 +238,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
               style={{
                 color: theme.text,
                 fontFamily: DISPLAY_FONT,
-                fontSize: 24,
+                fontSize: 26,
                 fontWeight: '700',
                 letterSpacing: 0.5,
                 textTransform: 'uppercase',
@@ -247,24 +247,24 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
               AlphaVPN {value.label}
             </Text>
             {value.notes ? (
-              <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 19, marginTop: 10 }}>
+              <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 20, marginTop: 12 }}>
                 {value.notes}
               </Text>
             ) : null}
             {value.size > 0 ? (
-              <Text style={{ color: theme.dim, fontSize: 12, marginTop: 8 }}>
+              <Text style={{ color: theme.dim, fontSize: 13, marginTop: 8 }}>
                 {formatSize(value.size)}
               </Text>
             ) : null}
 
             {progress !== null ? (
-              <View style={{ marginTop: 14 }}>
+              <View style={{ marginTop: 16 }}>
                 <Bar value={progress} />
               </View>
             ) : null}
 
             {message ? (
-              <Text style={{ color: theme.muted, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}>
+              <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 12 }}>
                 {message}
               </Text>
             ) : null}
@@ -279,7 +279,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
                 <Text
                   style={{
                     color: theme.muted,
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: '600',
                     letterSpacing: 0.6,
                     textTransform: 'uppercase',

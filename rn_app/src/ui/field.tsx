@@ -21,7 +21,7 @@ export function Field({
 }): React.JSX.Element {
   const { theme } = useTheme();
   return (
-    <View style={{ marginTop: 14 }}>
+    <View style={{ marginTop: 16 }}>
       <Text
         style={{
           color: theme.muted,
@@ -29,7 +29,7 @@ export function Field({
           fontWeight: '600',
           letterSpacing: 0.9,
           textTransform: 'uppercase',
-          marginBottom: 7,
+          marginBottom: 8,
         }}>
         {label}
       </Text>
@@ -43,14 +43,14 @@ export function Field({
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
         style={{
-          paddingVertical: 13,
-          paddingHorizontal: 15,
+          paddingVertical: 12,
+          paddingHorizontal: 16,
           borderRadius: 12,
           borderWidth: 1,
           borderColor: theme.line,
           backgroundColor: theme.card,
           color: theme.text,
-          fontSize: 14.5,
+          fontSize: 15,
         }}
       />
     </View>
@@ -70,13 +70,13 @@ export function Notice({
   }
   const color = tone === 'error' ? theme.red : tone === 'ok' ? '#6FBF9B' : theme.muted;
   return (
-    <Text style={{ color, fontSize: 12.5, lineHeight: 18, marginTop: 12 }}>{text}</Text>
+    <Text style={{ color, fontSize: 13, lineHeight: 18, marginTop: 12 }}>{text}</Text>
   );
 }
 
 export function Hint({ children }: { children: string }): React.JSX.Element {
   const { theme } = useTheme();
   return (
-    <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 17, marginTop: 12 }}>{children}</Text>
+    <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 12 }}>{children}</Text>
   );
 }
