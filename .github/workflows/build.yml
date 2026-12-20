@@ -1,9 +1,16 @@
 name: AlphaVPN Flutter Android Build
 
+# Flutter-сборка больше не нужна на каждый пуш: приложение переехало на React Native.
+# Осталась для веток main и release/** и только при изменениях в flutter_ui.
 on:
   push:
     branches:
-      - "**"
+      - main
+      - "release/**"
+    paths:
+      - "flutter_ui/**"
+      - "ci/build_flutter.sh"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 permissions:
