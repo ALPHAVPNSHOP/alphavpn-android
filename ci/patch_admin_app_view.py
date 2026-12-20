@@ -61,7 +61,7 @@ PANELS = r"""      '<!-- AV-APP-PANELS START -->' +
             '<div class="mu2" style="font-size:11.5px;margin-top:4px">число, больше установленного</div></div>' +
           '<div class="fd grow" style="min-width:150px"><label>Название версии</label>' +
             '<input id="appRollVer">' +
-            '<div class="mu2" style="font-size:11.5px;margin-top:4px">как показывать, например 4.1.7-rn</div></div>' +
+            '<div class="mu2" style="font-size:11.5px;margin-top:4px">как показывать, например 4.2.0-rn</div></div>' +
           '<div class="fd grow" style="min-width:260px"><label>Ссылка на APK, 64-бит</label>' +
             '<input id="appRollUrl" placeholder="https://alphavpnshop.ru/download/alphavpn.apk">' +
             '<div class="mu2" style="font-size:11.5px;margin-top:4px">прямая ссылка на файл</div></div>' +
@@ -296,7 +296,7 @@ FIELD_HINTS = [
     ("<h2>Загрузить новую сборку</h2>",
      "Общий релиз для всех: файл заменит alphavpn.apk на сайте и обновит version.json. "
      "Проверить обновление на одном телефоне можно ниже, в «Доставке обновления»."),
-    ("<label>Версия</label>", "как показывать пользователю, например 4.1.7-rn"),
+    ("<label>Версия</label>", "как показывать пользователю, например 4.2.0-rn"),
     ("<label>versionCode</label>",
      "целое число, больше установленного, иначе телефон не поставит обновление"),
     ("<label>Что нового</label>", "этот текст покажется в окне обновления"),
@@ -541,7 +541,9 @@ def patch(html: str) -> tuple[str, list[str]]:
     simplified_layout = 'id="apkMore"' in html
     start_marker = "'<!-- AV-APP-PANELS START -->'"
     end_marker = "'<!-- AV-APP-PANELS END -->'"
-    if not simplified_layout and start_marker in html and end_marker in html:
+    if simplified_layout:
+        pass
+    elif start_marker in html and end_marker in html:
         a = html.index(start_marker)
         b = html.index(end_marker) + len(end_marker)
         html = html[:a] + PANELS + html[b:]
@@ -586,6 +588,8 @@ def patch(html: str) -> tuple[str, list[str]]:
     html, simplified = simplify_section(html)
     if simplified:
         done.append("раздел упрощён: главное сверху, остальное под кнопкой")
+
+    html = html.replace("например 4.1.7-rn", "например 4.2.0-rn")
 
     html, rows_done = update_rows_markup(html)
     if rows_done:
