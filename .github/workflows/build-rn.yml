@@ -75,11 +75,12 @@ jobs:
       - name: Build release APK
         working-directory: rn_app/android
         env:
-          ALPHAVPN_VERSION_NAME: "4.1.6-rn"
+          ALPHAVPN_VERSION_NAME: "4.9.11-rn"
         run: |
           set -euo pipefail
-          # Счётчик RN-сборок начинается с 1000, чтобы APK вставал поверх Flutter-сборки.
-          export ALPHAVPN_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))
+          # Счётчик начинается с 2000: откат 4.1.1 вышел с кодом 2000, иначе APK
+          # из CI не встанет поверх него обновлением.
+          export ALPHAVPN_VERSION_CODE=$((2000 + GITHUB_RUN_NUMBER))
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
 

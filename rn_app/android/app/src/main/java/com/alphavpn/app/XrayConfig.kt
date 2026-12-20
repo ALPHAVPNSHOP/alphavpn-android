@@ -29,6 +29,8 @@ object XrayConfig {
             "ss" -> shadowsocksProxy(link)
             else -> throw ApiException("Этот протокол пока не поддерживается")
         }
+        SOCKS_PORT = 10808 + java.util.Random().nextInt(900)
+
         val socksIn = JSONObject()
             .put("tag", "socks-in")
             .put("listen", "127.0.0.1")
@@ -43,8 +45,6 @@ object XrayConfig {
             // Ошибки ядра — единственное место, где видно, почему не поднимается соединение с узлом.
             log.put("error", "$logDir/xray.log").put("access", "none")
         }
-
-        SOCKS_PORT = 10808 + java.util.Random().nextInt(900)
 
         return JSONObject()
             .put("log", log)

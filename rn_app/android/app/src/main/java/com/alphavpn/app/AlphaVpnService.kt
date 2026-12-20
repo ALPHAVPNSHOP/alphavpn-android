@@ -587,8 +587,11 @@ class AlphaVpnService : VpnService() {
     }
 
     companion object {
-        /** Стандартный MTU для туннеля: 1400 влезает в любой мобильный канал. */
-        private const val TUN_MTU = 1400
+        /**
+         * MTU туннеля. У hev это размер окна приёма его собственного стека, а не размер
+         * пакета в канале: при 1400 поток дробится и соединения встают (4.1.9-4.9.10).
+         */
+        private const val TUN_MTU = 8500
 
         const val ACTION_START = "com.alphavpn.app.START"
         const val ACTION_STOP = "com.alphavpn.app.STOP"
