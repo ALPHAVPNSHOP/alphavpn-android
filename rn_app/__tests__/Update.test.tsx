@@ -51,3 +51,25 @@ test('прогресс показывает мегабайты и процент
   // Сервер не прислал размер — показываем хотя бы скачанное.
   expect(progressText(1_048_576, 0)).toBe('1,0 МБ');
 });
+
+describe('updateState: пауза обновлений', () => {
+  const release = { version: '4.1.7-rn', versionCode: 1036, url: 'https://x/apk', sha256: 'abc' };
+
+  it('флаг в конфиге выключает предложение', () => {
+    expect(updateState(1035, release, { updatesPaused: true })).toEqual({
+      available: false,
+      required: false,
+    });
+  });
+
+  it('флаг в манифесте тоже выключает', () => {
+    expect(updateState(1035, { ...release, paused: true }, null)).toEqual({
+      available: false,
+      required: false,
+    });
+  });
+
+  it('без флага обновление предлагается', () => {
+    expect(updateState(1035, release, { updatesPaused: false }).available).toBe(true);
+  });
+});

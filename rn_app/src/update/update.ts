@@ -12,12 +12,15 @@ export type VersionManifest = {
   size32?: number;
   notes?: string;
   requiredUpdate?: boolean;
+  /** Сервер приостановил показ обновлений: экран не открываем никому. */
+  paused?: boolean;
 };
 
 export type AppConfig = {
   minVersionCode?: number;
   maintenance?: boolean;
   maintenanceMessage?: string;
+  updatesPaused?: boolean;
 };
 
 export type UpdateTarget = { url: string; sha256: string; size: number };
@@ -46,7 +49,8 @@ export function updateState(
 ): { available: boolean; required: boolean } {
   const latest = manifest?.versionCode ?? 0;
   const minCode = config?.minVersionCode ?? 0;
-  const available = latest > 0 && currentCode > 0 && latest > currentCode;
+  const paused = config?.updatesPaused === true || manifest?.paused === true;
+  const available = !paused && latest > 0 && currentCode > 0 && latest > currentCode;
   return {
     available,
     required: available && (manifest?.requiredUpdate === true || (minCode > 0 && currentCode < minCode)),

@@ -318,6 +318,40 @@ def add_field_hints(html: str) -> tuple[str, bool]:
         changed = True
     return html[:start] + segment + html[end:], changed
 
+UPDATE_SWITCH_MARKUP = (
+    "        '<label class=\"row\" style=\"gap:8px;align-items:center;cursor:pointer;margin-top:12px\">' +\n"
+    "          '<input id=\"appUpdates\" type=\"checkbox\"' + (cfg.updatesPaused ? \"\" : \" checked\") + '> ' +\n"
+    "          '<span>показывать окно обновления при запуске</span></label>' +\n"
+    "        '<div class=\"mu2\" style=\"font-size:11.5px;margin:2px 0 0 24px\">снятая галочка убирает экран "
+    "обновления у всех: приложение не предлагает новую версию, пока не включите обратно</div>' +\n"
+)
+
+SAVE_OLD = 'supportEmail: ($("#appSupport").value || "").trim()\n          },'
+SAVE_NEW = (
+    'supportEmail: ($("#appSupport").value || "").trim(),\n'
+    '            updatesPaused: !$("#appUpdates").checked\n'
+    "          },"
+)
+
+
+def add_update_switch(html: str) -> tuple[str, bool]:
+    """Галочка «показывать окно обновления» в параметрах клиента."""
+    if 'id="appUpdates"' in html:
+        return html, False
+    anchor = "<label>Сообщение о работах</label>"
+    idx = html.find(anchor)
+    if idx < 0:
+        return html, False
+    tail = '</textarea></div>" +'
+    end = html.find(tail, idx)
+    if end < 0:
+        return html, False
+    cut = end + len(tail)
+    html = html[:cut] + "\n" + UPDATE_SWITCH_MARKUP.rstrip("\n") + html[cut:]
+    html = html.replace(SAVE_OLD, SAVE_NEW, 1)
+    return html, True
+
+
 
 def patch(html: str) -> tuple[str, list[str]]:
     done = []
@@ -337,6 +371,10 @@ def patch(html: str) -> tuple[str, list[str]]:
             raise SystemExit("не найден раздел Приложение")
         html = html[:idx] + FUNCTIONS + html[idx:]
         done.append("блок функций добавлен")
+
+    html, switched = add_update_switch(html)
+    if switched:
+        done.append("выключатель окна обновления добавлен")
 
     html, hinted = add_field_hints(html)
     if hinted:

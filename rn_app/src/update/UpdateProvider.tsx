@@ -124,7 +124,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
         }
       }
     }
-      return { available: fresh.available, label: effective?.version ?? '' };
+      const paused = nextConfig?.updatesPaused === true || effective?.paused === true;
+      return { available: fresh.available, label: paused ? 'обновления приостановлены' : effective?.version ?? '' };
     },
     [],
   );
