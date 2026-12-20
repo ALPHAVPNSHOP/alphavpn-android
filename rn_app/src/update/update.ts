@@ -112,3 +112,18 @@ export function progressText(done: number, total: number): string {
   }
   return `${formatSize(done)} из ${formatSize(total)} · ${percent}%`;
 }
+
+/**
+ * Адресная доставка приоритетнее общего манифеста, но только если она новее
+ * установленной сборки: иначе устройство откатилось бы на старую версию.
+ */
+export function chooseManifest(
+  base: VersionManifest | null,
+  targeted: VersionManifest | null,
+  currentCode: number,
+): VersionManifest | null {
+  if (targeted && (targeted.versionCode ?? 0) > currentCode) {
+    return targeted;
+  }
+  return base;
+}

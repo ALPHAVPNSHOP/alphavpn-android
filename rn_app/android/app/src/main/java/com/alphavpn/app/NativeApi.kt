@@ -473,6 +473,8 @@ object NativeApi {
                 "name" to (info.versionName ?: ""),
                 "package" to context.packageName,
                 "abi" to (Build.SUPPORTED_ABIS.firstOrNull() ?: ""),
+                "model" to (Build.MANUFACTURER + " " + Build.MODEL).trim(),
+                "os" to ("Android " + Build.VERSION.RELEASE),
             )
         } catch (_: Exception) {
             mapOf("code" to 0, "name" to "", "package" to context.packageName, "abi" to "")

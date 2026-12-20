@@ -8,12 +8,14 @@ import React, {
   useState,
 } from 'react';
 import { AppState, Modal, Pressable, Text, View } from 'react-native';
+import { reportInstall } from '../app/installs';
 import { call, onEvent } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
 import { DISPLAY_FONT, RADIUS } from '../theme/theme';
 import { Bar, PrimaryButton } from '../ui/kit';
 import {
   AppConfig,
+  chooseManifest,
   CONFIG_URL,
   UpdateTarget,
   VERSION_URL,
@@ -90,7 +92,11 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
       fetchJson<AppConfig>(CONFIG_URL),
       call<AppVersion>('app_version').catch(() => ({} as AppVersion)),
     ]);
-    setManifest(nextManifest);
+    // Отчёт об установке: сервер видит, у кого приложение есть и с какой версией.
+    // Ответ может содержать адресную доставку — она приоритетнее общего манифеста.
+    const targeted = await reportInstall().catch(() => null);
+    const effective = chooseManifest(nextManifest, targeted, nextVersion?.code ?? 0);
+    setManifest(effective);
     setConfig(nextConfig);
     setVersion(nextVersion ?? {});
 
@@ -103,20 +109,20 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
       setMessage(installed.current.message || 'Прошлое обновление не установилось');
     }
 
-    const fresh = updateState(nextVersion?.code ?? 0, nextManifest, nextConfig);
+    const fresh = updateState(nextVersion?.code ?? 0, effective, nextConfig);
     if (fresh.available) {
       if (auto && !dismissed.current) {
         setVisible(true);
       }
-      if (nextManifest) {
-        const file = pickTarget(nextManifest, nextVersion?.abi ?? '');
+      if (effective) {
+        const file = pickTarget(effective, nextVersion?.abi ?? '');
         if (file) {
           // APK тянется заранее: к моменту нажатия «Обновить» он уже на диске.
           call('update_prefetch', { url: file.url, sha256: file.sha256 }).catch(() => undefined);
         }
       }
     }
-      return { available: fresh.available, label: nextManifest?.version ?? '' };
+      return { available: fresh.available, label: effective?.version ?? '' };
     },
     [],
   );

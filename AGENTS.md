@@ -215,6 +215,12 @@ SMTP из настроек. Telegram в коде подключён, но с э�
   молча висит на ожидании подтверждения. Сессия `PackageInstaller` — только для device owner.
   События этапов доходят до JS лишь потому, что `VpnModule.init` назначает
   `UpdateInstaller.listener`; без этого окно обновления молчит.
+- Учёт установок и адресные доставки: бэкенд-блок `ci/backend_app_updates.py`
+  выкладывается в `backend/main.py` скриптом `ci/deploy_app_updates.py` (заменяет всё
+  между маркерами `AV-APP-UPDATES`). Таблицы `app_installs` и `app_rollouts`,
+  страница — `https://admin.alphavpnshop.ru/api/admin/app/ui` (в меню панели «Приложение»).
+  Приложение отчитывается на `/api/app/install` при каждом запуске; ответ может нести
+  адресное обновление, которое перекрывает общий `version.json`, если оно новее.
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
 - `promise.resolve` не принимает Kotlin `Map`/`List`: падает с
   `Cannot convert argument of type class java.util.LinkedHashMap` и роняет процесс
