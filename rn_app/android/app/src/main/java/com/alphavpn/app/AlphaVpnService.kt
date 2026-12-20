@@ -46,6 +46,7 @@ class AlphaVpnService : VpnService() {
     private var sessionTx = 0L
     private var lastActivityAt = 0L
     private var lastAutoReportAt = 0L
+    private var probeRetried = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -61,6 +62,7 @@ class AlphaVpnService : VpnService() {
                     return START_NOT_STICKY
                 }
                 starting = true
+                probeRetried = false
                 AppEventLog.record(this, "VPN", "Старт сервиса: ${intent.getStringExtra(EXTRA_SOURCE) ?: "неизвестно"}")
                 try {
                     ensureNotificationChannel()
@@ -148,9 +150,8 @@ class AlphaVpnService : VpnService() {
                 (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +
                 // pipeline выключен: ускорение рукопожатия ломает часть соединений.
                 "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
-                "misc:\n  log-level: info\n  log-file: ${hevLog.absolutePath}\n" +
-                "  limit-nofile: 65535\n  task-stack-size: 65536\n" +
-                "  connect-timeout: 8000\n  read-write-timeout: 120000\n"
+                // Только логирование: остальные параметры из рабочей версии 2.0.7 не трогаем.
+                "misc:\n  log-level: info\n  log-file: ${hevLog.absolutePath}\n"
             )
             CrashLog.step("hev-start")
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
@@ -201,13 +202,22 @@ class AlphaVpnService : VpnService() {
         Thread {
             val self = runCatching { NativeApi.selfTest(this@AlphaVpnService) }
                 .getOrElse { "самопроверка не прошла: ${it.message ?: it.javaClass.simpleName}" }
+            var broken = false
             val verdict = try {
                 val value = NativeApi.speedTest(2_000_000)
                 "после подключения: ${value["mbps"]} Мбит/с; $self"
             } catch (e: Throwable) {
+                broken = true
                 "после подключения: ${e.message ?: e.javaClass.simpleName}; $self"
             }
             runCatching { NativeApi.reportDiagnostics(this@AlphaVpnService, verdict) }
+            // Туннель поднялся, но данные не идут: одна попытка перезапуска,
+            // прежде чем показывать пользователю «подключено».
+            if (broken && running && !probeRetried) {
+                probeRetried = true
+                AppEventLog.record(this@AlphaVpnService, "VPN", "Данные не идут — перезапуск туннеля")
+                restartTunnel()
+            }
         }.start()
     }
 

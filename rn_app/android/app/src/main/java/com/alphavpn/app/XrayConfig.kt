@@ -8,20 +8,6 @@ import org.json.JSONObject
 object XrayConfig {
     const val SOCKS_PORT = 10808
 
-    /**
-     * Имя узла превращаем в адрес средствами Android. Ядро собрано без cgo, и его
-     * собственный резолвер не видит DNS-серверы системы: соединение с узлом по имени
-     * молча не устанавливается. Для TLS/Reality имя остаётся в serverName.
-     */
-    private fun resolveHost(host: String): String {
-        if (host.isEmpty() || host.contains(':') || host.matches(Regex("^[0-9.]+$"))) return host
-        return try {
-            java.net.InetAddress.getByName(host)?.hostAddress ?: host
-        } catch (_: Throwable) {
-            host
-        }
-    }
-
     /** vless://, vmess://, trojan://, ss:// -> JSON-конфиг Xray */
     fun build(link: String, logDir: String = ""): String {
         val proxy = when (link.substringBefore("://", "").lowercase()) {
@@ -40,14 +26,7 @@ object XrayConfig {
             .put("sniffing", JSONObject().put("enabled", true)
                 .put("destOverride", JSONArray().put("http").put("tls")).put("routeOnly", true))
 
-        // UDP/443 — это QUIC. Через туннель он теряется, и видео встаёт через пару
-        // секунд; блокируем его, чтобы приложения сразу шли по TCP.
-        val routing = JSONObject().put("domainStrategy", "AsIs").put("rules", JSONArray().put(
-            JSONObject().put("type", "field").put("network", "udp")
-                .put("port", "443").put("outboundTag", "block")
-        ))
-
-        val log = JSONObject().put("loglevel", "info")
+        val log = JSONObject().put("loglevel", "warning")
         if (logDir.isNotEmpty()) {
             // Ошибки ядра — единственное место, где видно, почему не поднимается соединение с узлом.
             log.put("error", "$logDir/xray.log").put("access", "none")
@@ -55,7 +34,6 @@ object XrayConfig {
 
         return JSONObject()
             .put("log", log)
-            .put("routing", routing)
             .put("inbounds", JSONArray().put(socksIn))
             .put("outbounds", JSONArray()
                 .put(proxy)
@@ -80,7 +58,7 @@ object XrayConfig {
             .put("tag", "proxy")
             .put("protocol", "vless")
             .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject()
-                .put("address", resolveHost(host)).put("port", port)
+                .put("address", host).put("port", port)
                 .put("users", JSONArray().put(user)))))
             .put("streamSettings", streamSettings(net, sec, q, host))
     }
@@ -120,7 +98,7 @@ object XrayConfig {
             .put("tag", "proxy")
             .put("protocol", "vmess")
             .put("settings", JSONObject().put("vnext", JSONArray().put(JSONObject()
-                .put("address", resolveHost(host)).put("port", port)
+                .put("address", host).put("port", port)
                 .put("users", JSONArray().put(user)))))
             .put("streamSettings", streamSettings(net, sec, q, host))
     }
@@ -135,7 +113,7 @@ object XrayConfig {
         val net = networkName(q("type"))
         val sec = q("security").ifEmpty { "tls" }
         val server = JSONObject()
-            .put("address", resolveHost(host)).put("port", port)
+            .put("address", host).put("port", port)
             .put("password", password).put("level", 8)
 
         return JSONObject()
@@ -167,7 +145,7 @@ object XrayConfig {
         if (method.isEmpty() || host.isEmpty()) throw ApiException("Некорректная ss-ссылка")
         val port = hostPort.substringAfterLast(':').toIntOrNull() ?: 8388
         val server = JSONObject()
-            .put("address", resolveHost(host)).put("port", port)
+            .put("address", host).put("port", port)
             .put("method", method).put("password", password).put("level", 8)
 
         return JSONObject()

@@ -474,7 +474,16 @@ object NativeApi {
     private fun tlsProbe(host: String, sni: String, port: Int, timeout: Int): String {
         val started = System.currentTimeMillis()
         return try {
-            val factory = javax.net.ssl.SSLContext.getDefault().socketFactory
+            // Сертификат здесь не проверяем: задача — понять, доходит ли рукопожатие,
+            // а у Reality сертификат чужого сайта.
+            val permissive = arrayOf<javax.net.ssl.TrustManager>(object : javax.net.ssl.X509TrustManager {
+                override fun checkClientTrusted(chain: Array<java.security.cert.X509Certificate>?, authType: String?) = Unit
+                override fun checkServerTrusted(chain: Array<java.security.cert.X509Certificate>?, authType: String?) = Unit
+                override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+            })
+            val context = javax.net.ssl.SSLContext.getInstance("TLS")
+            context.init(null, permissive, null)
+            val factory = context.socketFactory
             (factory.createSocket() as javax.net.ssl.SSLSocket).use { socket ->
                 socket.connect(java.net.InetSocketAddress(host, port), timeout)
                 socket.sslParameters = socket.sslParameters.apply {
@@ -538,12 +547,15 @@ object NativeApi {
         val port = if ((uri?.port ?: -1) > 0) uri!!.port else 443
         val ip = try { java.net.InetAddress.getByName(host)?.hostAddress ?: host } catch (_: Throwable) { host }
         val results = mutableListOf<String>()
+        AppEventLog.record(context, "ПРОВЕРКА", "старт, узел $host:$port")
         results += "узел $ip:$port"
         results += "сеть: " + tcpProbe(ip, port, 5_000)
         results += "tls: " + tlsProbe(ip, host, port, 6_000)
         results += "туннель/ip: " + socksProbeRequest("1.1.1.1", 80, "/", 8_000)
         results += "туннель/имя: " + socksProbeRequest("example.com", 80, "/", 8_000)
         results += "туннель/узел: " + socksProbeRequest(ip, port, null, 8_000)
+        // Каждая проверка отдельной строкой: журнал режет длинные сообщения.
+        results.forEach { AppEventLog.record(context, "ПРОВЕРКА", it) }
         return results.joinToString("; ")
     }
 
@@ -653,7 +665,9 @@ object NativeApi {
             .put("email", prefs(context).getString("email", "") ?: "")
             .put("operator", carrier)
             .put("app_version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-            .put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}")
+            .put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}" +
+                " / ${android.os.Build.SUPPORTED_ABIS.firstOrNull() ?: "?"}" +
+                " / ${if (android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty()) "64" else "32"} бита")
             .put("verdict", verdict.take(200))
             .put("checks", checks)
             .put("version", appVersion(context)["name"].toString() + " (" + appVersion(context)["code"] + ")")
