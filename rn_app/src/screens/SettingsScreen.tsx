@@ -147,6 +147,17 @@ export function SettingsScreen(): React.JSX.Element {
 
       <Notice text={notice} tone="ok" />
 
+      <SectionTitle>Помощь</SectionTitle>
+      <Card>
+        <Row
+          last
+          title="Как подключиться"
+          subtitle="пошаговая инструкция с нуля"
+          icon="doc"
+          onPress={() => push({ name: 'onboarding' })}
+        />
+      </Card>
+
       <SectionTitle>Подписка</SectionTitle>
       <Card>
         <Row

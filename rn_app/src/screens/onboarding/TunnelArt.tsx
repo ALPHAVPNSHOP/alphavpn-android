@@ -3,11 +3,13 @@ import { Animated, Easing, Text, View } from 'react-native';
 import { useTheme } from '../../theme/ThemeProvider';
 import { Icon } from '../../ui/kit';
 
+export type TunnelVariant = 'intro' | 'button' | 'servers' | 'check' | 'shield';
+
 /**
- * Схема к слайду обучения. Рисуется примитивами, без картинок: весит ничего,
+ * Схема к шагу обучения. Рисуется примитивами, без картинок: весит ничего,
  * перекрашивается вместе с темой и не мылится на больших экранах.
  */
-export function TunnelArt({ step }: { step: number }): React.JSX.Element {
+export function TunnelArt({ variant }: { variant: TunnelVariant }): React.JSX.Element {
   const { theme } = useTheme();
   const fade = useRef(new Animated.Value(0)).current;
 
@@ -19,7 +21,7 @@ export function TunnelArt({ step }: { step: number }): React.JSX.Element {
       easing: Easing.out(Easing.quad),
       useNativeDriver: true,
     }).start();
-  }, [fade, step]);
+  }, [fade, variant]);
 
   const dashed = {
     width: 34,
@@ -27,6 +29,17 @@ export function TunnelArt({ step }: { step: number }): React.JSX.Element {
     borderStyle: 'dashed' as const,
     borderColor: theme.dim,
   };
+  const pill = (label: string, color: string, background: string) => (
+    <View
+      style={{
+        paddingHorizontal: 12,
+        paddingVertical: 4,
+        borderRadius: 6,
+        backgroundColor: background,
+      }}>
+      <Text style={{ color, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}>{label}</Text>
+    </View>
+  );
   const node = (active: boolean, width: number) => (
     <View
       key={width}
@@ -54,7 +67,7 @@ export function TunnelArt({ step }: { step: number }): React.JSX.Element {
           { translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) },
         ],
       }}>
-      {step === 0 ? (
+      {variant === 'intro' ? (
         <>
           <View
             style={{
@@ -90,7 +103,26 @@ export function TunnelArt({ step }: { step: number }): React.JSX.Element {
         </>
       ) : null}
 
-      {step === 1 ? (
+      {variant === 'button' ? (
+        <View style={{ alignItems: 'center', gap: 10 }}>
+          <View
+            style={{
+              width: 78,
+              height: 78,
+              borderRadius: 39,
+              borderWidth: 3,
+              borderColor: theme.red,
+              backgroundColor: theme.redSoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Icon name="shield" color={theme.red} size={30} />
+          </View>
+          {pill('ПОДКЛЮЧИТЬ', theme.text, theme.card2)}
+        </View>
+      ) : null}
+
+      {variant === 'servers' ? (
         <View style={{ gap: 8 }}>
           {node(false, 96)}
           {node(true, 120)}
@@ -98,7 +130,26 @@ export function TunnelArt({ step }: { step: number }): React.JSX.Element {
         </View>
       ) : null}
 
-      {step === 2 ? (
+      {variant === 'check' ? (
+        <View style={{ alignItems: 'center', gap: 10 }}>
+          <View
+            style={{
+              width: 78,
+              height: 78,
+              borderRadius: 39,
+              borderWidth: 3,
+              borderColor: theme.ok,
+              backgroundColor: theme.okSoft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}>
+            <Icon name="shield" color={theme.ok} size={30} />
+          </View>
+          {pill('ЗАЩИЩЕНО', theme.ok, theme.okSoft)}
+        </View>
+      ) : null}
+
+      {variant === 'shield' ? (
         <>
           <View
             style={{
@@ -113,42 +164,7 @@ export function TunnelArt({ step }: { step: number }): React.JSX.Element {
           </View>
           <View style={{ gap: 8 }}>
             <View style={[dashed, { width: 44 }]} />
-            <View
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 4,
-                borderRadius: 6,
-                backgroundColor: theme.card2,
-              }}>
-              <Text style={{ color: theme.muted, fontSize: 11, fontWeight: '700' }}>
-                KILL SWITCH
-              </Text>
-            </View>
-          </View>
-        </>
-      ) : null}
-
-      {step === 3 ? (
-        <>
-          <View
-            style={{
-              width: 56,
-              height: 56,
-              borderRadius: 28,
-              backgroundColor: theme.card2,
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
-            <Icon name="gift" color={theme.red} size={28} />
-          </View>
-          <View
-            style={{
-              paddingHorizontal: 12,
-              paddingVertical: 4,
-              borderRadius: 6,
-              backgroundColor: theme.redSoft,
-            }}>
-            <Text style={{ color: theme.red, fontSize: 11, fontWeight: '700' }}>+3 ДНЯ</Text>
+            {pill('KILL SWITCH', theme.muted, theme.card2)}
           </View>
         </>
       ) : null}

@@ -226,6 +226,21 @@ test('каждая вкладка открывает свой раздел', asy
   expect(screenText(renderer)).toContain('185.10.20.30');
 });
 
+test('инструкция для новичка открывается из настроек', async () => {
+  const renderer = await mount();
+
+  await press(renderer, 'Настройки');
+  await press(renderer, 'Как подключиться');
+  expect(screenText(renderer)).toContain('VPN в одно нажатие');
+
+  await press(renderer, 'Далее');
+  expect(screenText(renderer)).toContain('Что нажать');
+
+  // Инструкция закрывается и возвращает в настройки, а не в пустоту.
+  await press(renderer, 'Пропустить');
+  expect(screenText(renderer)).toContain('Автоподключение');
+});
+
 test('разделы из настроек и главной открываются и закрываются', async () => {
   const renderer = await mount();
 

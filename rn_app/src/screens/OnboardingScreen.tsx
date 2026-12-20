@@ -3,27 +3,71 @@ import { Text, View } from 'react-native';
 import { useNav } from '../nav';
 import { call } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
-import { Card, PrimaryButton, Screen, Title } from '../ui/kit';
-import { TunnelArt } from './onboarding/TunnelArt';
+import { RADIUS } from '../theme/theme';
+import { Card, Icon, PrimaryButton, Screen, Title } from '../ui/kit';
+import { TunnelArt, TunnelVariant } from './onboarding/TunnelArt';
 
-type Slide = { title: string; body: string };
+type Step = {
+  badge: string;
+  title: string;
+  bullets: string[];
+  /** Дословное действие: что именно нажать, чтобы шаг выполнился. */
+  press?: string;
+  art: TunnelVariant;
+};
 
-const SLIDES: Slide[] = [
+const STEPS: Step[] = [
   {
-    title: 'Один туннель для всего',
-    body: 'AlphaVPN шифрует трафик телефона целиком: сайты, приложения и мессенджеры идут через один защищённый канал. Включается одной кнопкой на главном экране.',
+    badge: 'Знакомство',
+    title: 'VPN в одно нажатие',
+    bullets: [
+      'AlphaVPN пропускает весь трафик телефона через шифрованный туннель: сайты, приложения, мессенджеры.',
+      'Настраивать ничего не нужно. Пробный доступ на 3 дня уже включён для этого устройства.',
+    ],
+    art: 'intro',
   },
   {
-    title: 'Серверы из вашей подписки',
-    body: 'Во вкладке «Серверы» только ваши узлы. Нажмите на узел — туннель переключится на него. Кнопка «Лучший» замерит пинг и выберет самый быстрый, звёздочка закрепит любимый наверху.',
+    badge: 'Шаг 1 из 3',
+    title: 'Включите защиту',
+    bullets: [
+      'На главном экране нажмите круглую кнопку «Подключить» в центре.',
+      'Android спросит разрешение на VPN — нажмите «ОК». Без него туннель не поднимется.',
+      'Кнопка станет зелёной, а под ней пойдёт время сессии.',
+    ],
+    press: 'Круглая кнопка «Подключить» в центре главного экрана',
+    art: 'button',
   },
   {
-    title: 'Разрешение и защита при обрыве',
-    body: 'При первом подключении Android спросит разрешение на VPN — без него туннель не поднять. В настройках включите Kill Switch: тогда при обрыве трафик не уйдёт в обход VPN, а приложение само попробует восстановить соединение.',
+    badge: 'Шаг 2 из 3',
+    title: 'Выберите страну',
+    bullets: [
+      'Внизу экрана откройте вкладку «Серверы».',
+      'Нажмите страну — VPN сразу переключится на неё.',
+      'Если выбирать не хочется, нажмите «Лучший»: мы замерим пинг и возьмём самый быстрый узел.',
+    ],
+    press: 'Вкладка «Серверы» внизу экрана, затем страна или «Лучший»',
+    art: 'servers',
   },
   {
-    title: 'Подписка и квесты',
-    body: 'Подписку можно продлить в приложении, а квесты за просмотр ролика добавляют дни бесплатно. Аккаунт нужен, чтобы работали устройства, оплата и поддержка.',
+    badge: 'Шаг 3 из 3',
+    title: 'Проверьте, что работает',
+    bullets: [
+      'На главной написано «Защищено», а под кнопкой идёт таймер — значит туннель поднят.',
+      'Откройте любой сайт. Если он не грузится, вернитесь в «Серверы» и выберите другую страну.',
+    ],
+    press: 'Главный экран: надпись «Защищено» и таймер под кнопкой',
+    art: 'check',
+  },
+  {
+    badge: 'Если что-то не так',
+    title: 'Что делать дальше',
+    bullets: [
+      'VPN выключился после смены сети — просто нажмите кнопку ещё раз.',
+      'В «Настройках» включите Kill Switch и «Экономию батареи», иначе Android может выгрузить приложение в фоне.',
+      'Пробные 3 дня закончатся — продлить можно в «Настройки → Купить или продлить».',
+      'Эта инструкция всегда под рукой: «Настройки → Как подключиться».',
+    ],
+    art: 'shield',
   },
 ];
 
@@ -38,8 +82,8 @@ export function OnboardingScreen(): React.JSX.Element {
     call('onboarding_mark_seen').catch(() => undefined);
   }, []);
 
-  const slide = SLIDES[index];
-  const last = index === SLIDES.length - 1;
+  const step = STEPS[index];
+  const last = index === STEPS.length - 1;
 
   const finish = async () => {
     // Уведомление об обрыве бесполезно без разрешения: спрашиваем сразу, пока человек здесь.
@@ -76,21 +120,66 @@ export function OnboardingScreen(): React.JSX.Element {
       <View style={{ paddingTop: 12 }}>
         <Text
           style={{ color: theme.muted, fontSize: 11, letterSpacing: 1.2, fontWeight: '700' }}>
-          {index + 1} / {SLIDES.length}
+          {step.badge}
         </Text>
-        <Title>{slide.title}</Title>
+        <Title>{step.title}</Title>
       </View>
 
-      <TunnelArt step={index} />
+      <TunnelArt variant={step.art} />
 
       <Card>
-        <Text style={{ color: theme.text, fontSize: 13, lineHeight: 20, padding: 16 }}>
-          {slide.body}
-        </Text>
+        <View style={{ padding: 16, gap: 10 }}>
+          {step.bullets.map(bullet => (
+            <View key={bullet} style={{ flexDirection: 'row', gap: 10 }}>
+              <View
+                style={{
+                  width: 5,
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: theme.red,
+                  marginTop: 7,
+                }}
+              />
+              <Text style={{ flex: 1, color: theme.text, fontSize: 13, lineHeight: 20 }}>
+                {bullet}
+              </Text>
+            </View>
+          ))}
+        </View>
       </Card>
 
+      {step.press ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 10,
+            alignItems: 'flex-start',
+            backgroundColor: theme.redSoft,
+            borderRadius: RADIUS.row,
+            padding: 12,
+            marginTop: 12,
+          }}>
+          <Icon name="doc" color={theme.red} size={16} />
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                color: theme.red,
+                fontSize: 10,
+                fontWeight: '700',
+                letterSpacing: 0.9,
+                textTransform: 'uppercase',
+              }}>
+              Что нажать
+            </Text>
+            <Text style={{ color: theme.text, fontSize: 13, lineHeight: 19, marginTop: 2 }}>
+              {step.press}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       <View style={{ flexDirection: 'row', gap: 4, justifyContent: 'center', marginTop: 16 }}>
-        {SLIDES.map((item, dot) => (
+        {STEPS.map((item, dot) => (
           <View
             key={item.title}
             style={{
@@ -110,34 +199,44 @@ export function OnboardingScreen(): React.JSX.Element {
       ) : null}
 
       {last ? (
-        <PrimaryButton
-          label={busy ? 'Подключаем…' : 'Подключить сейчас'}
-          onPress={connectNow}
-          disabled={busy}
-          style={{ marginTop: 24 }}
-        />
+        <>
+          <PrimaryButton
+            label={busy ? 'Подключаем…' : 'Подключить сейчас'}
+            onPress={connectNow}
+            disabled={busy}
+            style={{ marginTop: 24 }}
+          />
+          <PrimaryButton
+            label="Открыть главный экран"
+            tone="ghost"
+            onPress={finish}
+            style={{ marginTop: 12 }}
+          />
+        </>
       ) : (
-        <PrimaryButton
-          label="Далее"
-          onPress={() => setIndex(index + 1)}
-          style={{ marginTop: 24 }}
-        />
+        <>
+          <PrimaryButton
+            label="Далее"
+            onPress={() => setIndex(index + 1)}
+            style={{ marginTop: 24 }}
+          />
+          {index > 0 ? (
+            <PrimaryButton
+              label="Назад"
+              tone="ghost"
+              onPress={() => setIndex(index - 1)}
+              style={{ marginTop: 12 }}
+            />
+          ) : null}
+          <Text
+            onPress={finish}
+            accessibilityRole="button"
+            accessibilityLabel="Пропустить обучение"
+            style={{ color: theme.muted, fontSize: 13, textAlign: 'center', marginTop: 16 }}>
+            Пропустить
+          </Text>
+        </>
       )}
-      {index > 0 ? (
-        <PrimaryButton
-          label="Назад"
-          tone="ghost"
-          onPress={() => setIndex(index - 1)}
-          style={{ marginTop: 12 }}
-        />
-      ) : null}
-      <Text
-        onPress={finish}
-        accessibilityRole="button"
-        accessibilityLabel="Пропустить обучение"
-        style={{ color: theme.muted, fontSize: 13, textAlign: 'center', marginTop: 16 }}>
-        {last ? 'Закрыть' : 'Пропустить'}
-      </Text>
     </Screen>
   );
 }
