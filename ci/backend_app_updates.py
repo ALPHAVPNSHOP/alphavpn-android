@@ -259,6 +259,18 @@ async def _avapp_admin_installs(days: int = 30, q: str = "", admin=Depends(_av_g
     }
 
 
+@app.get("/api/admin/app/manifest")
+async def _avapp_admin_manifest(admin=Depends(_av_guard)):
+    """Общий манифест сайта — чтобы заполнить форму доставки одним нажатием."""
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            response = await client.get("https://alphavpnshop.ru/download/version.json")
+            response.raise_for_status()
+            return response.json()
+    except Exception as exc:
+        raise HTTPException(502, f"Манифест недоступен: {exc}")
+
+
 @app.get("/api/admin/app/rollouts")
 async def _avapp_admin_rollouts(admin=Depends(_av_guard)):
     await _avapp_init()
@@ -406,6 +418,8 @@ label{display:block;font-size:11px;color:var(--ink3);text-transform:uppercase;le
   </div>
   <label>Что нового (увидят в окне обновления)</label>
   <input type="text" id="notes" placeholder="Коротко, одной строкой">
+  <label>Или аккаунты по email — через запятую</label>
+  <input type="text" id="emails" placeholder="client@example.com, second@example.com">
   <div class="row" style="margin-top:14px">
     <label style="margin:0"><input type="checkbox" id="req" style="width:auto;margin-right:6px">обязательное</label>
     <span class="sp"></span>
@@ -472,7 +486,9 @@ function form(){return {version_code:+document.getElementById('vcode').value||0,
   url32:document.getElementById('url32').value,sha256_32:document.getElementById('sha32').value,
   size32:+document.getElementById('size32').value||0,notes:document.getElementById('notes').value,
   required:document.getElementById('req').checked};}
-function send(targets){var body=form();body.targets=targets;
+function emails(){return document.getElementById('emails').value.split(',')
+  .map(function(v){return v.trim().toLowerCase();}).filter(function(v){return v.indexOf('@')>0;});}
+function send(targets){var body=form();body.targets=targets.concat(emails());
   if(!body.version_code||!body.url){alert('Нужны номер сборки и ссылка на APK');return;}
   api('/api/admin/app/rollout',{method:'POST',body:JSON.stringify(body)})
     .then(function(){loadRollouts();alert('Доставка создана');})
@@ -485,11 +501,11 @@ document.getElementById('rows').addEventListener('change',function(e){var t=e.ta
 document.getElementById('all').onclick=function(){DATA.installs.forEach(function(i){SEL[i.install_hash]=true;});drawRows({installs:DATA.installs});};
 document.getElementById('none').onclick=function(){SEL={};drawRows({installs:DATA.installs});};
 document.getElementById('sendSel').onclick=function(){var t=Object.keys(SEL).filter(function(k){return SEL[k];});
-  if(!t.length){alert('Отметьте устройства в таблице');return;}send(t);};
+  if(!t.length&&!emails().length){alert('Отметьте устройства в таблице или укажите email');return;}send(t);};
 document.getElementById('sendAll').onclick=function(){if(confirm('Отправить обновление всем установленным приложениям?'))send(['all']);};
 document.getElementById('rl').addEventListener('click',function(e){var t=e.target.closest('[data-stop]');
   if(!t)return;api('/api/admin/app/rollout/'+t.getAttribute('data-stop')+'/stop',{method:'POST',body:'{}'}).then(loadRollouts);});
-document.getElementById('fill').onclick=function(){fetch('/download/version.json').then(function(r){return r.json();})
+document.getElementById('fill').onclick=function(){api('/api/admin/app/manifest')
   .then(function(m){document.getElementById('vcode').value=m.versionCode||'';document.getElementById('vname').value=m.version||'';
     document.getElementById('url').value=m.url||'';document.getElementById('sha').value=m.sha256||'';document.getElementById('size').value=m.size||'';
     document.getElementById('url32').value=m.url32||'';document.getElementById('sha32').value=m.sha256_32||'';document.getElementById('size32').value=m.size32||'';
