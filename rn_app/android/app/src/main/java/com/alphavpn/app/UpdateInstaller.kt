@@ -270,18 +270,30 @@ object UpdateInstaller {
         }
     }
 
+    private var activityRef: java.lang.ref.WeakReference<Activity>? = null
+
+    /** Экран, с которого запускаем установку: из него показываем системное подтверждение. */
+    fun noteActivity(activity: Activity?) {
+        if (activity != null) activityRef = java.lang.ref.WeakReference(activity)
+    }
+
+    fun liveActivity(): Activity? = activityRef?.get()
+
     fun install(context: Context, activity: Activity?, apk: File) {
         if (!signerMatches(context, apk)) {
             stage(STAGE_FAILED)
             throw IllegalStateException("Обновление подписано другим ключом — установка отменена")
         }
-        // Device owner ставит молча, ему нужна сессия. Обычному приложению системное окно
-        // подтверждения открываем из активного экрана: запуск из приёмника Android 10+
-        // блокирует, и установка молча зависает на ожидании подтверждения.
-        if (!isSilentInstallAllowed(context)) {
-            openInstaller(context, activity, apk)
-            return
-        }
+        noteActivity(activity)
+        // Сессия установщика копирует APK в своё хранилище, пока приложение на экране.
+        // Дальше система ставит файл сама и не зависит от нашего процесса: при передаче
+        // через content:// она читает файл из приложения и встаёт, если его выгрузили.
+        if (installViaSession(context, apk)) return
+        openInstaller(context, activity, apk)
+    }
+
+    /** true — сессия создана и передана системе, дальше она сама спросит подтверждение. */
+    private fun installViaSession(context: Context, apk: File): Boolean {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(context.packageName)
@@ -291,7 +303,8 @@ object UpdateInstaller {
         val sessionId = try {
             installer.createSession(params)
         } catch (e: Exception) {
-            throw IllegalStateException(describeFailure(e), e)
+            Log.w(TAG, "cannot create install session", e)
+            return false
         }
         try {
             installer.openSession(sessionId).use { session ->
@@ -308,17 +321,21 @@ object UpdateInstaller {
                 val pending = PendingIntent.getBroadcast(context, sessionId, result, flags)
                 session.commit(pending.intentSender)
             }
+            stage(STAGE_AWAITING_USER)
+            return true
         } catch (e: Exception) {
+            Log.w(TAG, "install session failed", e)
             try {
                 installer.abandonSession(sessionId)
             } catch (_: Exception) {
             }
-            throw IllegalStateException(describeFailure(e), e)
+            return false
         }
     }
 
     /** Системное окно установки из активного экрана: единственный путь, который не блокируется. */
     fun openInstaller(context: Context, activity: Activity?, apk: File) {
+        noteActivity(activity)
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
         val intent = Intent(Intent.ACTION_VIEW)
             .setDataAndType(uri, "application/vnd.android.package-archive")

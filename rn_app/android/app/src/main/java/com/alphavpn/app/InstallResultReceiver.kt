@@ -28,8 +28,11 @@ class InstallResultReceiver : BroadcastReceiver() {
                 return
             }
             confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val host = UpdateInstaller.liveActivity()
             try {
-                context.startActivity(confirmation)
+                // С живого экрана окно подтверждения открывается всегда; из приёмника
+                // Android 10+ может заблокировать запуск и установка молча повиснет.
+                (host ?: context).startActivity(confirmation)
             } catch (e: Exception) {
                 Log.w("AlphaVPN-Update", "cannot open the installer", e)
                 UpdateInstaller.rememberResult(
