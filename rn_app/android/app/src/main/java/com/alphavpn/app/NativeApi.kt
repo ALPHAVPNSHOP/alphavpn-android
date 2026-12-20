@@ -622,9 +622,8 @@ object NativeApi {
     }
 
     fun connect(context: Context, config: String) {
-        // Флаг ставится до startService: иначе первый же опрос статуса видит
-        // «не подключено, не подключается» и запускает лишнее переподключение.
-        AlphaVpnService.starting = true
+        // Отметка о запросе, а не starting: по starting сервис отбрасывает команду старта.
+        AlphaVpnService.requestedAt = android.os.SystemClock.elapsedRealtime()
         // Remember the last working config so the boot receiver can restore the tunnel.
         prefs(context).edit().putString("last_config", config).apply()
         val intent = android.content.Intent(context, AlphaVpnService::class.java)

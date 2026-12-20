@@ -91,7 +91,7 @@ class VpnBridge(private val host: Host) {
     CrashDump.fatal(ctx, arg<String>(args, "message") ?: "падение JS без текста")
     promise.resolveAny(true)
 }
-"vpn_status" -> promise.resolveAny(mapOf("connected" to AlphaVpnService.running, "connecting" to AlphaVpnService.starting))
+"vpn_status" -> promise.resolveAny(mapOf("connected" to AlphaVpnService.running, "connecting" to (AlphaVpnService.starting || AlphaVpnService.connectRequested())))
 // Имя оператора нужно статистике транспортов: без него нельзя сказать,
 // что именно режет конкретный оператор.
 "carrier_name" -> {

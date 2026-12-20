@@ -546,6 +546,7 @@ class AlphaVpnService : VpnService() {
     private fun publish(state: Boolean, error: String?) {
         running = state
         starting = false
+        requestedAt = 0L
         Handler(Looper.getMainLooper()).post { listener?.invoke(state, error) }
     }
 
@@ -560,6 +561,12 @@ class AlphaVpnService : VpnService() {
         private const val TUNNEL_TIMEOUT_MS = 20_000L
         @Volatile var running = false
         @Volatile var starting = false
+        // Момент запроса подключения: нужен только для статуса в UI. Отдельно от
+        // starting, потому что по starting сервис отбрасывает повторную команду старта.
+        @Volatile var requestedAt = 0L
+
+        fun connectRequested(): Boolean =
+            requestedAt > 0L && android.os.SystemClock.elapsedRealtime() - requestedAt < 15_000L
         @Volatile var connectedSince = 0L
         @Volatile var liveSessionRx = 0L
         @Volatile var liveSessionTx = 0L
