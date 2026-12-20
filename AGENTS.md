@@ -210,6 +210,11 @@ SMTP из настроек. Telegram в коде подключён, но с э�
   предзагрузка через `update_prefetch`, установка через `update_install`.
   Прогресс приходит событием `updateEvent`. Манифест публикуется отдельно от CI,
   поэтому новая сборка в манифест сама не попадает.
+- APK установщику отдаём через `FileProvider` (`${applicationId}.updates`) из активного
+  экрана: `startActivity` из `BroadcastReceiver` на Android 10+ блокируется, и установка
+  молча висит на ожидании подтверждения. Сессия `PackageInstaller` — только для device owner.
+  События этапов доходят до JS лишь потому, что `VpnModule.init` назначает
+  `UpdateInstaller.listener`; без этого окно обновления молчит.
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
 - `promise.resolve` не принимает Kotlin `Map`/`List`: падает с
   `Cannot convert argument of type class java.util.LinkedHashMap` и роняет процесс
