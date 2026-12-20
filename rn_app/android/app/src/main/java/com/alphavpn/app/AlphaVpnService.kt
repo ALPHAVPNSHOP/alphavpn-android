@@ -199,11 +199,13 @@ class AlphaVpnService : VpnService() {
     private val postConnectReport = Runnable {
         if (!running) return@Runnable
         Thread {
+            val self = runCatching { NativeApi.selfTest(this@AlphaVpnService) }
+                .getOrElse { "самопроверка не прошла: ${it.message ?: it.javaClass.simpleName}" }
             val verdict = try {
                 val value = NativeApi.speedTest(2_000_000)
-                "после подключения: ${value["mbps"]} Мбит/с (${value["probe"]})"
+                "после подключения: ${value["mbps"]} Мбит/с; $self"
             } catch (e: Throwable) {
-                "после подключения: проба не прошла: ${e.message ?: e.javaClass.simpleName}"
+                "после подключения: ${e.message ?: e.javaClass.simpleName}; $self"
             }
             runCatching { NativeApi.reportDiagnostics(this@AlphaVpnService, verdict) }
         }.start()

@@ -450,6 +450,103 @@ object NativeApi {
      * Скорость приёма через туннель. Свои сокеты приложение в VPN не отправляет,
      * поэтому качаем через локальный SOCKS ядра — иначе замер был бы про домашний канал.
      */
+    private fun readFully(input: java.io.InputStream, buffer: ByteArray) {
+        var offset = 0
+        while (offset < buffer.size) {
+            val read = input.read(buffer, offset, buffer.size - offset)
+            if (read <= 0) throw java.io.EOFException("соединение закрыто")
+            offset += read
+        }
+    }
+
+    private fun tcpProbe(host: String, port: Int, timeout: Int): String {
+        val started = System.currentTimeMillis()
+        return try {
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress(host, port), timeout)
+                "ok ${System.currentTimeMillis() - started} мс"
+            }
+        } catch (e: Exception) {
+            "ошибка ${e.javaClass.simpleName}"
+        }
+    }
+
+    private fun tlsProbe(host: String, sni: String, port: Int, timeout: Int): String {
+        val started = System.currentTimeMillis()
+        return try {
+            val factory = javax.net.ssl.SSLContext.getDefault().socketFactory
+            (factory.createSocket() as javax.net.ssl.SSLSocket).use { socket ->
+                socket.connect(java.net.InetSocketAddress(host, port), timeout)
+                socket.sslParameters = socket.sslParameters.apply {
+                    serverNames = listOf(javax.net.ssl.SNIHostName(sni))
+                }
+                socket.startHandshake()
+                "ok ${socket.session.protocol} ${System.currentTimeMillis() - started} мс"
+            }
+        } catch (e: Exception) {
+            "ошибка ${e.javaClass.simpleName}: ${(e.message ?: "").take(40)}"
+        }
+    }
+
+    /** Запрос через локальный SOCKS ядра: сначала CONNECT, при httpPath ещё и GET. */
+    private fun socksProbeRequest(host: String, port: Int, httpPath: String?, timeout: Int): String {
+        val started = System.currentTimeMillis()
+        return try {
+            java.net.Socket().use { socket ->
+                socket.connect(java.net.InetSocketAddress("127.0.0.1", XrayConfig.SOCKS_PORT), timeout)
+                socket.soTimeout = timeout
+                val output = socket.getOutputStream()
+                val input = socket.getInputStream()
+                output.write(byteArrayOf(5, 1, 0))
+                output.flush()
+                val greeting = ByteArray(2)
+                readFully(input, greeting)
+                if (greeting[0] != 5.toByte() || greeting[1] != 0.toByte()) return "socks отказ"
+                val address = if (host.matches(Regex("^[0-9.]+$"))) {
+                    byteArrayOf(1) + java.net.InetAddress.getByName(host).address
+                } else {
+                    byteArrayOf(3, host.length.toByte()) + host.toByteArray()
+                }
+                output.write(byteArrayOf(5, 1, 0) + address + byteArrayOf((port shr 8).toByte(), port.toByte()))
+                output.flush()
+                val head = ByteArray(4)
+                readFully(input, head)
+                if (head[1] != 0.toByte()) return "socks код ${head[1].toInt() and 0xFF}"
+                when (head[3].toInt()) {
+                    1 -> readFully(input, ByteArray(4))
+                    4 -> readFully(input, ByteArray(16))
+                    3 -> { val length = input.read(); readFully(input, ByteArray(length)) }
+                }
+                readFully(input, ByteArray(2))
+                if (httpPath == null) return "ok ${System.currentTimeMillis() - started} мс"
+                output.write("GET $httpPath HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n\r\n".toByteArray())
+                output.flush()
+                val line = ByteArray(96)
+                val read = input.read(line)
+                if (read <= 0) "connect ok, ответа нет" else "ok " + String(line, 0, read).lineSequence().first()
+            }
+        } catch (e: Exception) {
+            "ошибка ${e.javaClass.simpleName}: ${(e.message ?: "").take(40)}"
+        }
+    }
+
+    /** Самопроверка: где именно рвётся — сеть до узла, TLS, или данные в туннеле. */
+    fun selfTest(context: Context): String {
+        val link = lastLink(context).orEmpty()
+        val uri = try { android.net.Uri.parse(link) } catch (_: Exception) { null }
+        val host = uri?.host ?: ""
+        val port = if ((uri?.port ?: -1) > 0) uri!!.port else 443
+        val ip = try { java.net.InetAddress.getByName(host)?.hostAddress ?: host } catch (_: Throwable) { host }
+        val results = mutableListOf<String>()
+        results += "узел $ip:$port"
+        results += "сеть: " + tcpProbe(ip, port, 5_000)
+        results += "tls: " + tlsProbe(ip, host, port, 6_000)
+        results += "туннель/ip: " + socksProbeRequest("1.1.1.1", 80, "/", 8_000)
+        results += "туннель/имя: " + socksProbeRequest("example.com", 80, "/", 8_000)
+        results += "туннель/узел: " + socksProbeRequest(ip, port, null, 8_000)
+        return results.joinToString("; ")
+    }
+
     fun speedTest(bytes: Int = 5_000_000): Map<String, Any> {
         if (!AlphaVpnService.running) throw ApiException("Сначала подключите VPN")
         val proxy = java.net.Proxy(
