@@ -551,7 +551,9 @@ object NativeApi {
         results += "узел $ip:$port"
         results += "сеть: " + tcpProbe(ip, port, 5_000)
         results += "tls: " + tlsProbe(ip, host, port, 6_000)
-        results += "туннель/ip: " + socksProbeRequest("1.1.1.1", 80, "/", 8_000)
+        // Тот же сайт по адресу: сравнение с проверкой по имени показывает,
+        // теряется ли адрес назначения по дороге.
+        results += "туннель/адрес example.com: " + socksProbeRequest("93.184.216.34", 80, "/", 8_000)
         results += "туннель/имя: " + socksProbeRequest("example.com", 80, "/", 8_000)
         results += "туннель/узел: " + socksProbeRequest(ip, port, null, 8_000)
         // Каждая проверка отдельной строкой: журнал режет длинные сообщения.

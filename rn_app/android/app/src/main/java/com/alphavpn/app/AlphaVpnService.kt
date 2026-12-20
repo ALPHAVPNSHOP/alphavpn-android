@@ -46,7 +46,6 @@ class AlphaVpnService : VpnService() {
     private var sessionTx = 0L
     private var lastActivityAt = 0L
     private var lastAutoReportAt = 0L
-    private var probeRetried = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -62,7 +61,6 @@ class AlphaVpnService : VpnService() {
                     return START_NOT_STICKY
                 }
                 starting = true
-                probeRetried = false
                 AppEventLog.record(this, "VPN", "Старт сервиса: ${intent.getStringExtra(EXTRA_SOURCE) ?: "неизвестно"}")
                 try {
                     ensureNotificationChannel()
@@ -99,9 +97,10 @@ class AlphaVpnService : VpnService() {
 
             val builder = Builder()
                 .setSession("ALPHAVPN")
-                // Большой MTU у TUN — это размер окна приёма в lwIP. На мобильном
-                // канале с задержкой до Германии малое окно режет скорость в разы.
-                .setMtu(8500)
+                // MTU обязан совпадать с тем, что объявлено прослойке hev. При 8500
+                // ядро выбрасывало крупные пакеты из TUN: мелкие ответы проходили,
+                // а TLS-рукопожатие и видео вставали через несколько секунд.
+                .setMtu(TUN_MTU)
                 .addAddress("198.18.0.1", 30)
                 .addRoute("0.0.0.0", 0)
                 // Kill Switch: блокировать весь трафик при обрыве туннеля
@@ -145,8 +144,10 @@ class AlphaVpnService : VpnService() {
             val hevLog = File(filesDir, "hev.log")
             hevLog.delete()
             File(filesDir, "xray.log").delete()
+            val realMtu = tunMtu(tunInterfaceName)
+            AppEventLog.record(this, "СЕТЬ", "MTU TUN: $realMtu, для hev: $TUN_MTU")
             yml.writeText(
-                "tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\n" +
+                "tunnel:\n  mtu: $TUN_MTU\n  ipv4: 198.18.0.1\n" +
                 (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +
                 // pipeline выключен: ускорение рукопожатия ломает часть соединений.
                 "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
@@ -173,6 +174,12 @@ class AlphaVpnService : VpnService() {
             CrashLog.step("err:" + e.javaClass.simpleName)
             stopVpn(e.javaClass.simpleName)
         }
+    }
+
+    private fun tunMtu(name: String?): Int = try {
+        if (name == null) TUN_MTU else java.net.NetworkInterface.getByName(name)?.mtu ?: TUN_MTU
+    } catch (_: Throwable) {
+        TUN_MTU
     }
 
     private fun beginTrafficMonitoring() {
@@ -202,22 +209,13 @@ class AlphaVpnService : VpnService() {
         Thread {
             val self = runCatching { NativeApi.selfTest(this@AlphaVpnService) }
                 .getOrElse { "самопроверка не прошла: ${it.message ?: it.javaClass.simpleName}" }
-            var broken = false
             val verdict = try {
                 val value = NativeApi.speedTest(2_000_000)
                 "после подключения: ${value["mbps"]} Мбит/с; $self"
             } catch (e: Throwable) {
-                broken = true
                 "после подключения: ${e.message ?: e.javaClass.simpleName}; $self"
             }
             runCatching { NativeApi.reportDiagnostics(this@AlphaVpnService, verdict) }
-            // Туннель поднялся, но данные не идут: одна попытка перезапуска,
-            // прежде чем показывать пользователю «подключено».
-            if (broken && running && !probeRetried) {
-                probeRetried = true
-                AppEventLog.record(this@AlphaVpnService, "VPN", "Данные не идут — перезапуск туннеля")
-                restartTunnel()
-            }
         }.start()
     }
 
@@ -584,6 +582,9 @@ class AlphaVpnService : VpnService() {
     }
 
     companion object {
+        /** Стандартный MTU для туннеля: 1400 влезает в любой мобильный канал. */
+        private const val TUN_MTU = 1400
+
         const val ACTION_START = "com.alphavpn.app.START"
         const val ACTION_STOP = "com.alphavpn.app.STOP"
         const val ACTION_RESTART = "com.alphavpn.app.RESTART"

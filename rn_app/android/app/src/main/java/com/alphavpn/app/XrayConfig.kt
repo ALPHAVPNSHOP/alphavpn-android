@@ -24,7 +24,7 @@ object XrayConfig {
             .put("protocol", "socks")
             .put("settings", JSONObject().put("auth", "noauth").put("udp", true))
             .put("sniffing", JSONObject().put("enabled", true)
-                .put("destOverride", JSONArray().put("http").put("tls")).put("routeOnly", true))
+                .put("destOverride", JSONArray().put("http").put("tls")).put("routeOnly", false))
 
         val log = JSONObject().put("loglevel", "warning")
         if (logDir.isNotEmpty()) {
