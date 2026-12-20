@@ -473,7 +473,7 @@ class VpnBridge(private val host: Host) {
     try {
         val link = arg<String>(args, "link") ?: throw IllegalArgumentException("Сервер не выбран")
         AppEventLog.record(ctx, "VPN", "Запрошено подключение")
-        val config = XrayConfig.build(link)
+        val config = XrayConfig.build(link, ctx.filesDir.absolutePath)
         NativeApi.saveLastLink(ctx, link)
         val permission = VpnService.prepare(ctx)
         if (permission != null) {
@@ -492,7 +492,7 @@ class VpnBridge(private val host: Host) {
         val link = arg<String>(args, "link") ?: throw IllegalArgumentException("Сервер не выбран")
         // Reuse the production VLESS parser so the probe targets the exact
         // host and port that Xray will connect to.
-        val config = org.json.JSONObject(XrayConfig.build(link))
+        val config = org.json.JSONObject(XrayConfig.build(link, ctx.filesDir.absolutePath))
         val endpoint = config.getJSONArray("outbounds").getJSONObject(0)
             .getJSONObject("settings").getJSONArray("vnext").getJSONObject(0)
         val address = endpoint.getString("address")
@@ -526,7 +526,7 @@ class VpnBridge(private val host: Host) {
             val ms = probeThroughSocks(XrayConfig.SOCKS_PORT, 6000)
             host.runOnUi { promise.resolveAny(mapOf("ok" to true, "ms" to ms, "mode" to "tunnel")) }
         } else {
-            XrayCore.start(ctx.applicationContext, XrayConfig.build(link))
+            XrayCore.start(ctx.applicationContext, XrayConfig.build(link, ctx.filesDir.absolutePath))
             try {
                 var ms = -1
                 var lastError: Exception? = null

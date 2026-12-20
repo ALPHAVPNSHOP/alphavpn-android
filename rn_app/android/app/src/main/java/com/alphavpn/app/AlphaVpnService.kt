@@ -142,6 +142,7 @@ class AlphaVpnService : VpnService() {
             // Лог TUN-прослойки: без него не видно, теряется ли трафик внутри телефона.
             val hevLog = File(filesDir, "hev.log")
             hevLog.delete()
+            File(filesDir, "xray.log").delete()
             yml.writeText(
                 "tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\n" +
                 (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +

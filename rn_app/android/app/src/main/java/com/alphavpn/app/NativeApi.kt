@@ -565,6 +565,7 @@ object NativeApi {
             .put("log", AppEventLog.read(context).takeLast(4000) +
                 "\n--- TUN-прослойка ---\n" + hevTail(context) +
                 "\n--- ядро ---\n" + XrayCore.statusTail(1200) +
+                "\n--- журнал ядра ---\n" + xrayTail(context) +
                 "\n--- этапы запуска и падения ---\n" + bootStages(context))
         val connection = java.net.URL(BuildConfig.BASE_URL + "/api/diagnostics/report")
             .openConnection() as java.net.HttpURLConnection
@@ -583,6 +584,12 @@ object NativeApi {
     }
 
     /** Хвост журнала TUN-прослойки: видно, теряется ли трафик уже внутри телефона. */
+    private fun xrayTail(context: Context): String = try {
+        java.io.File(context.filesDir, "xray.log").readText().takeLast(2500)
+    } catch (_: Exception) {
+        "журнала ядра нет"
+    }
+
     private fun hevTail(context: Context): String = try {
         java.io.File(context.filesDir, "hev.log").readText().takeLast(1500)
     } catch (_: Exception) {
