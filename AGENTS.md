@@ -217,10 +217,13 @@ SMTP из настроек. Telegram в коде подключён, но с э�
   `UpdateInstaller.listener`; без этого окно обновления молчит.
 - Учёт установок и адресные доставки: бэкенд-блок `ci/backend_app_updates.py`
   выкладывается в `backend/main.py` скриптом `ci/deploy_app_updates.py` (заменяет всё
-  между маркерами `AV-APP-UPDATES`). Таблицы `app_installs` и `app_rollouts`,
-  страница — `https://admin.alphavpnshop.ru/api/admin/app/ui` (в меню панели «Приложение»).
+  между маркерами `AV-APP-UPDATES`). Таблицы `app_installs` и `app_rollouts`.
   Приложение отчитывается на `/api/app/install` при каждом запуске; ответ может нести
   адресное обновление, которое перекрывает общий `version.json`, если оно новее.
+- Интерфейс учёта живёт внутри существующего раздела «Приложение» (`V.apk` в
+  `admin_ui2.html`), отдельной страницы нет. Правки вносятся скриптом
+  `ci/patch_admin_app_view.py`: он вставляет панели по маркерам `AV-APP-VIEW`
+  и вызывает `appUpdatesMount(meta)` в `mount` этого раздела.
 - Добавляя команду, правьте `VpnBridge.kt` и перегенерируйте `src/native/methods.ts`.
 - `promise.resolve` не принимает Kotlin `Map`/`List`: падает с
   `Cannot convert argument of type class java.util.LinkedHashMap` и роняет процесс

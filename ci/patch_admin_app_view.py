@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Встраивает установки и адресные доставки в раздел «Приложение» админки.
+
+Панель — один файл admin_ui2.html на сервере, поэтому патч применяется по маркерам
+и не дублируется при повторном запуске. Отдельной страницы больше нет: всё живёт
+в существующем разделе «Приложение» (#apk).
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+
+import paramiko
+
+HOST = "179.253.146.15"
+KEY = "/workspace/.av-ssh/id_ed25519"
+REMOTE = "/opt/alphavpn/backend/admin_ui2.html"
+
+NAV_LINK = """  h += '<div class="nav-g">Приложение</div>' +
+    '<a href="/api/admin/app/ui"><span>Установки и обновления</span></a>';
+"""
+
+PANELS = r"""      '<div class="panel" style="margin-top:12px"><h2>Установки</h2>' +
+        '<div class="cards" id="appInstKpi" style="margin-bottom:14px"></div>' +
+        '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+          '<div class="fd grow" style="min-width:220px"><label>Поиск</label><input id="appInstQ" placeholder="модель, аккаунт или id"></div>' +
+          '<div class="fd" style="min-width:150px"><label>Период</label><select id="appInstDays">' +
+            '<option value="7">за 7 дней</option><option value="30" selected>за 30 дней</option>' +
+            '<option value="90">за 90 дней</option><option value="0">все время</option></select></div>' +
+          '<span class="grow"></span>' +
+          '<button class="b" id="appInstAll">Выбрать все</button>' +
+          '<button class="b" id="appInstNone">Снять выбор</button>' +
+        '</div>' +
+        '<div class="mu2" style="font-size:12px;margin:10px 0 8px" id="appInstSel">выбрано: 0</div>' +
+        '<div class="twrap" style="max-height:420px"><table><thead><tr>' +
+          '<th style="width:34px"></th><th>Устройство</th><th>Версия</th><th>Аккаунт</th>' +
+          '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th>' +
+        '</tr></thead><tbody id="appInstRows"><tr><td colspan="7" class="mu2">загрузка…</td></tr></tbody></table></div>' +
+      '</div>' +
+      '<div class="panel" style="margin-top:12px"><h2>Доставка обновления</h2>' +
+        '<div class="mu2" style="font-size:12px;margin-bottom:12px">Отметьте устройства выше или укажите аккаунты: доставка уйдёт только им. ' +
+          'Общий version.json она не заменяет и применяется, только если новее установленной сборки.</div>' +
+        '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end">' +
+          '<div class="fd" style="min-width:130px"><label>versionCode</label><input id="appRollCode" type="number" min="1"></div>' +
+          '<div class="fd grow" style="min-width:150px"><label>Версия</label><input id="appRollVer"></div>' +
+          '<div class="fd grow" style="min-width:260px"><label>APK для 64-бит</label><input id="appRollUrl" placeholder="https://alphavpnshop.ru/download/alphavpn.apk"></div>' +
+        '</div>' +
+        '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">' +
+          '<div class="fd grow" style="min-width:260px"><label>sha256 64-бит</label><input id="appRollSha"></div>' +
+          '<div class="fd" style="min-width:130px"><label>Размер, байт</label><input id="appRollSize" type="number" min="0"></div>' +
+        '</div>' +
+        '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:10px">' +
+          '<div class="fd grow" style="min-width:260px"><label>APK для 32-бит</label><input id="appRollUrl32" placeholder="https://alphavpnshop.ru/download/alphavpn-armv7.apk"></div>' +
+          '<div class="fd grow" style="min-width:200px"><label>sha256 32-бит</label><input id="appRollSha32"></div>' +
+          '<div class="fd" style="min-width:130px"><label>Размер 32-бит</label><input id="appRollSize32" type="number" min="0"></div>' +
+        '</div>' +
+        '<div class="fd" style="margin-top:10px"><label>Что нового</label><input id="appRollNotes" placeholder="Коротко, одной строкой"></div>' +
+        '<div class="fd" style="margin-top:10px"><label>Или аккаунты по email, через запятую</label><input id="appRollEmails" placeholder="client@example.com"></div>' +
+        '<div class="row" style="margin-top:12px;gap:10px;align-items:center;flex-wrap:wrap">' +
+          '<label class="row" style="gap:8px;align-items:center;cursor:pointer"><input id="appRollReq" type="checkbox"> <span>обязательное</span></label>' +
+          '<span class="grow"></span>' +
+          '<button class="b" id="appRollFill">Заполнить из version.json</button>' +
+          '<button class="b" id="appRollAll">Отправить всем</button>' +
+          '<button class="b pri" id="appRollSel">Отправить выбранным</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="panel" style="margin-top:12px"><h2>Отправленные доставки</h2>' +
+        '<div class="twrap" style="max-height:320px"><table><thead><tr>' +
+          '<th>#</th><th>Версия</th><th>Кому</th><th>Создана</th><th>Статус</th><th></th>' +
+        '</tr></thead><tbody id="appRollRows"><tr><td colspan="6" class="mu2">загрузка…</td></tr></tbody></table></div>' +
+      '</div>'"""
+
+FUNCTIONS = r"""/* ===== AV-APP-VIEW START ===== */
+/* Установки и адресные доставки внутри раздела «Приложение». */
+const APP_SEL = {};
+let APP_INST = [];
+
+function appSelIds() { return Object.keys(APP_SEL).filter((k) => APP_SEL[k]); }
+function appSelText() { const el = $("#appInstSel"); if (el) el.textContent = "выбрано: " + appSelIds().length; }
+
+function appInstRows(list) {
+  if (!list.length) return '<tr><td colspan="7" class="mu2">пока никто не отчитывался</td></tr>';
+  return list.map((i) =>
+    '<tr><td><input type="checkbox" data-inst="' + esc(i.install_hash) + '"' + (APP_SEL[i.install_hash] ? " checked" : "") + '></td>' +
+    '<td>' + esc(i.model || "устройство") + '<div class="mu2" style="font-size:11.5px">' +
+      esc(i.os || "") + (i.abi ? " · " + esc(i.abi) : "") + '</div></td>' +
+    '<td>' + esc(i.version_name || "—") + '<div class="mu2" style="font-size:11.5px">' + i.version_code + '</div></td>' +
+    '<td>' + esc(i.account || "гость") + '</td>' +
+    '<td>' + (i.last_seen ? ago(i.last_seen) : "—") + '</td>' +
+    '<td class="num">' + i.launches + '</td>' +
+    '<td>' + (i.pending ? '<span class="bd wr">ждёт</span>' : '<span class="bd ok">актуальна</span>') + '</td></tr>'
+  ).join("");
+}
+
+async function loadAppInstalls() {
+  const daysEl = $("#appInstDays"), qEl = $("#appInstQ");
+  const days = (daysEl && daysEl.value) || "30";
+  const q = (qEl && qEl.value.trim()) || "";
+  try {
+    const d = await get("/app/installs?days=" + encodeURIComponent(days) + "&q=" + encodeURIComponent(q));
+    APP_INST = d.installs || [];
+    $("#appInstKpi").innerHTML =
+      kpi({ l: "Установок всего", v: int(d.total), i: "phone" }) +
+      kpi({ l: "Активны за 7 дней", v: int(d.active7), i: "users" }) +
+      kpi({ l: "В выборке", v: int(APP_INST.length), s: q ? "поиск: " + q : "" }) +
+      kpi({ l: "Ждут доставки", v: int(APP_INST.filter((i) => i.pending).length), i: "download" });
+    $("#appInstRows").innerHTML = appInstRows(APP_INST);
+    appSelText();
+  } catch (e) {
+    $("#appInstRows").innerHTML = '<tr><td colspan="7" class="mu2">не удалось загрузить</td></tr>';
+  }
+}
+
+async function loadAppRollouts() {
+  try {
+    const d = await get("/app/rollouts");
+    const rows = d.rollouts || [];
+    if (!rows.length) {
+      $("#appRollRows").innerHTML = '<tr><td colspan="6" class="mu2">доставок ещё не было</td></tr>';
+      return;
+    }
+    $("#appRollRows").innerHTML = rows.map((r) => {
+      const t = r.targets || [];
+      const who = t.indexOf("all") >= 0 ? "всем" : (t.length + " целей");
+      return '<tr><td>' + r.id + '</td>' +
+        '<td>' + esc(r.version_name || "—") + '<div class="mu2" style="font-size:11.5px">' + r.version_code + '</div></td>' +
+        '<td>' + esc(who) + '</td><td>' + (r.created_at ? dt(r.created_at) : "—") + '</td>' +
+        '<td>' + (r.active ? '<span class="bd ok">активна</span>' : '<span class="bd">остановлена</span>') + '</td>' +
+        '<td>' + (r.active ? '<button class="b" data-stop="' + r.id + '">Остановить</button>' : "") + '</td></tr>';
+    }).join("");
+  } catch (e) {
+    $("#appRollRows").innerHTML = '<tr><td colspan="6" class="mu2">не удалось загрузить</td></tr>';
+  }
+}
+
+function appRollEmails() {
+  return ($("#appRollEmails").value || "").split(",")
+    .map((v) => v.trim().toLowerCase()).filter((v) => v.indexOf("@") > 0);
+}
+
+async function sendAppRollout(targets) {
+  const body = {
+    version_code: Number($("#appRollCode").value || 0),
+    version_name: $("#appRollVer").value.trim(),
+    url: $("#appRollUrl").value.trim(),
+    sha256: $("#appRollSha").value.trim(),
+    size: Number($("#appRollSize").value || 0),
+    url32: $("#appRollUrl32").value.trim(),
+    sha256_32: $("#appRollSha32").value.trim(),
+    size32: Number($("#appRollSize32").value || 0),
+    notes: $("#appRollNotes").value.trim(),
+    required: $("#appRollReq").checked,
+    targets: targets.concat(appRollEmails())
+  };
+  if (!body.version_code || !body.url) return toast("er", "Нужны номер сборки и ссылка на APK");
+  if (!body.targets.length) return toast("er", "Отметьте устройства или укажите email");
+  try {
+    await send("/app/rollout", "POST", body);
+    toast("ok", "Доставка создана: " + body.version_name + ", целей " + body.targets.length);
+    $("#appRollEmails").value = "";
+    loadAppRollouts();
+    loadAppInstalls();
+  } catch (e) { fail(e); }
+}
+
+function appUpdatesMount(meta) {
+  $("#appRollCode").value = meta.versionCode || "";
+  $("#appRollVer").value = meta.version || "";
+  $("#appRollNotes").value = meta.notes || "";
+  $("#appRollUrl").value = "https://alphavpnshop.ru/download/alphavpn.apk";
+  $("#appRollUrl32").value = "https://alphavpnshop.ru/download/alphavpn-armv7.apk";
+  $("#appInstRows").addEventListener("change", (e) => {
+    const t = e.target;
+    if (t && t.dataset && t.dataset.inst) { APP_SEL[t.dataset.inst] = t.checked; appSelText(); }
+  });
+  $("#appInstAll").onclick = () => {
+    APP_INST.forEach((i) => { APP_SEL[i.install_hash] = true; });
+    $("#appInstRows").innerHTML = appInstRows(APP_INST);
+    appSelText();
+  };
+  $("#appInstNone").onclick = () => {
+    Object.keys(APP_SEL).forEach((k) => delete APP_SEL[k]);
+    $("#appInstRows").innerHTML = appInstRows(APP_INST);
+    appSelText();
+  };
+  $("#appInstDays").onchange = loadAppInstalls;
+  let typing = null;
+  $("#appInstQ").oninput = () => { clearTimeout(typing); typing = setTimeout(loadAppInstalls, 350); };
+  $("#appRollSel").onclick = () => sendAppRollout(appSelIds());
+  $("#appRollAll").onclick = () => {
+    if (confirm("Отправить обновление всем установленным приложениям?")) sendAppRollout(["all"]);
+  };
+  $("#appRollFill").onclick = async () => {
+    try {
+      const m = await get("/app/manifest");
+      $("#appRollCode").value = m.versionCode || "";
+      $("#appRollVer").value = m.version || "";
+      $("#appRollUrl").value = m.url || $("#appRollUrl").value;
+      $("#appRollSha").value = m.sha256 || "";
+      $("#appRollSize").value = m.size || "";
+      $("#appRollUrl32").value = m.url32 || $("#appRollUrl32").value;
+      $("#appRollSha32").value = m.sha256_32 || "";
+      $("#appRollSize32").value = m.size32 || "";
+      $("#appRollNotes").value = m.notes || "";
+    } catch (e) { fail(e); }
+  };
+  $("#appRollRows").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-stop]");
+    if (!btn) return;
+    try {
+      await send("/app/rollout/" + btn.getAttribute("data-stop") + "/stop", "POST", {});
+      toast("ok", "Доставка остановлена");
+      loadAppRollouts();
+    } catch (e2) { fail(e2); }
+  });
+  loadAppInstalls();
+  loadAppRollouts();
+}
+/* ===== AV-APP-VIEW END ===== */
+
+"""
+
+
+def patch(html: str) -> tuple[str, list[str]]:
+    done = []
+    if NAV_LINK in html:
+        html = html.replace(NAV_LINK, "", 1)
+        done.append("ссылка на отдельную страницу убрана")
+
+    if "AV-APP-VIEW START" in html:
+        start = html.find("/* ===== AV-APP-VIEW START ===== */")
+        end = html.find("/* ===== AV-APP-VIEW END ===== */") + len("/* ===== AV-APP-VIEW END ===== */")
+        html = html[:start] + FUNCTIONS.strip() + html[end:]
+        done.append("блок функций обновлён")
+    else:
+        anchor = "V.apk = async function () {"
+        idx = html.find(anchor)
+        if idx < 0:
+            raise SystemExit("не найден раздел Приложение")
+        html = html[:idx] + FUNCTIONS + html[idx:]
+        done.append("блок функций добавлен")
+
+    if 'id="appRollSel"' not in html:
+        anchor = "V.apk = async function () {"
+        idx = html.find(anchor)
+        tail = html[idx:]
+        needle = '      "</div>",\n    mount: function () {'
+        pos = tail.find(needle)
+        if pos < 0:
+            raise SystemExit("не найден конец разметки раздела Приложение")
+        head = html[:idx] + tail[:pos]
+        rest = tail[pos:]
+        html = (
+            head
+            + '      "</div>" +\n'
+            + PANELS
+            + ',\n    mount: function () {\n      appUpdatesMount(meta);'
+            + rest[len(needle):]
+        )
+        done.append("панели вставлены в раздел Приложение")
+    return html, done
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+
+    client = paramiko.SSHClient()
+    client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    client.connect(HOST, username="root", key_filename=KEY, timeout=30)
+    try:
+        sftp = client.open_sftp()
+        with sftp.file(REMOTE) as handle:
+            html = handle.read().decode("utf-8")
+        patched, done = patch(html)
+        print("шагов:", ", ".join(done) or "изменений нет")
+        if args.dry_run:
+            with open("/tmp/admin_ui2_patched.html", "w", encoding="utf-8") as out:
+                out.write(patched)
+            print("результат записан в /tmp/admin_ui2_patched.html")
+            return 0
+        with sftp.file(REMOTE + ".bak-appview-" + time.strftime("%Y%m%d-%H%M%S"), "w") as backup:
+            backup.write(html)
+        with sftp.file(REMOTE, "w") as handle:
+            handle.write(patched)
+        sftp.close()
+        print("файл обновлён, размер:", len(patched))
+        return 0
+    finally:
+        client.close()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
