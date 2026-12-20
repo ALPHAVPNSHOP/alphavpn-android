@@ -132,17 +132,30 @@ function appStageCell(i) {
 
 function appInstRows(list) {
   if (!list.length) return '<tr><td colspan="8" class="mu2">пока никто не отчитывался</td></tr>';
-  return list.map((i) =>
-    '<tr><td><input type="checkbox" data-inst="' + esc(i.install_hash) + '"' + (APP_SEL[i.install_hash] ? " checked" : "") + '></td>' +
-    '<td>' + esc(i.model || "устройство") + '<div class="mu2" style="font-size:11.5px">' +
-      esc(i.os || "") + (i.abi ? " · " + esc(i.abi) : "") + '</div></td>' +
-    '<td>' + esc(i.version_name || "—") + '<div class="mu2" style="font-size:11.5px">' + i.version_code + '</div></td>' +
-    '<td>' + esc(i.account || "гость") + '</td>' +
-    '<td>' + (i.last_seen ? ago(i.last_seen) : "—") + '</td>' +
-    '<td class="num">' + i.launches + '</td>' +
-    '<td>' + (i.pending ? '<span class="bd wr">ждёт</span>' : '<span class="bd ok">актуальна</span>') + '</td>' +
-    '<td>' + appStageCell(i) + '</td></tr>'
-  ).join("");
+  return list.map((i) => {
+    const old = i.source === "account";
+    const pick = old
+      ? '<input type="checkbox" disabled title="Старая сборка не сообщает id установки: укажите email в доставке">'
+      : '<input type="checkbox" data-inst="' + esc(i.install_hash) + '"' + (APP_SEL[i.install_hash] ? " checked" : "") + '>';
+    const device = i.model
+      ? esc(i.model) + '<div class="mu2" style="font-size:11.5px">' + esc(i.os || "") +
+        (i.abi ? " · " + esc(i.abi) : "") + '</div>'
+      : '<span class="mu2">устройство не сообщало</span>';
+    const version = old
+      ? '<span class="mu2">неизвестна</span><div class="mu2" style="font-size:11.5px">старая сборка</div>'
+      : esc(i.version_name || "—") + '<div class="mu2" style="font-size:11.5px">' + i.version_code + '</div>';
+    const update = old
+      ? '<span class="mu2">нет отчёта</span>'
+      : (i.pending ? '<span class="bd wr">ждёт</span>' : '<span class="bd ok">актуальна</span>');
+    return '<tr><td>' + pick + '</td>' +
+      '<td>' + device + '</td>' +
+      '<td>' + version + '</td>' +
+      '<td>' + esc(i.account || "гость") + '</td>' +
+      '<td>' + (i.last_seen ? ago(i.last_seen) : "—") + '</td>' +
+      '<td class="num">' + (old ? "—" : i.launches) + '</td>' +
+      '<td>' + update + '</td>' +
+      '<td>' + (old ? '<span class="mu2">—</span>' : appStageCell(i)) + '</td></tr>';
+  }).join("");
 }
 
 async function loadAppInstalls() {
@@ -153,9 +166,9 @@ async function loadAppInstalls() {
     const d = await get("/app/installs?days=" + encodeURIComponent(days) + "&q=" + encodeURIComponent(q));
     APP_INST = d.installs || [];
     $("#appInstKpi").innerHTML =
-      kpi({ l: "Устройств всего", v: int(d.total), s: "когда-либо отчитывались", i: "phone" }) +
+      kpi({ l: "Устройств с отчётом", v: int(d.total), s: "присылают версию", i: "phone" }) +
       kpi({ l: "Запускались за неделю", v: int(d.active7), i: "users" }) +
-      kpi({ l: "В выборке", v: int(APP_INST.length), s: q ? "поиск: " + q : "по фильтру" }) +
+      kpi({ l: "Старые сборки", v: int(d.accounts_no_report || 0), s: "видно только по аккаунту" }) +
       kpi({ l: "Ждут обновления", v: int(APP_INST.filter((i) => i.pending).length), s: "версия старше доставки", i: "download" });
     $("#appInstRows").innerHTML = appInstRows(APP_INST);
     appSelText();
@@ -350,6 +363,44 @@ def add_update_switch(html: str) -> tuple[str, bool]:
     html = html[:cut] + "\n" + UPDATE_SWITCH_MARKUP.rstrip("\n") + html[cut:]
     html = html.replace(SAVE_OLD, SAVE_NEW, 1)
     return html, True
+ROWS_NEW = r'''function appInstRows(list) {
+  if (!list.length) return '<tr><td colspan="8" class="mu2">пока никто не отчитывался</td></tr>';
+  return list.map((i) => {
+    const old = i.source === "account";
+    const pick = old
+      ? '<input type="checkbox" disabled title="Старая сборка не сообщает id установки: укажите email в доставке">'
+      : '<input type="checkbox" data-inst="' + esc(i.install_hash) + '"' + (APP_SEL[i.install_hash] ? " checked" : "") + '>';
+    const device = i.model
+      ? esc(i.model) + '<div class="mu2" style="font-size:11.5px">' + esc(i.os || "") +
+        (i.abi ? " · " + esc(i.abi) : "") + '</div>'
+      : '<span class="mu2">устройство не сообщало</span>';
+    const version = old
+      ? '<span class="mu2">неизвестна</span><div class="mu2" style="font-size:11.5px">старая сборка</div>'
+      : esc(i.version_name || "—") + '<div class="mu2" style="font-size:11.5px">' + i.version_code + '</div>';
+    const update = old
+      ? '<span class="mu2">нет отчёта</span>'
+      : (i.pending ? '<span class="bd wr">ждёт</span>' : '<span class="bd ok">актуальна</span>');
+    return '<tr><td>' + pick + '</td>' +
+      '<td>' + device + '</td>' +
+      '<td>' + version + '</td>' +
+      '<td>' + esc(i.account || "гость") + '</td>' +
+      '<td>' + (i.last_seen ? ago(i.last_seen) : "—") + '</td>' +
+      '<td class="num">' + (old ? "—" : i.launches) + '</td>' +
+      '<td>' + update + '</td>' +
+      '<td>' + (old ? '<span class="mu2">—</span>' : appStageCell(i)) + '</td></tr>';
+  }).join("");
+}'''
+
+KPI_OLD = r'''      kpi({ l: "Устройств всего", v: int(d.total), s: "когда-либо отчитывались", i: "phone" }) +
+      kpi({ l: "Запускались за неделю", v: int(d.active7), i: "users" }) +
+      kpi({ l: "В выборке", v: int(APP_INST.length), s: q ? "поиск: " + q : "по фильтру" }) +
+      kpi({ l: "Ждут обновления", v: int(APP_INST.filter((i) => i.pending).length), s: "версия старше доставки", i: "download" });'''
+
+KPI_NEW = r'''      kpi({ l: "Устройств с отчётом", v: int(d.total), s: "присылают версию", i: "phone" }) +
+      kpi({ l: "Запускались за неделю", v: int(d.active7), i: "users" }) +
+      kpi({ l: "Старые сборки", v: int(d.accounts_no_report || 0), s: "видно только по аккаунту" }) +
+      kpi({ l: "Ждут обновления", v: int(APP_INST.filter((i) => i.pending).length), s: "версия старше доставки", i: "download" });'''
+
 SIMPLE_SWITCH_PANEL = (
     "      '<div class=\"panel\" style=\"margin-top:12px\"><h2>Окно обновления при запуске</h2>' +\n"
     "        '<div class=\"mu2\" style=\"font-size:12.5px;line-height:1.55;margin-bottom:10px\">' +\n"
@@ -418,12 +469,16 @@ def simplify_section(html: str) -> tuple[str, bool]:
     if deliver_at < 0 or panels_end < 0:
         return html, False
 
+    tail = html[deliver_at:panels_end]
+    html = html[:deliver_at] + html[panels_end:]
+    panels_end = html.find("'<!-- AV-APP-PANELS END -->'")
+
     html = (
-        html[:deliver_at]
+        html[:panels_end]
         + MORE_BUTTON
         + "'<div class=\"apk-adv\" style=\"display:none\">' +\n"
         + advanced
-        + html[deliver_at:panels_end]
+        + tail
         + "'</div>' +\n"
         + html[panels_end:]
     )
@@ -440,6 +495,21 @@ def simplify_section(html: str) -> tuple[str, bool]:
     )
     return html, True
 
+
+
+def update_rows_markup(html: str) -> tuple[str, bool]:
+    """Старые сборки приходят без версии: показываем их аккаунтом, без галочки."""
+    changed = False
+    start = html.find("function appInstRows(list) {")
+    if start >= 0 and "const old = i.source" not in html[start:start + 900]:
+        end = html.find("\n}\n", start)
+        if end > 0:
+            html = html[:start] + ROWS_NEW.rstrip("\n") + "\n" + html[end + 3:]
+            changed = True
+    if KPI_OLD in html:
+        html = html.replace(KPI_OLD, KPI_NEW, 1)
+        changed = True
+    return html, changed
 
 def patch(html: str) -> tuple[str, list[str]]:
     done = []
@@ -468,9 +538,10 @@ def patch(html: str) -> tuple[str, list[str]]:
     if hinted:
         done.append("подписи к полям раздела добавлены")
 
+    simplified_layout = 'id="apkMore"' in html
     start_marker = "'<!-- AV-APP-PANELS START -->'"
     end_marker = "'<!-- AV-APP-PANELS END -->'"
-    if start_marker in html and end_marker in html:
+    if not simplified_layout and start_marker in html and end_marker in html:
         a = html.index(start_marker)
         b = html.index(end_marker) + len(end_marker)
         html = html[:a] + PANELS + html[b:]
@@ -494,7 +565,7 @@ def patch(html: str) -> tuple[str, list[str]]:
         if html != before:
             done.append("колонка этапа установки добавлена")
 
-    if 'id="appRollSel"' not in html:
+    if not simplified_layout and 'id="appRollSel"' not in html:
         anchor = "V.apk = async function () {"
         idx = html.find(anchor)
         tail = html[idx:]
@@ -515,6 +586,10 @@ def patch(html: str) -> tuple[str, list[str]]:
     html, simplified = simplify_section(html)
     if simplified:
         done.append("раздел упрощён: главное сверху, остальное под кнопкой")
+
+    html, rows_done = update_rows_markup(html)
+    if rows_done:
+        done.append("старые сборки показаны по аккаунту")
 
     return html, done
 

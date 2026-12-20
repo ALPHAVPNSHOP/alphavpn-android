@@ -256,20 +256,71 @@ async def _avapp_admin_installs(days: int = 30, q: str = "", admin=Depends(_av_g
         rollouts = await db.execute_fetchall(
             "SELECT id, version_code, version_name FROM app_rollouts WHERE active=1"
         )
+        accounts = await _avapp_accounts_without_report(db)
     active_codes = [int(r["version_code"]) for r in rollouts]
     installs = []
     for row in rows:
         item = dict(row)
         item["id"] = item["install_hash"][:10]
         item["pending"] = any(int(item["version_code"]) < c for c in active_codes)
+        item["source"] = "app"
         installs.append(item)
+
+    # Сборки до 4.1.x не присылают ни версию, ни идентификатор установки. Их видно
+    # только по аккаунту: заказ, регистрация или диагностика. Показываем такие
+    # аккаунты отдельными строками, чтобы не терять старых пользователей.
+    reported = {str(i.get("account") or "").strip().lower() for i in installs}
+    for row in accounts:
+        email = str(row["email"] or "").strip().lower()
+        if not email or email in reported:
+            continue
+        seen = str(row["seen"] or "")
+        if days > 0 and seen and seen < since:
+            continue
+        if needle and needle.lower() not in email:
+            continue
+        installs.append({
+            "install_hash": "account:" + email,
+            "version_code": 0,
+            "version_name": "",
+            "abi": "",
+            "model": "",
+            "os": "",
+            "account": email,
+            "first_seen": seen,
+            "last_seen": seen,
+            "launches": 0,
+            "last_rollout": None,
+            "last_stage": None,
+            "last_stage_at": None,
+            "last_error": None,
+            "pending": False,
+            "source": "account",
+            "id": email[:10],
+        })
+    installs.sort(key=lambda i: str(i.get("last_seen") or ""), reverse=True)
     return {
         "total": int(total[0]["n"]) if total else 0,
         "active7": int(week[0]["n"]) if week else 0,
+        "accounts_no_report": sum(1 for i in installs if i["source"] == "account"),
         "versions": [dict(v) for v in versions],
         "installs": installs,
         "now": _avapp_now(),
     }
+
+
+async def _avapp_accounts_without_report(db):
+    """Аккаунты, которые пользуются приложением, но не присылали отчёт об установке."""
+    return await db.execute_fetchall(
+        "SELECT email, MAX(seen) AS seen FROM ("
+        " SELECT lower(email) AS email, created_at AS seen FROM orders"
+        "  WHERE email IS NOT NULL AND email<>''"
+        " UNION ALL SELECT lower(email), created_at FROM users"
+        "  WHERE email IS NOT NULL AND email<>''"
+        " UNION ALL SELECT lower(email), strftime('%Y-%m-%dT%H:%M:%SZ', ts, 'unixepoch')"
+        "  FROM av_diagnostics WHERE email IS NOT NULL AND email<>''"
+        ") GROUP BY email ORDER BY seen DESC LIMIT 1000"
+    )
 
 
 @app.get("/api/admin/app/manifest")
