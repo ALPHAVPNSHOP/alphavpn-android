@@ -1,5 +1,6 @@
 package com.alphavpn.app
 
+import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -47,19 +49,21 @@ object UpdateInstaller {
     @Volatile
     var cancelled = false
 
-    /** Set by MainActivity while the Flutter engine is alive. */
+    /** Set by VpnModule: turns install stages into JS events. */
     @Volatile
-    var listener: ((String, Map<String, Any?>) -> Unit)? = null
+    var listener: ((Map<String, Any?>) -> Unit)? = null
 
     fun emit(event: String, payload: Map<String, Any?>) {
+        val data = HashMap<String, Any?>(payload)
+        data["updateEvent"] = event
         try {
-            listener?.invoke(event, payload)
+            listener?.invoke(data)
         } catch (e: Exception) {
             Log.w(TAG, "update listener failed", e)
         }
     }
 
-    fun stage(name: String) = emit("update_stage", mapOf("stage" to name))
+    fun stage(name: String) = emit("stage", mapOf("stage" to name))
 
     fun rememberResult(context: Context, ok: Boolean, message: String) {
         val payload = JSONObject().put("ok", ok).put("message", message).put("at", System.currentTimeMillis())
@@ -67,7 +71,7 @@ object UpdateInstaller {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(LAST_RESULT, payload.toString())
             .commit()
-        emit("update_result", mapOf("ok" to ok, "message" to message))
+        emit("result", mapOf("ok" to ok, "message" to message))
     }
 
     /** Result of the previous attempt, read once and cleared — the install may kill the app. */
@@ -266,10 +270,17 @@ object UpdateInstaller {
         }
     }
 
-    fun install(context: Context, apk: File) {
+    fun install(context: Context, activity: Activity?, apk: File) {
         if (!signerMatches(context, apk)) {
             stage(STAGE_FAILED)
             throw IllegalStateException("Обновление подписано другим ключом — установка отменена")
+        }
+        // Device owner ставит молча, ему нужна сессия. Обычному приложению системное окно
+        // подтверждения открываем из активного экрана: запуск из приёмника Android 10+
+        // блокирует, и установка молча зависает на ожидании подтверждения.
+        if (!isSilentInstallAllowed(context)) {
+            openInstaller(context, activity, apk)
+            return
         }
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -306,14 +317,47 @@ object UpdateInstaller {
         }
     }
 
+    /** Системное окно установки из активного экрана: единственный путь, который не блокируется. */
+    fun openInstaller(context: Context, activity: Activity?, apk: File) {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        stage(STAGE_AWAITING_USER)
+        try {
+            if (activity != null) {
+                activity.startActivity(intent)
+            } else {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        } catch (e: Exception) {
+            stage(STAGE_FAILED)
+            throw IllegalStateException(describeFailure(e), e)
+        }
+    }
+
+    /** Кнопка «Открыть установщик»: файл уже на диске, скачивать заново не нужно. */
+    fun openCached(context: Context, activity: Activity?, sha: String) {
+        val file = cached(context, sha)
+            ?: File(context.cacheDir, APK).takeIf { it.exists() && it.length() > 0L }
+            ?: throw IllegalStateException("Файл обновления не найден. Нажмите «Обновить» ещё раз.")
+        openInstaller(context, activity, file)
+    }
+
     @Volatile
     private var installing = false
 
-    fun installCachedOrDownloaded(context: Context, url: String, sha: String, onProgress: (Long, Long) -> Unit) {
+    fun installCachedOrDownloaded(
+        context: Context,
+        activity: Activity?,
+        url: String,
+        sha: String,
+        onProgress: (Long, Long) -> Unit,
+    ) {
         if (installing) throw IllegalStateException("Установка уже идёт")
         installing = true
         try {
-            install(context, download(context, url, sha, onProgress))
+            install(context, activity, download(context, url, sha, onProgress))
         } finally {
             installing = false
         }

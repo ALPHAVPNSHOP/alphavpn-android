@@ -20,7 +20,10 @@ import {
   VersionManifest,
   fetchJson,
   formatSize,
+  InstallStage,
   pickTarget,
+  progressText,
+  stageLabel,
   updateState,
 } from './update';
 
@@ -61,6 +64,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [version, setVersion] = useState<AppVersion>({});
   const [progress, setProgress] = useState<number | null>(null);
+  const [stage, setStage] = useState<InstallStage | null>(null);
+  const [bytes, setBytes] = useState<{ done: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
@@ -145,8 +150,19 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
         const done = Number(event.done ?? 0);
         const total = Number(event.total ?? 0);
         setProgress(total > 0 ? Math.min(1, done / total) : null);
+        setBytes({ done, total });
+      }
+      if (event.updateEvent === 'stage') {
+        setStage(String(event.stage ?? '') as InstallStage);
+      }
+      if (event.updateEvent === 'result') {
+        const ok = event.ok === true;
+        setStage(ok ? 'installed' : 'failed');
+        setProgress(null);
+        setMessage(String(event.message ?? (ok ? 'Обновление установлено' : 'Установка не удалась')));
       }
       if (event.updateEvent === 'error') {
+        setStage('failed');
         setProgress(null);
         setMessage(String(event.message ?? 'Не удалось скачать обновление'));
       }
@@ -163,6 +179,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     }
     setBusy(true);
     setMessage(null);
+    setStage('downloading');
+    setBytes(null);
     try {
       const gate = await call<{ canInstall?: boolean }>('update_state').catch(() => null);
       if (gate && gate.canInstall === false) {
@@ -171,7 +189,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
         return;
       }
       await call('update_install', { url: target.url, sha256: target.sha256 });
-      setMessage('Загрузка пошла. Установщик откроется сам, когда файл будет готов.');
+      setMessage('Файл скачивается. Окно установки откроется само, когда он будет готов.');
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
     } finally {
@@ -260,20 +278,98 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
             {progress !== null ? (
               <View style={{ marginTop: 16 }}>
                 <Bar value={progress} />
+                {bytes ? (
+                  <Text style={{ color: theme.dim, fontSize: 12, marginTop: 6 }}>
+                    {progressText(bytes.done, bytes.total)}
+                  </Text>
+                ) : null}
               </View>
             ) : null}
 
+            {stageLabel(stage) ? (
+              <Text
+                style={{
+                  color: stage === 'failed' ? theme.red : theme.muted,
+                  fontSize: 12,
+                  fontWeight: '700',
+                  letterSpacing: 0.6,
+                  textTransform: 'uppercase',
+                  marginTop: 12,
+                }}>
+                {stageLabel(stage)}
+              </Text>
+            ) : null}
+
             {message ? (
-              <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 12 }}>
+              <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
                 {message}
               </Text>
             ) : null}
 
-            <PrimaryButton
-              label={busy ? 'Готовим файл' : 'Обновить'}
-              onPress={busy ? undefined : install}
-              style={{ marginTop: 16 }}
-            />
+            {stage === 'awaiting_user' ? (
+              <>
+                <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18, marginTop: 8 }}>
+                  Окно установки должно открыться поверх приложения. Если его нет — нажмите кнопку
+                  ниже, файл уже скачан.
+                </Text>
+                <PrimaryButton
+                  label="Открыть установщик"
+                  onPress={() => call('update_open_installer', { sha256: target?.sha256 ?? '' })}
+                  style={{ marginTop: 16 }}
+                />
+              </>
+            ) : stage === 'installed' ? null : (
+              <PrimaryButton
+                label={
+                  busy
+                    ? 'Готовим файл'
+                    : stage === 'failed'
+                      ? 'Попробовать снова'
+                      : 'Обновить'
+                }
+                onPress={busy ? undefined : install}
+                style={{ marginTop: 16 }}
+              />
+            )}
+
+            {stage === 'downloading' || stage === 'verifying' || stage === 'preparing' ? (
+              <Pressable
+                onPress={() => {
+                  call('update_cancel').catch(() => undefined);
+                  setStage('failed');
+                  setMessage('Загрузка отменена');
+                }}
+                style={{ marginTop: 12, alignItems: 'center' }}>
+                <Text
+                  style={{
+                    color: theme.muted,
+                    fontSize: 13,
+                    fontWeight: '600',
+                    letterSpacing: 0.6,
+                    textTransform: 'uppercase',
+                  }}>
+                  Отменить
+                </Text>
+              </Pressable>
+            ) : null}
+
+            {stage === 'failed' && target ? (
+              <Pressable
+                onPress={() => call('open_url', { url: target.url }).catch(() => undefined)}
+                style={{ marginTop: 12, alignItems: 'center' }}>
+                <Text
+                  style={{
+                    color: theme.muted,
+                    fontSize: 13,
+                    fontWeight: '600',
+                    letterSpacing: 0.6,
+                    textTransform: 'uppercase',
+                  }}>
+                  Скачать с сайта
+                </Text>
+              </Pressable>
+            ) : null}
+
             {state.required ? null : (
               <Pressable onPress={value.dismiss} style={{ marginTop: 12, alignItems: 'center' }}>
                 <Text

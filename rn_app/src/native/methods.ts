@@ -52,6 +52,7 @@ export const METHODS = [
   'update_prefetch',
   'update_last_result',
   'update_install',
+  'update_open_installer',
   'split_apps',
   'split_icon',
   'split_selected',

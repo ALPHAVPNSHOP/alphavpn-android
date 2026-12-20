@@ -1,4 +1,11 @@
-import { is32Bit, pickTarget, updateState, VersionManifest } from '../src/update/update';
+import {
+  is32Bit,
+  pickTarget,
+  progressText,
+  stageLabel,
+  updateState,
+  VersionManifest,
+} from '../src/update/update';
 
 const manifest: VersionManifest = {
   version: '3.20.3',
@@ -28,4 +35,19 @@ test('обновление предлагается только для боле
   expect(updateState(1003, manifest, {})).toEqual({ available: false, required: false });
   expect(updateState(80, manifest, { minVersionCode: 85 })).toEqual({ available: true, required: true });
   expect(updateState(0, manifest, {})).toEqual({ available: false, required: false });
+});
+
+test('этапы установки подписаны по-человечески', () => {
+  expect(stageLabel('downloading')).toBe('Скачиваем файл');
+  expect(stageLabel('verifying')).toBe('Проверяем файл');
+  expect(stageLabel('awaiting_user')).toContain('Подтвердите установку');
+  expect(stageLabel('failed')).toBe('Установка не удалась');
+  expect(stageLabel(null)).toBe('');
+});
+
+test('прогресс показывает мегабайты и проценты, а не пустую полосу', () => {
+  expect(progressText(34_200_000, 71_362_734)).toBe('33 МБ из 68 МБ · 48%');
+  expect(progressText(0, 71_362_734)).toBe('');
+  // Сервер не прислал размер — показываем хотя бы скачанное.
+  expect(progressText(1_048_576, 0)).toBe('1,0 МБ');
 });

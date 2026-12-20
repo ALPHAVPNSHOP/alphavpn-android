@@ -72,3 +72,43 @@ export async function fetchJson<T>(url: string): Promise<T | null> {
     return null;
   }
 }
+
+/** Этапы установки, которые присылает ядро: по ним видно, что процесс жив. */
+export type InstallStage =
+  | 'downloading'
+  | 'verifying'
+  | 'preparing'
+  | 'awaiting_user'
+  | 'installed'
+  | 'failed';
+
+export function stageLabel(stage: string | null): string {
+  switch (stage) {
+    case 'downloading':
+      return 'Скачиваем файл';
+    case 'verifying':
+      return 'Проверяем файл';
+    case 'preparing':
+      return 'Готовим установку';
+    case 'awaiting_user':
+      return 'Подтвердите установку в окне Android';
+    case 'installed':
+      return 'Обновление установлено';
+    case 'failed':
+      return 'Установка не удалась';
+    default:
+      return '';
+  }
+}
+
+/** «34,2 из 68,1 МБ · 50%» — чтобы медленная загрузка не выглядела зависанием. */
+export function progressText(done: number, total: number): string {
+  if (done <= 0) {
+    return '';
+  }
+  const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+  if (total <= 0) {
+    return formatSize(done);
+  }
+  return `${formatSize(done)} из ${formatSize(total)} · ${percent}%`;
+}

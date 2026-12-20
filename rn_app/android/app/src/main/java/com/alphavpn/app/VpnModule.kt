@@ -23,7 +23,7 @@ import com.facebook.react.modules.core.DeviceEventManagerModule
 class VpnModule(private val reactContext: ReactApplicationContext) :
     ReactContextBaseJavaModule(reactContext), ActivityEventListener {
 
-    private val bridge = VpnBridge(object : VpnBridge.Host {
+    private val host = object : VpnBridge.Host {
         override val ctx get() = reactContext
 
         override fun activity(): Activity? = reactContext.currentActivity
@@ -56,10 +56,15 @@ class VpnModule(private val reactContext: ReactApplicationContext) :
                 .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
                 .emit(EVENT_NAME, map)
         }
-    })
+    }
+
+    private val bridge = VpnBridge(host)
 
     init {
         reactContext.addActivityEventListener(this)
+        // Этапы установки и её результат иначе не доходили бы до интерфейса: окно
+        // обновления показывало полную полосу и молчало.
+        UpdateInstaller.listener = { payload -> host.runOnUi { host.emit(payload) } }
     }
 
     override fun getName(): String = "AlphaVpnNative"

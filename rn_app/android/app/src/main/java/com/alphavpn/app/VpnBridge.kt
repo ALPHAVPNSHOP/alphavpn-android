@@ -287,6 +287,17 @@ class VpnBridge(private val host: Host) {
     UpdateInstaller.openInstallPermission(ctx)
     promise.resolveAny(true)
 }
+"update_open_installer" -> {
+    val sha = arg<String>(args, "sha256") ?: ""
+    promise.resolveAny(true)
+    try {
+        UpdateInstaller.openCached(ctx, host.activity(), sha)
+    } catch (e: Exception) {
+        host.runOnUi {
+            host.emit(mapOf("updateEvent" to "error", "message" to (e.message ?: "Не удалось открыть установщик")))
+        }
+    }
+}
 "update_cancel" -> {
     UpdateInstaller.cancelled = true
     promise.resolveAny(true)
@@ -315,7 +326,7 @@ class VpnBridge(private val host: Host) {
         promise.resolveAny(true)
         Thread {
             try {
-                UpdateInstaller.installCachedOrDownloaded(ctx, url, sha) { done, total ->
+                UpdateInstaller.installCachedOrDownloaded(ctx, host.activity(), url, sha) { done, total ->
                     host.runOnUi {
                         host.emit(mapOf("updateEvent" to "progress", "done" to done, "total" to total))
                     }
