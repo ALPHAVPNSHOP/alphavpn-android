@@ -20,7 +20,7 @@ object XrayCore {
     }
 
     @Synchronized
-    fun start(ctx: Context, configJson: String) {
+    fun start(ctx: Context, configJson: String): Boolean {
         stop()
         synchronized(status) { status.clear() }
         Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
@@ -36,8 +36,18 @@ object XrayCore {
             }
         }
         val c = Libv2ray.newCoreController(handler)
-                c.startLoop(configJson, 0)
+        var started = false
+        try {
+            started = when (val r = c.startLoop(configJson, 0)) {
+                is Boolean -> r
+                is Number -> r.toInt() == 0
+                else -> true
+            }
+        } catch (e: Throwable) {
+            synchronized(status) { status.addLast("ядро: ${e.javaClass.simpleName} ${e.message}") }
+        }
         controller = c
+        return started
     }
 
     @Synchronized

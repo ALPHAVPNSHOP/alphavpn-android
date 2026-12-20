@@ -93,7 +93,12 @@ class AlphaVpnService : VpnService() {
         AppEventLog.record(this, "VPN", "Начато подключение")
         try {
             CrashLog.step("xray-start")
-            XrayCore.start(this, config)
+            // Порт берём из самого конфига: при перезапуске конфиг может быть
+            // собран с другим портом, и прослойка должна слушать именно его.
+            val socksPort = XrayConfig.portOf(config)
+            XrayConfig.SOCKS_PORT = socksPort
+            val coreStarted = XrayCore.start(this, config)
+            AppEventLog.record(this, "ЯДРО", "порт $socksPort, запуск: ${if (coreStarted) "ок" else "ошибка"}")
 
             val builder = Builder()
                 .setSession("ALPHAVPN")
@@ -150,7 +155,7 @@ class AlphaVpnService : VpnService() {
                 "tunnel:\n  mtu: $TUN_MTU\n  ipv4: 198.18.0.1\n" +
                 (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +
                 // pipeline выключен: ускорение рукопожатия ломает часть соединений.
-                "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
+                "socks5:\n  port: $socksPort\n  address: 127.0.0.1\n  udp: 'udp'\n" +
                 // Только логирование: остальные параметры из рабочей версии 2.0.7 не трогаем.
                 "misc:\n  log-level: info\n  log-file: ${hevLog.absolutePath}\n"
             )

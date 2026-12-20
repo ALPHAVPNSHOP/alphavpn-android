@@ -6,7 +6,19 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 object XrayConfig {
-    const val SOCKS_PORT = 10808
+    /**
+     * Порт SOCKS ядра. Меняется на каждое подключение: если прошлое ядро не успело
+     * освободить порт, новое не встанет и приложение будет молча ходить в старое.
+     */
+    @Volatile
+    var SOCKS_PORT = 10808
+
+    /** Порт, с которым собран конкретный конфиг. */
+    fun portOf(configJson: String): Int = try {
+        JSONObject(configJson).getJSONArray("inbounds").getJSONObject(0).getInt("port")
+    } catch (_: Throwable) {
+        SOCKS_PORT
+    }
 
     /** vless://, vmess://, trojan://, ss:// -> JSON-конфиг Xray */
     fun build(link: String, logDir: String = ""): String {
@@ -31,6 +43,8 @@ object XrayConfig {
             // Ошибки ядра — единственное место, где видно, почему не поднимается соединение с узлом.
             log.put("error", "$logDir/xray.log").put("access", "none")
         }
+
+        SOCKS_PORT = 10808 + java.util.Random().nextInt(900)
 
         return JSONObject()
             .put("log", log)
