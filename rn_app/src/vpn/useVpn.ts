@@ -55,6 +55,9 @@ export function useVpn(): {
 
   const connected = useRef(false);
   const wanted = useRef(false);
+  // Ядро гасит туннель не мгновенно: опрос ещё несколько секунд видит connected=true.
+  // Без этого флага такой ответ принимался за «туннель поднялся» и запускал восстановление.
+  const manualOff = useRef(false);
   const attempts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const schedule = useRef<() => void>(() => undefined);
@@ -110,11 +113,23 @@ export function useVpn(): {
       const state = await call<{ connected?: boolean; connecting?: boolean }>('vpn_status');
       if (state.connected) {
         connected.current = true;
+        if (manualOff.current) {
+          // Пользователь выключил сам: дожидаемся, пока ядро закроет туннель.
+          setTraffic(await call<SessionTraffic>('session_traffic'));
+          return;
+        }
         wanted.current = true;
         attempts.current = 0;
         setReconnectAttempt(0);
         setStatus('on');
         setError(null);
+      } else if (manualOff.current) {
+        // Туннель закрыт — отключение завершено, дальше обычная логика.
+        manualOff.current = false;
+        connected.current = false;
+        attempts.current = 0;
+        setReconnectAttempt(0);
+        setStatus('off');
       } else if (state.connecting) {
         setStatus(attempts.current > 0 ? 'reconnecting' : 'connecting');
       } else if (wanted.current) {
@@ -154,6 +169,9 @@ export function useVpn(): {
     const off = onEvent(event => {
       if (typeof event.connected === 'boolean') {
         if (event.connected) {
+          if (manualOff.current) {
+            return;
+          }
           const wasConnected = connected.current;
           connected.current = true;
           wanted.current = true;
@@ -218,6 +236,7 @@ export function useVpn(): {
     try {
       if (status === 'on') {
         wanted.current = false;
+        manualOff.current = true;
         attempts.current = 0;
         clearTimer();
         setStatus('disconnecting');
@@ -226,6 +245,7 @@ export function useVpn(): {
         return;
       }
       wanted.current = true;
+      manualOff.current = false;
       attempts.current = 0;
       setStatus('connecting');
       await connect();
@@ -244,6 +264,7 @@ export function useVpn(): {
     attempts.current = 0;
     setReconnectAttempt(0);
     wanted.current = true;
+    manualOff.current = false;
     setStatus('reconnecting');
     try {
       await call('vpn_reconnect');

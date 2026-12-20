@@ -75,7 +75,7 @@ jobs:
       - name: Build release APK
         working-directory: rn_app/android
         env:
-          ALPHAVPN_VERSION_NAME: "4.1.0-rn"
+          ALPHAVPN_VERSION_NAME: "4.1.1-rn"
         run: |
           set -euo pipefail
           # Счётчик RN-сборок начинается с 1000, чтобы APK вставал поверх Flutter-сборки.
