@@ -97,7 +97,7 @@ test('после серии неудач показывает ошибку и с
   state.answers.vpn_reconnect = null;
 
   for (const delay of [1500, 3000, 6000, 12000, 20000, 25000]) {
-    await advance(delay + 100);
+    await advance(delay + 5000);
     await flush();
   }
 

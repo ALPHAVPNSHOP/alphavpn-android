@@ -18,7 +18,7 @@ class VpnTileService : TileService() {
 
     private fun toggleTunnel() {
         if (AlphaVpnService.running || AlphaVpnService.starting) {
-            startService(Intent(this, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
+            startService(Intent(this, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP).putExtra(AlphaVpnService.EXTRA_SOURCE, "шторка"))
             refreshTile()
             return
         }

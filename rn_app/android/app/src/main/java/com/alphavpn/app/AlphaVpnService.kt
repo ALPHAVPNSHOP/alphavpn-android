@@ -44,10 +44,15 @@ class AlphaVpnService : VpnService() {
     private var currentTxRate = 0L
     private var sessionRx = 0L
     private var sessionTx = 0L
+    private var lastActivityAt = 0L
+    private var lastAutoReportAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_STOP -> stopVpn(null)
+            ACTION_STOP -> {
+                AppEventLog.record(this, "VPN", "Остановка по команде: ${intent.getStringExtra(EXTRA_SOURCE) ?: "неизвестно"}")
+                stopVpn(null)
+            }
             ACTION_START -> {
                 // startService() returns before the tunnel is established. Ignore extra
                 // taps/commands during that window instead of starting Xray/TProxy twice.
@@ -56,6 +61,7 @@ class AlphaVpnService : VpnService() {
                     return START_NOT_STICKY
                 }
                 starting = true
+                AppEventLog.record(this, "VPN", "Старт сервиса: ${intent.getStringExtra(EXTRA_SOURCE) ?: "неизвестно"}")
                 try {
                     ensureNotificationChannel()
                     startForeground(NOTIFICATION_ID, buildNotification("Подключаемся…", "Запуск VPN-туннеля"))
@@ -91,7 +97,9 @@ class AlphaVpnService : VpnService() {
 
             val builder = Builder()
                 .setSession("ALPHAVPN")
-                .setMtu(1400)
+                // Большой MTU у TUN — это размер окна приёма в lwIP. На мобильном
+                // канале с задержкой до Германии малое окно режет скорость в разы.
+                .setMtu(8500)
                 .addAddress("198.18.0.1", 30)
                 .addRoute("0.0.0.0", 0)
                 // Kill Switch: блокировать весь трафик при обрыве туннеля
@@ -131,11 +139,17 @@ class AlphaVpnService : VpnService() {
             tunInterfaceName = findTunInterfaceName()
 
             val yml = File(filesDir, "hev.yml")
+            // Лог TUN-прослойки: без него не видно, теряется ли трафик внутри телефона.
+            val hevLog = File(filesDir, "hev.log")
+            hevLog.delete()
             yml.writeText(
-                "tunnel:\n  mtu: 1400\n  ipv4: 198.18.0.1\n" +
+                "tunnel:\n  mtu: 8500\n  ipv4: 198.18.0.1\n" +
                 (if (ipv6) "  ipv6: 'fd00::1'\n" else "") +
+                // pipeline выключен: ускорение рукопожатия ломает часть соединений.
                 "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
-                "misc:\n  log-level: warn\n"
+                "misc:\n  log-level: info\n  log-file: ${hevLog.absolutePath}\n" +
+                "  limit-nofile: 65535\n  task-stack-size: 65536\n" +
+                "  connect-timeout: 8000\n  read-write-timeout: 120000\n"
             )
             CrashLog.step("hev-start")
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
@@ -165,6 +179,7 @@ class AlphaVpnService : VpnService() {
         previousRx = baselineRx
         previousTx = baselineTx
         previousSampleAt = SystemClock.elapsedRealtime()
+        lastActivityAt = previousSampleAt
         currentRxRate = 0L
         currentTxRate = 0L
         sessionRx = 0L
@@ -191,6 +206,7 @@ class AlphaVpnService : VpnService() {
             if (counters != null) {
                 val rx = counters.first
                 val tx = counters.second
+                if (rx != previousRx || tx != previousTx) lastActivityAt = now
                 val elapsed = (now - previousSampleAt).coerceAtLeast(1L)
                 currentRxRate = ((rx - previousRx).coerceAtLeast(0L) * 1000L) / elapsed
                 currentTxRate = ((tx - previousTx).coerceAtLeast(0L) * 1000L) / elapsed
@@ -202,6 +218,22 @@ class AlphaVpnService : VpnService() {
             } else {
                 currentRxRate = 0L
                 currentTxRate = 0L
+            }
+            // Туннель поднят, а байты не идут: собираем журналы и пробу сами,
+            // иначе причина видна только пользователю и только на словах.
+            if (lastActivityAt > 0 && now - lastActivityAt > 20_000L && now - lastAutoReportAt > 600_000L) {
+                lastAutoReportAt = now
+                val silent = (now - lastActivityAt) / 1000
+                AppEventLog.record(this@AlphaVpnService, "ТРАФИК", "Нет трафика ${silent} с при поднятом туннеле")
+                Thread {
+                    val verdict = try {
+                        val value = NativeApi.speedTest(2_000_000)
+                        "stall ${silent} с, проба ${value["mbps"]} Мбит/с (${value["probe"]})"
+                    } catch (e: Throwable) {
+                        "stall ${silent} с, проба не прошла: ${e.message ?: e.javaClass.simpleName}"
+                    }
+                    runCatching { NativeApi.reportDiagnostics(this@AlphaVpnService, verdict) }
+                }.start()
             }
             liveSessionRx = sessionRx
             liveSessionTx = sessionTx
@@ -399,6 +431,10 @@ class AlphaVpnService : VpnService() {
     }
 
     private fun stopVpn(error: String?) {
+        // Без этого в журнале видно только «отключён», но не видно, кто именно снял туннель.
+        val caller = Thread.currentThread().stackTrace.drop(3).take(3)
+            .joinToString("<") { "${it.methodName}:${it.lineNumber}" }
+        AppEventLog.record(this, "VPN", "stopVpn причина=${error ?: "нет"} вызов=$caller")
         stopNetworkWatch()
         trafficHandler.removeCallbacks(tunnelWatchdog)
         if (running) AppEventLog.record(this, "VPN", if (error == null) "VPN отключён" else "VPN остановлен с ошибкой: $error")
@@ -460,6 +496,11 @@ class AlphaVpnService : VpnService() {
                 if (now - networkWatchStartedAt < 4000L) return
                 if (!running || starting) return
                 if (now - lastRestartAt < 8000L) return
+                // Свой же VPN-интерфейс тоже приходит сюда как сеть с интернетом: без этой
+                // проверки туннель перезапускался каждые восемь секунд и рвал соединения.
+                val capabilities = manager.getNetworkCapabilities(network) ?: return
+                if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
+                if (network != manager.activeNetwork) return
                 lastRestartAt = now
                 restartTunnel()
             }
@@ -480,8 +521,21 @@ class AlphaVpnService : VpnService() {
         } catch (_: Exception) { }
     }
 
-    override fun onRevoke() { stopVpn(null) }
-    override fun onDestroy() { if (running || foregroundStarted) stopVpn(null); super.onDestroy() }
+    override fun onCreate() {
+        super.onCreate()
+        AppEventLog.record(this, "VPN", "Сервис создан, pid=${android.os.Process.myPid()}")
+    }
+
+    override fun onRevoke() {
+        AppEventLog.record(this, "VPN", "Система отозвала VPN-разрешение")
+        stopVpn(null)
+    }
+
+    override fun onDestroy() {
+        AppEventLog.record(this, "VPN", "Сервис уничтожен, pid=${android.os.Process.myPid()}")
+        if (running || foregroundStarted) stopVpn(null)
+        super.onDestroy()
+    }
 
     private fun publish(state: Boolean, error: String?) {
         running = state
@@ -494,6 +548,7 @@ class AlphaVpnService : VpnService() {
         const val ACTION_STOP = "com.alphavpn.app.STOP"
         const val ACTION_RESTART = "com.alphavpn.app.RESTART"
         const val EXTRA_CONFIG = "config"
+        const val EXTRA_SOURCE = "source"
         private const val NOTIFICATION_CHANNEL = "alphavpn_vpn_session"
         private const val NOTIFICATION_ID = 3301
         private const val TUNNEL_TIMEOUT_MS = 20_000L

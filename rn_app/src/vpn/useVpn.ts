@@ -60,6 +60,10 @@ export function useVpn(): {
   const manualOff = useRef(false);
   const attempts = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Пока идёт переподключение, опрос статуса не должен запускать ещё одно:
+  // иначе пауза между disconnect и connect выглядит как обрыв и цикл не кончается.
+  const reconnectGuard = useRef(false);
+  const connectedAt = useRef(0);
   const schedule = useRef<() => void>(() => undefined);
 
   const clearTimer = useCallback(() => {
@@ -82,7 +86,7 @@ export function useVpn(): {
 
   // Переподключение с нарастающей паузой: 1,5 → 3 → 6 → 12 → 20 секунд.
   const attemptReconnect = useCallback(() => {
-    if (!wanted.current || timer.current) {
+    if (!wanted.current || timer.current || reconnectGuard.current) {
       return;
     }
     if (attempts.current >= RECONNECT_DELAYS.length) {
@@ -93,16 +97,30 @@ export function useVpn(): {
     attempts.current += 1;
     setReconnectAttempt(attempts.current);
     setStatus('reconnecting');
-    timer.current = setTimeout(() => {
+    timer.current = setTimeout(async () => {
       timer.current = null;
-      call('vpn_reconnect')
-        .catch(() => undefined)
-        .finally(() => {
-          // Итог проверяет ближайший опрос статуса, а не сам вызов.
-          if (wanted.current && !connected.current) {
-            attemptReconnect();
+      reconnectGuard.current = true;
+      call('log_event', { type: 'СЕТЬ', message: `Переподключение, попытка ${attempts.current}` }).catch(() => undefined);
+      let restored = false;
+      try {
+        await call('vpn_reconnect').catch(() => undefined);
+        // Ядру нужно время: disconnect, пауза, старт Xray. Спрашиваем статус,
+        // пока туннель не поднимется, и только потом решаем, что попытка провалилась.
+        for (let i = 0; i < 8 && wanted.current; i += 1) {
+          await new Promise<void>(resolve => { setTimeout(resolve, 600); });
+          const state = await call<{ connected?: boolean }>('vpn_status').catch(() => null);
+          if (state?.connected) {
+            restored = true;
+            connected.current = true;
+            break;
           }
-        });
+        }
+      } finally {
+        reconnectGuard.current = false;
+      }
+      if (!restored && wanted.current && !connected.current) {
+        attemptReconnect();
+      }
     }, delay);
   }, [giveUp]);
 
@@ -113,14 +131,21 @@ export function useVpn(): {
       const state = await call<{ connected?: boolean; connecting?: boolean }>('vpn_status');
       if (state.connected) {
         connected.current = true;
+        if (!connectedAt.current) {
+          connectedAt.current = Date.now();
+        }
         if (manualOff.current) {
           // Пользователь выключил сам: дожидаемся, пока ядро закроет туннель.
           setTraffic(await call<SessionTraffic>('session_traffic'));
           return;
         }
         wanted.current = true;
-        attempts.current = 0;
-        setReconnectAttempt(0);
+        // Счётчик попыток обнуляем только после устойчивого соединения, иначе
+        // мигающий туннель каждый раз начинает переподключения заново.
+        if (Date.now() - connectedAt.current > 15000) {
+          attempts.current = 0;
+          setReconnectAttempt(0);
+        }
         setStatus('on');
         setError(null);
       } else if (manualOff.current) {
@@ -132,12 +157,14 @@ export function useVpn(): {
         setStatus('off');
       } else if (state.connecting) {
         setStatus(attempts.current > 0 ? 'reconnecting' : 'connecting');
-      } else if (wanted.current) {
+      } else if (wanted.current && !reconnectGuard.current) {
         // Обрыв, о котором не пришло событие: поднимаем туннель сами.
+        connectedAt.current = 0;
         connected.current = false;
         setStatus('reconnecting');
         schedule.current();
       } else {
+        connectedAt.current = 0;
         connected.current = false;
         setStatus('off');
       }

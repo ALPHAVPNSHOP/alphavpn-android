@@ -18,6 +18,7 @@ export const METHODS = [
   'session_traffic',
   'exit_ip',
   'speed_test',
+  'diagnostics_report',
   'refresh',
   'login',
   'account_identity',

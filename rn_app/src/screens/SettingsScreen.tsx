@@ -312,6 +312,16 @@ export function SettingsScreen(): React.JSX.Element {
               measureSpeed();
             }
           }}
+        />
+        <Row
+          icon="doc"
+          title="Отправить диагностику"
+          subtitle="журнал и состояние туннеля уйдут в поддержку"
+          onPress={() => {
+            call('diagnostics_report', { verdict: 'manual' })
+              .then(() => showAlert('Диагностика', 'Отправлено. Спасибо!'))
+              .catch(e => showAlert('Диагностика', e instanceof Error ? e.message : String(e)));
+          }}
           last
         />
       </Card>

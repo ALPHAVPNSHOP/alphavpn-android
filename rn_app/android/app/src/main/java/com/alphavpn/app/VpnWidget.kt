@@ -25,7 +25,7 @@ class VpnWidget : AppWidgetProvider() {
 
     private fun toggle(context: Context) {
         if (AlphaVpnService.running || AlphaVpnService.starting) {
-            context.startService(Intent(context, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
+            context.startService(Intent(context, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP).putExtra(AlphaVpnService.EXTRA_SOURCE, "виджет"))
             refresh(context)
             return
         }

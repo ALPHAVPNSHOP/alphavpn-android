@@ -26,8 +26,16 @@ object XrayConfig {
             .put("sniffing", JSONObject().put("enabled", true)
                 .put("destOverride", JSONArray().put("http").put("tls")).put("routeOnly", true))
 
+        // UDP/443 — это QUIC. Через туннель он теряется, и видео встаёт через пару
+        // секунд; блокируем его, чтобы приложения сразу шли по TCP.
+        val routing = JSONObject().put("domainStrategy", "AsIs").put("rules", JSONArray().put(
+            JSONObject().put("type", "field").put("network", "udp")
+                .put("port", "443").put("outboundTag", "block")
+        ))
+
         return JSONObject()
-            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("log", JSONObject().put("loglevel", "info"))
+            .put("routing", routing)
             .put("inbounds", JSONArray().put(socksIn))
             .put("outbounds", JSONArray()
                 .put(proxy)

@@ -133,8 +133,25 @@ class VpnBridge(private val host: Host) {
     host.runOnUi { promise.resolveAny(value) }
 }
 "speed_test" -> Thread {
-    try { val value = NativeApi.speedTest(); host.runOnUi { promise.resolveAny(value) } }
-    catch (e: Exception) { host.runOnUi { promise.reject3("SPEED", e.message ?: "Не удалось измерить скорость", null) } }
+    try {
+        val value = NativeApi.speedTest()
+        runCatching { NativeApi.reportDiagnostics(ctx, "speed-test ok: ${value["mbps"]} Мбит/с; ${value["probe"]}") }
+        host.runOnUi { promise.resolveAny(value) }
+    } catch (e: Throwable) {
+        // Throwable, а не Exception: ошибка вроде NoClassDefFoundError иначе
+        // убивает процесс вместо аккуратного сообщения в интерфейсе.
+        val text = e.message ?: e.javaClass.simpleName
+        runCatching { NativeApi.reportDiagnostics(ctx, "speed-test fail: $text") }
+        host.runOnUi { promise.reject3("SPEED", text, null) }
+    }
+}.start()
+"diagnostics_report" -> Thread {
+    try {
+        val value = NativeApi.reportDiagnostics(ctx, arg<String>(args, "verdict") ?: "manual")
+        host.runOnUi { promise.resolveAny(value) }
+    } catch (e: Exception) {
+        host.runOnUi { promise.reject3("DIAG", e.message ?: "Не удалось отправить", null) }
+    }
 }.start()
 "refresh" -> Thread {
     try { val value = NativeApi.refresh(ctx); host.runOnUi { promise.resolveAny(value) } }

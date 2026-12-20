@@ -12,14 +12,28 @@ import libv2ray.Libv2ray
 object XrayCore {
     private var controller: CoreController? = null
 
+    /** Сообщения ядра: без них причина обрыва на телефоне не видна. */
+    private val status = ArrayDeque<String>()
+
+    fun statusTail(limit: Int = 1500): String = synchronized(status) {
+        status.joinToString("\n").takeLast(limit)
+    }
+
     @Synchronized
     fun start(ctx: Context, configJson: String) {
         stop()
+        synchronized(status) { status.clear() }
         Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
         val handler = object : CoreCallbackHandler {
             override fun startup(): Long = 0
             override fun shutdown(): Long = 0
-            override fun onEmitStatus(p0: Long, p1: String?): Long = 0
+            override fun onEmitStatus(p0: Long, p1: String?): Long {
+                if (!p1.isNullOrBlank()) synchronized(status) {
+                    status.addLast(p1.trim().take(300))
+                    while (status.size > 120) status.removeFirst()
+                }
+                return 0
+            }
         }
         val c = Libv2ray.newCoreController(handler)
                 c.startLoop(configJson, 0)

@@ -456,17 +456,63 @@ object NativeApi {
             java.net.Proxy.Type.SOCKS,
             java.net.InetSocketAddress("127.0.0.1", XrayConfig.SOCKS_PORT),
         )
-        val connection = java.net.URL("https://speed.cloudflare.com/__down?bytes=$bytes")
-            .openConnection(proxy) as java.net.HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 20_000
+        // Один адрес недостаточно: HTTPS через локальный SOCKS иногда не проходит,
+        // а замер обязан ответить числом, а не таймаутом.
+        val targets = listOf(
+            "https://speed.cloudflare.com/__down?bytes=$bytes",
+            "http://speed.cloudflare.com/__down?bytes=$bytes",
+            "http://cachefly.cachefly.net/10mb.test",
+        )
+        val report = mutableListOf<String>()
+        var bestBytes = 0L
+        var bestMs = 0L
+        var lastError = ""
+        for (url in targets) {
+            val host = url.substringAfter("://").substringBefore("/")
+            val started = System.currentTimeMillis()
+            try {
+                val total = downloadOnce(url, proxy, 8_000, 6_000, 8_000)
+                val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
+                report += "$host=${total / 1024} КБ"
+                if (total > bestBytes) {
+                    bestBytes = total
+                    bestMs = elapsed
+                }
+                if (bestBytes >= 300_000) break
+            } catch (e: Exception) {
+                lastError = "${e.javaClass.simpleName}: ${e.message}"
+                report += "$host=ошибка ($lastError)"
+            }
+        }
+        val probe = report.joinToString("; ")
+        if (bestBytes < 100_000) throw ApiException("Туннель не пропускает данные. $probe")
+        val mbps = bestBytes * 8.0 / bestMs / 1000.0
+        return mapOf(
+            "mbps" to Math.round(mbps * 10) / 10.0,
+            "bytes" to bestBytes,
+            "ms" to bestMs,
+            "probe" to probe,
+        )
+    }
+
+    private fun downloadOnce(
+        url: String,
+        proxy: java.net.Proxy,
+        windowMs: Long,
+        connectTimeout: Int,
+        readTimeout: Int,
+    ): Long {
+        val connection = java.net.URL(url).openConnection(proxy) as java.net.HttpURLConnection
+        connection.connectTimeout = connectTimeout
+        connection.readTimeout = readTimeout
+        connection.instanceFollowRedirects = true
         connection.setRequestProperty("User-Agent", "AlphaVPN-Android/1.0")
         val started = System.currentTimeMillis()
         var total = 0L
         try {
             connection.inputStream.use { input ->
                 val buffer = ByteArray(64 * 1024)
-                while (System.currentTimeMillis() - started < 15_000) {
+                while (System.currentTimeMillis() - started < windowMs) {
                     val read = input.read(buffer)
                     if (read < 0) break
                     total += read
@@ -475,14 +521,89 @@ object NativeApi {
         } finally {
             connection.disconnect()
         }
-        val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1L)
-        val mbps = total * 8.0 / elapsed / 1000.0
-        if (total < 100_000) throw ApiException("Туннель не пропускает трафик")
-        return mapOf(
-            "mbps" to Math.round(mbps * 10) / 10.0,
-            "bytes" to total,
-            "ms" to elapsed,
-        )
+        return total
+    }
+
+    /**
+     * Отправляет журнал и состояние туннеля в поддержку. С телефона иначе не видно,
+     * где именно рвётся: туннель поднят, но данные не идут.
+     */
+    fun reportDiagnostics(context: Context, verdict: String): Boolean {
+        val serverName = try {
+            android.net.Uri.decode(lastLink(context).orEmpty().substringAfter("#", ""))
+        } catch (_: Exception) {
+            ""
+        }
+        val wifi = try {
+            (context.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager)
+                ?.activeNetworkInfo?.type == android.net.ConnectivityManager.TYPE_WIFI
+        } catch (_: Exception) {
+            false
+        }
+        val carrier = try {
+            (context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager)
+                ?.networkOperatorName?.trim().orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+        val checks = JSONArray()
+            .put(JSONObject().put("name", "server").put("value", serverName.take(40)))
+            .put(JSONObject().put("name", "tunnel").put("value", if (AlphaVpnService.running) "up" else "down"))
+            .put(JSONObject().put("name", "network").put("value", if (wifi) "wifi" else "mobile"))
+            .put(JSONObject().put("name", "socks").put("value", socksProbe()))
+        val body = JSONObject()
+            .put("install_id", trialIdentifier(context))
+            .put("email", prefs(context).getString("email", "") ?: "")
+            .put("operator", carrier)
+            .put("app_version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+            .put("device", "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} / Android ${android.os.Build.VERSION.RELEASE}")
+            .put("verdict", verdict.take(200))
+            .put("checks", checks)
+            .put("log", AppEventLog.read(context).takeLast(4000) +
+                "\n--- TUN-прослойка ---\n" + hevTail(context) +
+                "\n--- ядро ---\n" + XrayCore.statusTail(1200) +
+                "\n--- этапы запуска и падения ---\n" + bootStages(context))
+        val connection = java.net.URL(BuildConfig.BASE_URL + "/api/diagnostics/report")
+            .openConnection() as java.net.HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 12_000
+        connection.readTimeout = 12_000
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.setRequestProperty("User-Agent", "AlphaVPN-Android/1.0")
+        return try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            connection.responseCode in 200..299
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Хвост журнала TUN-прослойки: видно, теряется ли трафик уже внутри телефона. */
+    private fun hevTail(context: Context): String = try {
+        java.io.File(context.filesDir, "hev.log").readText().takeLast(1500)
+    } catch (_: Exception) {
+        ""
+    }
+
+    /** Метки фаз и стек последнего падения: без них причина вылета неизвестна. */
+    private fun bootStages(context: Context): String = try {
+        java.io.File(context.filesDir, "boot.txt").readText().takeLast(1500)
+    } catch (_: Exception) {
+        ""
+    }
+
+    /** Проверяет, отвечает ли локальный SOCKS ядра — половина отказов видна уже здесь. */
+    private fun socksProbe(): String = try {
+        java.net.Socket().use { socket ->
+            socket.connect(java.net.InetSocketAddress("127.0.0.1", XrayConfig.SOCKS_PORT), 2_000)
+            socket.soTimeout = 2_000
+            socket.getOutputStream().write(byteArrayOf(5, 1, 0))
+            val reply = ByteArray(2)
+            if (socket.getInputStream().read(reply) == 2 && reply[1].toInt() == 0) "ok" else "handshake-fail"
+        }
+    } catch (e: Exception) {
+        "closed: ${e.javaClass.simpleName}"
     }
 
     fun getFavorites(context: Context): List<String> =
@@ -505,6 +626,7 @@ object NativeApi {
         val intent = android.content.Intent(context, AlphaVpnService::class.java)
             .setAction(AlphaVpnService.ACTION_START)
             .putExtra(AlphaVpnService.EXTRA_CONFIG, config)
+            .putExtra(AlphaVpnService.EXTRA_SOURCE, "приложение")
         context.startService(intent)
     }
 
@@ -559,7 +681,11 @@ object NativeApi {
     fun lastLink(context: Context): String? = prefs(context).getString("last_source_link", null)
 
     fun disconnect(context: Context) {
-        context.startService(android.content.Intent(context, AlphaVpnService::class.java).setAction(AlphaVpnService.ACTION_STOP))
+        context.startService(
+            android.content.Intent(context, AlphaVpnService::class.java)
+                .setAction(AlphaVpnService.ACTION_STOP)
+                .putExtra(AlphaVpnService.EXTRA_SOURCE, "приложение")
+        )
     }
 
     private fun deviceHeaders(context: Context): Map<String, String> {
