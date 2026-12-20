@@ -36,10 +36,20 @@ async def _avapp_init() -> None:
                 first_seen TEXT NOT NULL,
                 last_seen TEXT NOT NULL,
                 launches INTEGER NOT NULL DEFAULT 1,
-                last_rollout INTEGER NOT NULL DEFAULT 0
+                last_rollout INTEGER NOT NULL DEFAULT 0,
+                last_stage TEXT NOT NULL DEFAULT '',
+                last_stage_at TEXT NOT NULL DEFAULT '',
+                last_error TEXT NOT NULL DEFAULT ''
             )"""
         )
         await db.execute("CREATE INDEX IF NOT EXISTS app_installs_seen ON app_installs(last_seen)")
+        for column in ("last_stage", "last_stage_at", "last_error"):
+            try:
+                await db.execute(
+                    "ALTER TABLE app_installs ADD COLUMN %s TEXT NOT NULL DEFAULT ''" % column
+                )
+            except Exception:
+                pass
         await db.execute(
             """
             CREATE TABLE IF NOT EXISTS app_rollouts(
@@ -154,6 +164,8 @@ async def _avapp_install(request: Request):
     os_name = str(data.get("os") or "")[:40]
     account = str(data.get("account") or "").strip().lower()[:120]
     hwid = str(data.get("hwid") or "").strip()[:80]
+    stage = str(data.get("stage") or "").strip()[:24]
+    error = str(data.get("error") or "").strip()[:200]
     ts = _avapp_now()
 
     await _avapp_init()
@@ -227,7 +239,8 @@ async def _avapp_admin_installs(days: int = 30, q: str = "", admin=Depends(_av_g
         db.row_factory = aiosqlite.Row
         rows = await db.execute_fetchall(
             "SELECT install_hash, version_code, version_name, abi, model, os, account,"
-            " first_seen, last_seen, launches, last_rollout FROM app_installs"
+            " first_seen, last_seen, launches, last_rollout, last_stage, last_stage_at, last_error"
+            " FROM app_installs"
             f" WHERE {where} ORDER BY last_seen DESC LIMIT 1000",
             tuple(params),
         )

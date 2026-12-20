@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { AppState, Modal, Pressable, Text, View } from 'react-native';
-import { reportInstall } from '../app/installs';
+import { reportInstall, reportStage } from '../app/installs';
 import { call, onEvent } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
 import { DISPLAY_FONT, RADIUS } from '../theme/theme';
@@ -67,6 +67,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   const [version, setVersion] = useState<AppVersion>({});
   const [progress, setProgress] = useState<number | null>(null);
   const [stage, setStage] = useState<InstallStage | null>(null);
+  // Один и тот же этап не пересылаем повторно: окно установки переоткрывается.
+  const reported = useRef<string>('');
   const [bytes, setBytes] = useState<{ done: number; total: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -159,18 +161,29 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
         setBytes({ done, total });
       }
       if (event.updateEvent === 'stage') {
-        setStage(String(event.stage ?? '') as InstallStage);
+        const next = String(event.stage ?? '') as InstallStage;
+        setStage(next);
+        if (next === 'awaiting_user' || next === 'installed') {
+          reported.current = next;
+          reportStage(next).catch(() => undefined);
+        }
       }
       if (event.updateEvent === 'result') {
         const ok = event.ok === true;
+        const text = String(event.message ?? (ok ? 'Обновление установлено' : 'Установка не удалась'));
         setStage(ok ? 'installed' : 'failed');
         setProgress(null);
-        setMessage(String(event.message ?? (ok ? 'Обновление установлено' : 'Установка не удалась')));
+        setMessage(text);
+        reported.current = ok ? 'installed' : 'failed';
+        reportStage(ok ? 'installed' : 'failed', ok ? '' : text).catch(() => undefined);
       }
       if (event.updateEvent === 'error') {
+        const text = String(event.message ?? 'Не удалось скачать обновление');
         setStage('failed');
         setProgress(null);
-        setMessage(String(event.message ?? 'Не удалось скачать обновление'));
+        setMessage(text);
+        reported.current = 'failed';
+        reportStage('failed', text).catch(() => undefined);
       }
     });
     return () => {

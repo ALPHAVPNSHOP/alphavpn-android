@@ -35,8 +35,8 @@ PANELS = r"""      '<div class="panel" style="margin-top:12px"><h2>Устано�
         '<div class="mu2" style="font-size:12px;margin:10px 0 8px" id="appInstSel">выбрано: 0</div>' +
         '<div class="twrap" style="max-height:420px"><table><thead><tr>' +
           '<th style="width:34px"></th><th>Устройство</th><th>Версия</th><th>Аккаунт</th>' +
-          '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th>' +
-        '</tr></thead><tbody id="appInstRows"><tr><td colspan="7" class="mu2">загрузка…</td></tr></tbody></table></div>' +
+          '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th><th>Установка</th>' +
+        '</tr></thead><tbody id="appInstRows"><tr><td colspan="8" class="mu2">загрузка…</td></tr></tbody></table></div>' +
       '</div>' +
       '<div class="panel" style="margin-top:12px"><h2>Доставка обновления</h2>' +
         '<div class="mu2" style="font-size:12px;margin-bottom:12px">Отметьте устройства выше или укажите аккаунты: доставка уйдёт только им. ' +
@@ -79,8 +79,24 @@ let APP_INST = [];
 function appSelIds() { return Object.keys(APP_SEL).filter((k) => APP_SEL[k]); }
 function appSelText() { const el = $("#appInstSel"); if (el) el.textContent = "выбрано: " + appSelIds().length; }
 
+function appStageCell(i) {
+  const names = {
+    downloading: "качает", verifying: "проверяет", preparing: "готовит",
+    awaiting_user: "ждёт подтверждения", installed: "установлено", failed: "ошибка"
+  };
+  const stage = i.last_stage || "";
+  if (!stage) return '<span class="mu2">—</span>';
+  const cls = stage === "failed" ? "er" : stage === "installed" ? "ok" : "wr";
+  const when = i.last_stage_at ? ago(i.last_stage_at) : "";
+  const err = i.last_error
+    ? '<div class="mu2" style="font-size:11px" title="' + esc(i.last_error) + '">' + esc(i.last_error.slice(0, 42)) + '</div>'
+    : "";
+  return '<span class="bd ' + cls + '">' + esc(names[stage] || stage) + '</span>' +
+    (when ? '<div class="mu2" style="font-size:11px">' + esc(when) + '</div>' : "") + err;
+}
+
 function appInstRows(list) {
-  if (!list.length) return '<tr><td colspan="7" class="mu2">пока никто не отчитывался</td></tr>';
+  if (!list.length) return '<tr><td colspan="8" class="mu2">пока никто не отчитывался</td></tr>';
   return list.map((i) =>
     '<tr><td><input type="checkbox" data-inst="' + esc(i.install_hash) + '"' + (APP_SEL[i.install_hash] ? " checked" : "") + '></td>' +
     '<td>' + esc(i.model || "устройство") + '<div class="mu2" style="font-size:11.5px">' +
@@ -89,7 +105,8 @@ function appInstRows(list) {
     '<td>' + esc(i.account || "гость") + '</td>' +
     '<td>' + (i.last_seen ? ago(i.last_seen) : "—") + '</td>' +
     '<td class="num">' + i.launches + '</td>' +
-    '<td>' + (i.pending ? '<span class="bd wr">ждёт</span>' : '<span class="bd ok">актуальна</span>') + '</td></tr>'
+    '<td>' + (i.pending ? '<span class="bd wr">ждёт</span>' : '<span class="bd ok">актуальна</span>') + '</td>' +
+    '<td>' + appStageCell(i) + '</td></tr>'
   ).join("");
 }
 
@@ -240,6 +257,17 @@ def patch(html: str) -> tuple[str, list[str]]:
             raise SystemExit("не найден раздел Приложение")
         html = html[:idx] + FUNCTIONS + html[idx:]
         done.append("блок функций добавлен")
+
+    if 'id="appInstStageCol"' not in html and '<th>Установка</th>' not in html:
+        before = html
+        html = html.replace(
+            '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th>',
+            '<th>Последний запуск</th><th class="num">Запусков</th><th>Обновление</th><th>Установка</th>',
+            1,
+        )
+        html = html.replace('colspan="7" class="mu2">загрузка', 'colspan="8" class="mu2">загрузка', 1)
+        if html != before:
+            done.append("колонка этапа установки добавлена")
 
     if 'id="appRollSel"' not in html:
         anchor = "V.apk = async function () {"

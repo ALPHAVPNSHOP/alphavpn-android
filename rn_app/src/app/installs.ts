@@ -44,7 +44,10 @@ export async function deviceProfile(): Promise<DeviceProfile | null> {
  * Сообщает серверу, что приложение установлено и с какой версией.
  * Ответ может содержать адресное обновление — доставку для этого устройства.
  */
-export async function reportInstall(profile?: DeviceProfile | null): Promise<VersionManifest | null> {
+export async function reportInstall(
+  profile?: DeviceProfile | null,
+  extra?: { stage?: string; error?: string },
+): Promise<VersionManifest | null> {
   const device = profile ?? (await deviceProfile());
   if (!device) {
     return null;
@@ -64,6 +67,8 @@ export async function reportInstall(profile?: DeviceProfile | null): Promise<Ver
         model: device.model,
         os: device.os,
         account: device.email,
+        stage: extra?.stage ?? '',
+        error: extra?.error ?? '',
       }),
     });
     if (!response.ok) {
@@ -77,4 +82,9 @@ export async function reportInstall(profile?: DeviceProfile | null): Promise<Ver
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Этап установки уходит на сервер: по нему видно, где именно встало обновление. */
+export async function reportStage(stage: string, error?: string): Promise<void> {
+  await reportInstall(undefined, { stage, error });
 }
