@@ -156,6 +156,10 @@ class AlphaVpnService : VpnService() {
             running = true
             connectedSince = System.currentTimeMillis()
             trafficHandler.removeCallbacks(tunnelWatchdog)
+            // Отчёт всегда, независимо от того, идёт ли трафик: иначе о поломке
+            // узнаём только по словам пользователя.
+            trafficHandler.removeCallbacks(postConnectReport)
+            trafficHandler.postDelayed(postConnectReport, 12_000L)
             beginTrafficMonitoring()
             watchNetwork()
             publish(true, null)
@@ -190,6 +194,20 @@ class AlphaVpnService : VpnService() {
         trafficHandler.post(trafficTick)
     }
 
+    /** Сразу после подключения отправляет срез журналов: ядро, TUN, конфиг. */
+    private val postConnectReport = Runnable {
+        if (!running) return@Runnable
+        Thread {
+            val verdict = try {
+                val value = NativeApi.speedTest(2_000_000)
+                "после подключения: ${value["mbps"]} Мбит/с (${value["probe"]})"
+            } catch (e: Throwable) {
+                "после подключения: проба не прошла: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runCatching { NativeApi.reportDiagnostics(this@AlphaVpnService, verdict) }
+        }.start()
+    }
+
     /** Fails the session instead of leaving the UI stuck on "Подключаемся…". */
     private val tunnelWatchdog = Runnable {
         if (starting && !running) {
@@ -221,7 +239,9 @@ class AlphaVpnService : VpnService() {
             }
             // Туннель поднят, а байты не идут: собираем журналы и пробу сами,
             // иначе причина видна только пользователю и только на словах.
-            if (lastActivityAt > 0 && now - lastActivityAt > 20_000L && now - lastAutoReportAt > 600_000L) {
+            // Медленный ручеёк пакетов — тоже простой: считаем по скорости, а не по факту байт.
+            val idle = lastActivityAt > 0 && now - lastActivityAt > 20_000L && currentRxRate < 2048L
+            if (idle && now - lastAutoReportAt > 600_000L) {
                 lastAutoReportAt = now
                 val silent = (now - lastActivityAt) / 1000
                 AppEventLog.record(this@AlphaVpnService, "ТРАФИК", "Нет трафика ${silent} с при поднятом туннеле")
@@ -503,10 +523,10 @@ class AlphaVpnService : VpnService() {
                 if (network != manager.activeNetwork) return
                 // Пока трафик идёт, смена сети не повод рвать соединения: ядро само
                 // переустановит свои сокеты. Перезапуск нужен только мёртвому туннелю.
-                if (now - lastActivityAt < 8000L) {
-                    try { setUnderlyingNetworks(arrayOf(network)) } catch (_: Exception) { }
-                    return
-                }
+                // Пока трафик идёт, перезапуск не нужен: ядро само переустановит
+                // сокеты. Underlying networks не трогаем — система держит их сама,
+                // а ручная подмена ломала маршрут к серверу.
+                if (now - lastActivityAt < 8000L) return
                 lastRestartAt = now
                 restartTunnel()
             }

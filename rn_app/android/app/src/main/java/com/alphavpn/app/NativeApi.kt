@@ -560,6 +560,8 @@ object NativeApi {
             .put("verdict", verdict.take(200))
             .put("checks", checks)
             .put("version", appVersion(context)["name"].toString() + " (" + appVersion(context)["code"] + ")")
+            .put("config", prefs(context).getString("last_config", "").orEmpty()
+                .replace(Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"), "uuid-hidden"))
             .put("log", AppEventLog.read(context).takeLast(4000) +
                 "\n--- TUN-прослойка ---\n" + hevTail(context) +
                 "\n--- ядро ---\n" + XrayCore.statusTail(1200) +
