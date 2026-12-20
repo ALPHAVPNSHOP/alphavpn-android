@@ -350,7 +350,95 @@ def add_update_switch(html: str) -> tuple[str, bool]:
     html = html[:cut] + "\n" + UPDATE_SWITCH_MARKUP.rstrip("\n") + html[cut:]
     html = html.replace(SAVE_OLD, SAVE_NEW, 1)
     return html, True
+SIMPLE_SWITCH_PANEL = (
+    "      '<div class=\"panel\" style=\"margin-top:12px\"><h2>Окно обновления при запуске</h2>' +\n"
+    "        '<div class=\"mu2\" style=\"font-size:12.5px;line-height:1.55;margin-bottom:10px\">' +\n"
+    "          'Галочка стоит — приложение само предлагает обновиться. Снимите её и нажмите «Сохранить»: ' +\n"
+    "          'окно перестанет появляться у всех, пока не включите обратно.</div>' +\n"
+    "        '<label class=\"row\" style=\"gap:8px;align-items:center;cursor:pointer\">' +\n"
+    "          '<input id=\"appUpdates\" type=\"checkbox\"' + (cfg.updatesPaused ? \"\" : \" checked\") + '> ' +\n"
+    "          '<span style=\"font-size:15px\">показывать окно обновления при запуске</span></label>' +\n"
+    "        '<div class=\"row\" style=\"margin-top:12px;gap:10px;align-items:center\">' +\n"
+    "          '<button class=\"b pri\" id=\"appUpdatesSave\">Сохранить</button>' +\n"
+    "          '<span class=\"mu2\" id=\"appUpdatesHint\" style=\"font-size:12px\"></span></div>' +\n"
+    "      '</div>' +\n"
+)
 
+MORE_BUTTON = (
+    "      '<div class=\"row\" style=\"margin-top:12px\"><button class=\"b\" id=\"apkMore\">"
+    "Показать дополнительное</button></div>' +\n"
+)
+
+SIMPLE_JS = """function appUpdatesSimpleMount() {
+  const box = $("#appUpdates"), save = $("#appUpdatesSave"), hint = $("#appUpdatesHint");
+  if (save && box) {
+    save.onclick = async () => {
+      await mutate({
+        path: "/ops/app/config",
+        body: { updatesPaused: !box.checked },
+        ok: box.checked ? "Окно обновления включено" : "Окно обновления выключено",
+      });
+      if (hint) hint.textContent = box.checked ? "" : "приложение больше не предлагает обновление";
+    };
+  }
+  const more = $("#apkMore");
+  if (more) {
+    more.onclick = () => {
+      const parts = Array.prototype.slice.call(document.querySelectorAll(".apk-adv"));
+      const show = parts.length > 0 && parts[0].style.display === "none";
+      parts.forEach((p) => { p.style.display = show ? "" : "none"; });
+      more.textContent = show ? "Скрыть дополнительное" : "Показать дополнительное";
+    };
+  }
+}
+
+"""
+
+
+def simplify_section(html: str) -> tuple[str, bool]:
+    """Оставить на экране два блока: окно обновления и устройства, остальное — под кнопкой."""
+    if 'id="apkMore"' in html:
+        return html, False
+
+    html = html.replace(UPDATE_SWITCH_MARKUP, "")
+
+    upload_anchor = "'<div class=\"panel\" style=\"margin-top:12px\"><h2>Загрузить новую сборку</h2>"
+    upload_at = html.find(upload_anchor)
+    panels_start = html.find("'<!-- AV-APP-PANELS START -->'")
+    panels_end = html.find("'<!-- AV-APP-PANELS END -->'")
+    deliver_anchor = "'<div class=\"panel\" style=\"margin-top:12px\"><h2>Доставка обновления</h2>"
+    if min(upload_at, panels_start, panels_end) < 0:
+        return html, False
+
+    advanced = html[upload_at:panels_start]
+    html = html[:upload_at] + SIMPLE_SWITCH_PANEL + html[panels_start:]
+
+    deliver_at = html.find(deliver_anchor)
+    panels_end = html.find("'<!-- AV-APP-PANELS END -->'")
+    if deliver_at < 0 or panels_end < 0:
+        return html, False
+
+    html = (
+        html[:deliver_at]
+        + MORE_BUTTON
+        + "'<div class=\"apk-adv\" style=\"display:none\">' +\n"
+        + advanced
+        + html[deliver_at:panels_end]
+        + "'</div>' +\n"
+        + html[panels_end:]
+    )
+
+    if "function appUpdatesSimpleMount" not in html:
+        anchor = "V.apk = async function"
+        idx = html.find(anchor)
+        html = html[:idx] + SIMPLE_JS + html[idx:]
+    html = html.replace("appUpdatesMount(meta);", "appUpdatesMount(meta);\n      appUpdatesSimpleMount();", 1)
+    html = html.replace(
+        '"Релизы, автообновление и параметры клиента"',
+        '"Главное — окно обновления и список устройств. Публикация сборки и доставка — внизу, под кнопкой «Показать дополнительное»"',
+        1,
+    )
+    return html, True
 
 
 def patch(html: str) -> tuple[str, list[str]]:
@@ -424,6 +512,10 @@ def patch(html: str) -> tuple[str, list[str]]:
             + rest[len(needle):]
         )
         done.append("панели вставлены в раздел Приложение")
+    html, simplified = simplify_section(html)
+    if simplified:
+        done.append("раздел упрощён: главное сверху, остальное под кнопкой")
+
     return html, done
 
 
