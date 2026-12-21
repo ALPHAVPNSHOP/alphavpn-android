@@ -465,3 +465,16 @@ APK прежней сборки можно взять из артефактов 
 «это служебный», у служебного «вернуть в клиенты» (`POST /api/admin/app/service`),
 либо галочкой «служебные» в фильтрах (`?service=1`). Устройства служебных клиентов
 в разделе «Устройства» не показываются.
+
+GitHub Actions не запускает сборки: с 20 декабря job падает за 8 секунд без шагов,
+`runner_name` пустой — аккаунту не выдают runner (минуты/биллинг). Пока это так,
+APK собирается локально: JDK 17 в `/opt/jdk17`, SDK в `/opt/android-sdk`
+(`platforms;android-37.0`, `build-tools;37.0.0`, `ndk;28.2.13676358`),
+`android/local.properties` с `sdk.dir`, `libv2ray.aar` в `android/app/libs`,
+затем `ALPHAVPN_VERSION_NAME=4.9.12-rn ALPHAVPN_VERSION_CODE=2002 ./gradlew assembleRelease`.
+Подпись берётся из `ci/debug.keystore` — она совпадает с релизной, обновление встаёт поверх.
+
+Пробные сборки не идут в публичный канал. APK кладём в
+`/opt/alphavpn/frontend/download/canary/`, а доставку делаем раскаткой с адресным
+списком `targets` (`app_rollouts`, только install_hash нужного устройства).
+Публичные `alphavpn.apk` и `version.json` трогает только `ci/publish_rn_release.py`.
