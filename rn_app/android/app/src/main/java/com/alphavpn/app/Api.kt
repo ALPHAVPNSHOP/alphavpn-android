@@ -1,5 +1,6 @@
 package com.alphavpn.app
 
+import android.content.res.Resources
 import android.os.Build
 import android.util.Base64
 import org.json.JSONArray
@@ -8,6 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.util.Locale
 
 class ApiException(message: String) : Exception(message)
 
@@ -335,9 +337,16 @@ object Api {
         }
     }
 
-    /** Модель устройства для карточки пробного доступа в админке. */
+    /** Параметры устройства для карточки пробного доступа в админке. */
     private fun deviceModel(): String =
         (Build.MANUFACTURER + " " + Build.MODEL).trim().filter { it.code in 32..126 }
+
+    private fun deviceLocale(): String = Locale.getDefault().toString().replace('_', '-')
+
+    private fun deviceScreen(): String {
+        val m = Resources.getSystem().displayMetrics
+        return m.widthPixels.toString() + "x" + m.heightPixels + " @ " + m.densityDpi + "dpi"
+    }
 
     /** POST /api/guest/trial -> отдельная гостевая подписка; не затрагивает аккаунт и заказы. */
     fun guestTrial(installId: String, accessKey: String): GuestTrial {
@@ -349,6 +358,8 @@ object Api {
                 .put("model", deviceModel())
                 .put("os", "Android " + Build.VERSION.RELEASE)
                 .put("app_version", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
+                .put("locale", deviceLocale())
+                .put("screen", deviceScreen())
                 .toString().toByteArray(Charsets.UTF_8))
         }
         val text = readBody(c)

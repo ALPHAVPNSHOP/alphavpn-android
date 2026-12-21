@@ -506,9 +506,10 @@ APK собирается локально: JDK 17 в `/opt/jdk17`, SDK в `/opt/
 (`guest_trial.py`, `growth_block.py`), поэтому эти устройства снова могут взять триал.
 Если повтор не нужен — вернуть строки из бэкапа со статусом `expired`.
 
-Пробный доступ теперь знает устройство: приложение шлёт `model`, `os`, `app_version`
-в теле `POST /api/guest/trial` (`Api.guestTrial`), сервер кладёт их в
-`guest_trials.device_model/device_os/app_version`. Админка берёт данные из активации,
+Пробный доступ теперь знает устройство: приложение шлёт `model`, `os`, `app_version`,
+`locale`, `screen` в теле `POST /api/guest/trial` (`Api.guestTrial`), сервер кладёт их в
+`guest_trials.device_model/device_os/app_version/locale/screen`, а `ip` берёт из первого
+адреса `X-Forwarded-For` (за Caddy иначе приходит адрес контейнера). Админка берёт данные из активации,
 а если там пусто — из `app_installs` (`device.source`: `trial` или `install`).
 Поля необязательные: старые сборки их не присылают и получают «нет данных».
 Чтобы это заработало у людей, нужна сборка с изменённым `Api.kt` (после 2002).
