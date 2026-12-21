@@ -813,10 +813,50 @@ object NativeApi {
         )
     }
 
-    private fun deviceHeaders(context: Context): Map<String, String> {
+    /**
+     * Тот же идентификатор устройства, что уходит в Remnawave заголовком x-hwid.
+     * Пригодится и в отчётах: по нему видно, чьё устройство на связи.
+     */
+    fun deviceHwid(context: Context): String {
         val id = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "unknown"
-        val hwid = MessageDigest.getInstance("SHA-256").digest(("alphavpn:" + id).toByteArray())
+        return MessageDigest.getInstance("SHA-256").digest(("alphavpn:" + id).toByteArray())
             .joinToString("") { "%02x".format(it) }.take(32)
+    }
+
+    /**
+     * Сердцебиение туннеля: пока оно идёт, в админке у устройства горит «в сети».
+     * Сеть может быть недоступной — отсутствие ответа не ошибка.
+     */
+    fun reportPresence(context: Context, connected: Boolean): Boolean {
+        val version = appVersion(context)
+        val body = JSONObject()
+            .put("install_id", trialIdentifier(context))
+            .put("connected", connected)
+            .put("hwid", deviceHwid(context))
+            .put("model", (version["model"] ?: "").toString())
+            .put("os", (version["os"] ?: "").toString())
+            .put("version_code", version["code"])
+            .put("version_name", (version["name"] ?: "").toString())
+        val connection = java.net.URL(BuildConfig.BASE_URL + "/api/app/presence")
+            .openConnection() as java.net.HttpURLConnection
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 6_000
+        connection.readTimeout = 6_000
+        connection.doOutput = true
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.setRequestProperty("User-Agent", "AlphaVPN-Android/1.0")
+        return try {
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            connection.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun deviceHeaders(context: Context): Map<String, String> {
+        val hwid = deviceHwid(context)
         return mapOf(
             "x-hwid" to hwid, "x-device-os" to "Android",
             "x-ver-os" to Build.VERSION.RELEASE,

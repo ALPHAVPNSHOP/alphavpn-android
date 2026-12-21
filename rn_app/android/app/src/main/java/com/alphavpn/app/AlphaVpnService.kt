@@ -46,6 +46,7 @@ class AlphaVpnService : VpnService() {
     private var sessionTx = 0L
     private var lastActivityAt = 0L
     private var lastAutoReportAt = 0L
+    private var lastPresenceAt = 0L
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -256,6 +257,11 @@ class AlphaVpnService : VpnService() {
             // Туннель поднят, а байты не идут: собираем журналы и пробу сами,
             // иначе причина видна только пользователю и только на словах.
             // Медленный ручеёк пакетов — тоже простой: считаем по скорости, а не по факту байт.
+            // Сердцебиение туннеля: по нему в админке видно, что устройство на связи.
+            if (now - lastPresenceAt > PRESENCE_INTERVAL_MS) {
+                lastPresenceAt = now
+                sendPresence(true)
+            }
             val idle = lastActivityAt > 0 && now - lastActivityAt > 20_000L && currentRxRate < 2048L
             if (idle && now - lastAutoReportAt > 600_000L) {
                 lastAutoReportAt = now
@@ -466,6 +472,13 @@ class AlphaVpnService : VpnService() {
         liveTxRate = 0L
     }
 
+    /** Отправка не должна влиять на туннель: молча пропускаем любые сбои сети. */
+    private fun sendPresence(connected: Boolean) {
+        Thread {
+            runCatching { NativeApi.reportPresence(this@AlphaVpnService, connected) }
+        }.start()
+    }
+
     private fun stopVpn(error: String?) {
         // Без этого в журнале видно только «отключён», но не видно, кто именно снял туннель.
         val caller = Thread.currentThread().stackTrace.drop(3).take(3)
@@ -483,6 +496,8 @@ class AlphaVpnService : VpnService() {
         lastTrafficSource = null
         running = false
         starting = false
+        lastPresenceAt = 0L
+        sendPresence(false)
         publish(false, error)
         VpnWidget.refresh(this)
         if (foregroundStarted) {
@@ -601,6 +616,8 @@ class AlphaVpnService : VpnService() {
         private const val NOTIFICATION_CHANNEL = "alphavpn_vpn_session"
         private const val NOTIFICATION_ID = 3301
         private const val TUNNEL_TIMEOUT_MS = 20_000L
+        /** Как часто туннель отмечается на сервере. 5 минут сервер считает признаком «в сети». */
+        private const val PRESENCE_INTERVAL_MS = 120_000L
         @Volatile var running = false
         @Volatile var starting = false
         // Момент запроса подключения: нужен только для статуса в UI. Отдельно от
