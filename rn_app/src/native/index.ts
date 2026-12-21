@@ -1,5 +1,6 @@
 import { DeviceEventEmitter, NativeModules } from 'react-native';
 import type { Method } from './methods';
+import { isAndroidOnly, UnsupportedPlatformError } from './platform';
 
 type NativeBridge = {
   call: <T>(method: string, params: Record<string, unknown>) => Promise<T>;
@@ -28,6 +29,9 @@ export function call<T = unknown>(
   method: Method,
   params: Record<string, unknown> = {},
 ): Promise<T> {
+  if (isAndroidOnly(method)) {
+    return Promise.reject(new UnsupportedPlatformError(method));
+  }
   if (!native) {
     return Promise.reject(new NativeMissingError());
   }
