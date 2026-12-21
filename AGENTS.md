@@ -529,3 +529,9 @@ APK собирается локально: JDK 17 в `/opt/jdk17`, SDK в `/opt/
 `/opt/alphavpn/backend/data/release-notes.md`. Админка (`POST /ops/apk/meta`) хранит
 описание сборки в `/opt/alphavpn/backend/data/apk-notes.json` и показывает только внутри.
 Адресные доставки (`app_rollouts.notes`) тоже не уходят в манифест телефона.
+
+Права на публичные файлы: `_apk_atomic_json` в `ops.py` создаёт временный файл через
+`mkstemp` (права 600) и делает `os.replace`. Без явного `chmod 0o644` веб-сервер
+не может прочитать `version.json` и сайт начинает отдавать 403 на манифест — так
+уже случалось. После публикации проверяйте `curl -o /dev/null -w '%{http_code}'`
+на `https://alphavpnshop.ru/download/version.json`.
