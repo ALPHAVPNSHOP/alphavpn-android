@@ -522,3 +522,10 @@ APK собирается локально: JDK 17 в `/opt/jdk17`, SDK в `/opt/
 а если там пусто — из `app_installs` (`device.source`: `trial` или `install`).
 Поля необязательные: старые сборки их не присылают и получают «нет данных».
 Чтобы это заработало у людей, нужна сборка с изменённым `Api.kt` (после 2002).
+
+Выпуск обновлений: не писать клиентам, что мы делаем. `version.json` — публичный
+файл, его читает приложение, поэтому поля `notes` там быть не должно: `ci/publish_rn_release.py`
+и `ci/publish_rn_release.sh` вычищают его и пишут заметку в
+`/opt/alphavpn/backend/data/release-notes.md`. Админка (`POST /ops/apk/meta`) хранит
+описание сборки в `/opt/alphavpn/backend/data/apk-notes.json` и показывает только внутри.
+Адресные доставки (`app_rollouts.notes`) тоже не уходят в манифест телефона.

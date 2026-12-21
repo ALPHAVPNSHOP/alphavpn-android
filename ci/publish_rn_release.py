@@ -5,7 +5,11 @@
 Нужен там, где нет openssh-client: в контейнерах агента, например.
 
     python3 ci/publish_rn_release.py alphavpn-rn-1012
-    python3 ci/publish_rn_release.py alphavpn-rn-1012 --notes "что нового" --optional
+    python3 ci/publish_rn_release.py alphavpn-rn-1012 --notes "заметка для себя" --optional
+
+Заметка никогда не попадает в version.json: этот файл читают клиенты, и описание
+внутренних правок в окне обновления видеть им незачем. Текст уходит в
+/opt/alphavpn/backend/data/release-notes.md на сервере.
     python3 ci/publish_rn_release.py alphavpn-rn-1012 --dry-run
 """
 from __future__ import annotations
@@ -24,6 +28,7 @@ HOST = os.environ.get("AV_HOST", "root@179.253.146.15")
 KEY = os.environ.get("AVKEY", "/workspace/.av-ssh/id_ed25519")
 REPO = os.environ.get("AV_REPO", "ALPHAVPNSHOP/alphavpn-android")
 DOWNLOAD_DIR = os.environ.get("AV_DOWNLOAD_DIR", "/opt/alphavpn/frontend/download")
+NOTES_PATH = os.environ.get("AV_NOTES_PATH", "/opt/alphavpn/backend/data/release-notes.md")
 VERSION_NAME = os.environ.get("VERSION_NAME", "4.0.0-rn")
 
 VERSION_JSON_PY = r'''
@@ -47,10 +52,15 @@ data.update({
     "sha256_32": os.environ["SHA32"],
     "requiredUpdate": os.environ["REQUIRED"].lower() == "true",
 })
+data.pop("notes", None)
+json.dump(data, open(path, "w"), ensure_ascii=False, indent=2)
 notes = os.environ.get("NOTES", "").strip()
 if notes:
-    data["notes"] = notes
-json.dump(data, open(path, "w"), ensure_ascii=False, indent=2)
+    with open(os.environ["NOTES_PATH"], "a", encoding="utf-8") as log:
+        log.write("\n## %s (код %s) · %s\n%s\n" % (
+            os.environ["VERSION"], os.environ["CODE"],
+            datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), notes))
+
 print("   %s (код %s) -> %s (код %s)" % (previous, previous_code, data["version"], data["versionCode"]))
 '''
 
@@ -71,7 +81,8 @@ def shell(quote: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
-    parser.add_argument("--notes", default=os.environ.get("NOTES", ""))
+    parser.add_argument("--notes", default=os.environ.get("NOTES", ""),
+                        help="заметка о релизе для себя; в version.json не попадает")
     parser.add_argument("--required", dest="required", action="store_true", default=True)
     parser.add_argument("--optional", dest="required", action="store_false")
     parser.add_argument("--dry-run", action="store_true")
@@ -155,7 +166,7 @@ def main() -> int:
     env = " ".join([
         f"VERSION={shell(VERSION_NAME)}", f"CODE={shell(code)}",
         f"SHA64={shell(sha64)}", f"SHA32={shell(sha32)}",
-        f"NOTES={shell(args.notes)}",
+        f"NOTES={shell(args.notes)}", f"NOTES_PATH={shell(NOTES_PATH)}",
         f"REQUIRED={'true' if args.required else 'false'}",
         f"DIR={shell(DOWNLOAD_DIR)}",
     ])

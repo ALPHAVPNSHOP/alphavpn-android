@@ -3,7 +3,8 @@
 # Приложение забирает обновление из version.json и ставит APK само.
 #
 #   ci/publish_rn_release.sh alphavpn-rn-1011
-#   NOTES="что нового" ci/publish_rn_release.sh alphavpn-rn-1011
+#   NOTES="заметка для себя" ci/publish_rn_release.sh alphavpn-rn-1011
+#   (заметка не попадает в version.json, её читают только мы)
 #   REQUIRED=false ci/publish_rn_release.sh alphavpn-rn-1011   # не форсировать обновление
 #   DRY_RUN=1 ci/publish_rn_release.sh alphavpn-rn-1011        # только показать план
 #
@@ -17,6 +18,7 @@ REPO="${AV_REPO:-ALPHAVPNSHOP/alphavpn-android}"
 DOWNLOAD_DIR="${AV_DOWNLOAD_DIR:-/opt/alphavpn/frontend/download}"
 VERSION_NAME="${VERSION_NAME:-4.0.0-rn}"
 NOTES="${NOTES:-}"
+NOTES_PATH="${NOTES_PATH:-/opt/alphavpn/backend/data/release-notes.md}"
 REQUIRED="${REQUIRED:-true}"
 DRY_RUN="${DRY_RUN:-0}"
 SSH=(ssh -i "$KEY" -o StrictHostKeyChecking=no "$HOST")
@@ -82,7 +84,7 @@ verify_and_swap alphavpn-armv7.apk "$SHA32" "alphavpn-${VERSION_NAME}-armv7.prev
 echo "== update version.json"
 NOTES_SAFE="$(printf '%s' "$NOTES" | sed "s/'/'\\\\''/g")"
 "${SSH[@]}" "VERSION='$VERSION_NAME' CODE='$CODE' SHA64='$SHA64' SHA32='$SHA32' \
-  NOTES='$NOTES_SAFE' REQUIRED='$REQUIRED' DIR='$DOWNLOAD_DIR' python3 -" <<'PY'
+  NOTES='$NOTES_SAFE' NOTES_PATH='$NOTES_PATH' REQUIRED='$REQUIRED' DIR='$DOWNLOAD_DIR' python3 -" <<'PY'
 import datetime, json, os
 directory = os.environ["DIR"]
 path = os.path.join(directory, "version.json")
@@ -102,10 +104,14 @@ data.update({
     "sha256_32": os.environ["SHA32"],
     "requiredUpdate": os.environ["REQUIRED"].lower() == "true",
 })
+data.pop("notes", None)
+json.dump(data, open(path, "w"), ensure_ascii=False, indent=2)
 notes = os.environ.get("NOTES", "").strip()
 if notes:
-    data["notes"] = notes
-json.dump(data, open(path, "w"), ensure_ascii=False, indent=2)
+    with open(os.environ["NOTES_PATH"], "a", encoding="utf-8") as log:
+        log.write("\n## %s (код %s) · %s\n%s\n" % (
+            os.environ["VERSION"], os.environ["CODE"],
+            datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), notes))
 print("   %s (код %s) -> %s (код %s)" % (previous, data.get("versionCode"), data["version"], data["versionCode"]))
 PY
 

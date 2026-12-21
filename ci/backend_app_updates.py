@@ -101,7 +101,6 @@ def _avapp_manifest(row) -> dict:
         "url32": row["url32"],
         "sha256_32": row["sha256_32"],
         "size32": int(row["size32"] or 0),
-        "notes": row["notes"],
         "requiredUpdate": bool(row["required"]),
         "rollout": int(row["id"]),
     }
