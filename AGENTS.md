@@ -478,3 +478,9 @@ APK собирается локально: JDK 17 в `/opt/jdk17`, SDK в `/opt/
 `/opt/alphavpn/frontend/download/canary/`, а доставку делаем раскаткой с адресным
 списком `targets` (`app_rollouts`, только install_hash нужного устройства).
 Публичные `alphavpn.apk` и `version.json` трогает только `ci/publish_rn_release.py`.
+
+Свежесть onlineAt — не последнее слово, если у устройства есть наше приложение.
+Сервис владеет туннелем и сам сообщает `connected`; в админке и в KPI
+(`_avapp_online_now`, `appIsOnline`) слово приложения важнее таймаута Remnawave.
+Иначе после отключения клиент ещё до трёх минут висит «в сети». Remnawave остаётся
+источником для устройств без нашего приложения.
