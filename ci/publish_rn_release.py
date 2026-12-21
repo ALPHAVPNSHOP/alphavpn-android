@@ -29,7 +29,7 @@ KEY = os.environ.get("AVKEY", "/workspace/.av-ssh/id_ed25519")
 REPO = os.environ.get("AV_REPO", "ALPHAVPNSHOP/alphavpn-android")
 DOWNLOAD_DIR = os.environ.get("AV_DOWNLOAD_DIR", "/opt/alphavpn/frontend/download")
 NOTES_PATH = os.environ.get("AV_NOTES_PATH", "/opt/alphavpn/backend/data/release-notes.md")
-VERSION_NAME = os.environ.get("VERSION_NAME", "4.0.0-rn")
+VERSION_NAME = os.environ.get("VERSION_NAME", "")
 
 VERSION_JSON_PY = r'''
 import datetime, json, os
@@ -81,12 +81,24 @@ def shell(quote: str) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("tag")
+    parser.add_argument("--version-name", default="",
+                        help="как версия называется в фиде, например 4.9.13-rn; "
+                             "должно совпадать с versionName внутри APK")
     parser.add_argument("--notes", default=os.environ.get("NOTES", ""),
                         help="заметка о релизе для себя; в version.json не попадает")
     parser.add_argument("--required", dest="required", action="store_true", default=True)
     parser.add_argument("--optional", dest="required", action="store_false")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.version_name:
+        globals()["VERSION_NAME"] = args.version_name
+
+    global VERSION_NAME
+    VERSION_NAME = VERSION_NAME.strip()
+    if not VERSION_NAME:
+        print("не задано имя версии: --version-name 4.9.13-rn (или VERSION_NAME=...)",
+              file=sys.stderr)
+        return 1
 
     code = args.tag.rsplit("-", 1)[-1]
     if not code.isdigit():
