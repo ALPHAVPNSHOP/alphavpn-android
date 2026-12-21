@@ -32,6 +32,7 @@ directory = os.environ["DIR"]
 path = os.path.join(directory, "version.json")
 data = json.load(open(path))
 previous = data.get("version")
+previous_code = data.get("versionCode")
 data.update({
     "version": os.environ["VERSION"],
     "versionCode": int(os.environ["CODE"]),
@@ -50,7 +51,7 @@ notes = os.environ.get("NOTES", "").strip()
 if notes:
     data["notes"] = notes
 json.dump(data, open(path, "w"), ensure_ascii=False, indent=2)
-print("   %s (код %s) -> %s (код %s)" % (previous, data.get("versionCode"), data["version"], data["versionCode"]))
+print("   %s (код %s) -> %s (код %s)" % (previous, previous_code, data["version"], data["versionCode"]))
 '''
 
 
