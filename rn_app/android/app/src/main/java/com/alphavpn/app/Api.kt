@@ -1,5 +1,6 @@
 package com.alphavpn.app
 
+import android.os.Build
 import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
@@ -334,6 +335,10 @@ object Api {
         }
     }
 
+    /** Модель устройства для карточки пробного доступа в админке. */
+    private fun deviceModel(): String =
+        (Build.MANUFACTURER + " " + Build.MODEL).trim().filter { it.code in 32..126 }
+
     /** POST /api/guest/trial -> отдельная гостевая подписка; не затрагивает аккаунт и заказы. */
     fun guestTrial(installId: String, accessKey: String): GuestTrial {
         val c = open(BuildConfig.BASE_URL + "/api/guest/trial", "POST", null, null)
@@ -341,6 +346,9 @@ object Api {
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {
             it.write(JSONObject().put("install_id", installId).put("access_key", accessKey)
+                .put("model", deviceModel())
+                .put("os", "Android " + Build.VERSION.RELEASE)
+                .put("app_version", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
                 .toString().toByteArray(Charsets.UTF_8))
         }
         val text = readBody(c)
