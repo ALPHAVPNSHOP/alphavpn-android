@@ -75,7 +75,7 @@ jobs:
       - name: Build release APK
         working-directory: rn_app/android
         env:
-          ALPHAVPN_VERSION_NAME: "4.9.11-rn"
+          ALPHAVPN_VERSION_NAME: "4.9.12-rn"
         run: |
           set -euo pipefail
           # Счётчик начинается с 2000: откат 4.1.1 вышел с кодом 2000, иначе APK
