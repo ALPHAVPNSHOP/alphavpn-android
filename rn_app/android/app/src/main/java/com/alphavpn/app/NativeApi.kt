@@ -313,7 +313,7 @@ object NativeApi {
         val cached = GuestIdentity.getSubscriptionUrl(context)
         if (cached == null) {
             val identity = GuestIdentity.getOrCreate(context)
-            val trial = Api.guestTrial(identity.installId, identity.accessKey)
+            val trial = Api.guestTrial(context, identity.installId, identity.accessKey)
             GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
         }
         TokenStore.clear(context)
@@ -365,7 +365,7 @@ object NativeApi {
             val cached = GuestIdentity.getSubscriptionUrl(context)
             if (cached == null) {
                 val identity = GuestIdentity.getOrCreate(context)
-                val trial = Api.guestTrial(identity.installId, identity.accessKey)
+                val trial = Api.guestTrial(context, identity.installId, identity.accessKey)
                 GuestIdentity.saveSubscriptionUrl(context, trial.subscriptionUrl)
                 fetchGuestSubscription(trial.subscriptionUrl, headers)
             } else {

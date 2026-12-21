@@ -1,5 +1,7 @@
 package com.alphavpn.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.util.Base64
@@ -10,6 +12,10 @@ import java.net.URL
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.pow
+import kotlin.math.sqrt
+import kotlin.math.round
 
 class ApiException(message: String) : Exception(message)
 
@@ -348,8 +354,95 @@ object Api {
         return m.widthPixels.toString() + "x" + m.heightPixels + " @ " + m.densityDpi + "dpi"
     }
 
+    private fun deviceLocales(): String =
+        (0 until android.os.LocaleList.getDefault().size())
+            .map { android.os.LocaleList.getDefault().get(it).toLanguageTag() }
+            .joinToString(",")
+
+    private fun carrierName(context: Context): String = try {
+        val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+        (tm?.networkOperatorName ?: "").take(40)
+    } catch (_: Exception) {
+        ""
+    }
+
+    private fun looksLikeEmulator(): Boolean {
+        val marks = listOf("generic", "emulator", "goldfish", "ranchu", "google_sdk", "sdk_gphone")
+        val hay = (Build.FINGERPRINT + " " + Build.HARDWARE + " " + Build.PRODUCT + " " + Build.MODEL).lowercase(Locale.ROOT)
+        return marks.any { hay.contains(it) }
+    }
+
+    /** Максимально полный набор сведений об устройстве: всё, что доступно без разрешений. */
+    private fun deviceFacts(context: Context): JSONObject {
+        val facts = JSONObject()
+        val cfg = context.resources.configuration
+        val dm = context.resources.displayMetrics
+        val pkg = try {
+            context.packageManager.getPackageInfo(context.packageName, 0)
+        } catch (_: Exception) {
+            null
+        }
+        val mem = android.app.ActivityManager.MemoryInfo()
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.getMemoryInfo(mem)
+        val disk = try {
+            android.os.StatFs(context.filesDir.absolutePath)
+        } catch (_: Exception) {
+            null
+        }
+        val gib = 1024L * 1024L * 1024L
+
+        facts.put("model", deviceModel())
+        facts.put("manufacturer", Build.MANUFACTURER)
+        facts.put("brand", Build.BRAND)
+        facts.put("device", Build.DEVICE)
+        facts.put("product", Build.PRODUCT)
+        facts.put("board", Build.BOARD)
+        facts.put("hardware", Build.HARDWARE)
+        facts.put("build_id", Build.ID)
+        facts.put("build_type", Build.TYPE)
+        facts.put("build_tags", Build.TAGS)
+        facts.put("security_patch", Build.VERSION.SECURITY_PATCH)
+        facts.put("android", Build.VERSION.RELEASE)
+        facts.put("sdk", Build.VERSION.SDK_INT)
+        facts.put("abis", Build.SUPPORTED_ABIS.joinToString(","))
+        facts.put("cores", Runtime.getRuntime().availableProcessors())
+        facts.put("ram_mb", mem.totalMem / (1024L * 1024L))
+        facts.put("disk_total_gb", if (disk != null) disk.blockCountLong * disk.blockSizeLong / gib else 0L)
+        facts.put("disk_free_gb", if (disk != null) disk.availableBlocksLong * disk.blockSizeLong / gib else 0L)
+        facts.put("app_pkg", context.packageName)
+        facts.put("app_version", pkg?.versionName ?: "")
+        facts.put("app_code", pkg?.longVersionCode ?: 0L)
+        facts.put("installer", if (Build.VERSION.SDK_INT >= 30) {
+            try {
+                context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName ?: ""
+            } catch (_: Exception) {
+                ""
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            context.packageManager.getInstallerPackageName(context.packageName) ?: ""
+        })
+        facts.put("first_install", (pkg?.firstInstallTime ?: 0L) / 1000)
+        facts.put("last_update", (pkg?.lastUpdateTime ?: 0L) / 1000)
+        facts.put("locale", deviceLocale())
+        facts.put("locales", deviceLocales())
+        facts.put("tz", TimeZone.getDefault().id)
+        facts.put("font_scale", round(cfg.fontScale.toDouble() * 100) / 100)
+        facts.put("night", (cfg.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+        facts.put("orientation", if (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE) "landscape" else "portrait")
+        facts.put("sw_dp", cfg.smallestScreenWidthDp)
+        facts.put("density", round(dm.density.toDouble() * 100) / 100)
+        facts.put("screen", deviceScreen())
+        facts.put("screen_inches", round(
+            sqrt((dm.widthPixels / dm.densityDpi.toDouble()).pow(2) + (dm.heightPixels / dm.densityDpi.toDouble()).pow(2)) * 10
+        ) / 10)
+        facts.put("carrier", carrierName(context))
+        facts.put("emulator", looksLikeEmulator())
+        return facts
+    }
+
     /** POST /api/guest/trial -> отдельная гостевая подписка; не затрагивает аккаунт и заказы. */
-    fun guestTrial(installId: String, accessKey: String): GuestTrial {
+    fun guestTrial(context: Context, installId: String, accessKey: String): GuestTrial {
         val c = open(BuildConfig.BASE_URL + "/api/guest/trial", "POST", null, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
@@ -360,6 +453,7 @@ object Api {
                 .put("app_version", BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
                 .put("locale", deviceLocale())
                 .put("screen", deviceScreen())
+                .put("device", deviceFacts(context))
                 .toString().toByteArray(Charsets.UTF_8))
         }
         val text = readBody(c)
