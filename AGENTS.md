@@ -572,3 +572,16 @@ JAVA_HOME=... ANDROID_HOME=... ALPHAVPN_VERSION_NAME=4.9.78-rn ALPHAVPN_VERSION_
   `2000 + run_number` без CI не работает, код передаётся через окружение.
 - Проверка результата: `aapt2 dump badging` (версия), `apksigner verify --print-certs`
   (подпись), `sha256sum` (контроль при выкладке).
+
+## Грабли: Accept у HttpURLConnection (29.12.2026)
+
+`/s/{short}` и ссылка подписки отдают **HTML-страницу**, если в запросе есть `Accept: text/html`.
+Java `HttpURLConnection` по умолчанию ставит ровно такой Accept, поэтому клиент без явного
+заголовка получает страницу вместо base64-ссылок и молча показывает «подписку не загрузило»
+(HTTP 200, парсить нечего). В `Api.open()` теперь всегда `Accept: application/json, text/plain, */*`,
+а `Api.fetchSubscription()` дополнительно просит `text/plain`.
+
+Симптом в логах бэкенда: `GET /s/<short>` 200 без ошибок, но на телефоне пустой список узлов.
+Проверка одной командой:
+`curl -H 'Accept: text/html, image/gif, image/jpeg, */*; q=0.2' https://sub.alphavpnshop.ru:8443/<short>`
+(вернёт HTML ~7.5 КБ) против `-H 'Accept: */*'` (вернёт base64 ~2.8 КБ).

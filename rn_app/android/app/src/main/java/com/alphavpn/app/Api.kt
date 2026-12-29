@@ -32,6 +32,9 @@ object Api {
         c.connectTimeout = 15000
         c.readTimeout = 20000
         c.setRequestProperty("User-Agent", UA)
+        // Java по умолчанию просит text/html, а сервер на такой Accept отдаёт страницу
+        // вместо JSON/ссылок подписки. Без явного Accept подписка приходит HTML-ом.
+        c.setRequestProperty("Accept", "application/json, text/plain, */*")
         if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
         extra?.forEach { (k, v) -> c.setRequestProperty(k, v) }
         return c
@@ -496,7 +499,8 @@ object Api {
 
     /** Скачивает подписку Remnawave. Заголовки x-hwid и др. нужны для учёта устройств. */
     fun fetchSubscription(url: String, deviceHeaders: Map<String, String>): SubInfo {
-        val c = open(url, "GET", null, deviceHeaders)
+        // Ссылка подписки отдаёт страницу подписки на Accept: text/html — нужен явный text/plain.
+        val c = open(url, "GET", null, deviceHeaders + ("Accept" to "text/plain"))
         val raw = readBody(c).trim()
         if (c.responseCode !in 200..299) throw ApiException("Сервер подписки вернул ${c.responseCode}")
 

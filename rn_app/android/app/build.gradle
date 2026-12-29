@@ -84,7 +84,7 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Сквозная нумерация с Flutter-версией: обновление встаёт поверх старого APK.
         versionCode Integer.parseInt(System.getenv("ALPHAVPN_VERSION_CODE") ?: "1")
-        versionName System.getenv("ALPHAVPN_VERSION_NAME") ?: "4.9.78-rn"
+        versionName System.getenv("ALPHAVPN_VERSION_NAME") ?: "4.9.79-rn"
         buildConfigField "String", "BASE_URL", "\"https://alphavpnshop.ru\""
         buildConfigField "boolean", "GUEST_TRIAL_ENABLED", "true"
     }
