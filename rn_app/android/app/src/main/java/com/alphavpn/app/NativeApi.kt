@@ -15,6 +15,17 @@ object NativeApi {
 
     private fun prefs(context: Context) = context.getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
 
+    /** Значение из настроек приложения; null — ключа нет. */
+    fun prefsGet(context: Context, key: String): String? =
+        prefs(context).all[key]?.toString()
+
+    /** Запись настройки; null удаляет ключ. */
+    fun prefsSet(context: Context, key: String, value: String?) {
+        val editor = prefs(context).edit()
+        if (value == null) editor.remove(key) else editor.putString(key, value)
+        editor.apply()
+    }
+
     fun bootstrap(context: Context): Map<String, Any?> {
         val p = prefs(context)
         if (!TokenStore.has(context) && BuildConfig.GUEST_TRIAL_ENABLED) {

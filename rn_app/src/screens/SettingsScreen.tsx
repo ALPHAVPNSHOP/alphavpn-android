@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Text, View } from 'react-native';
+import { DOWNLOAD_PAGE } from '../update/update';
 import { showAlert } from '../ui/alert';
 import { useAccount } from '../data/account';
 import { useNav } from '../nav';
@@ -109,6 +110,19 @@ export function SettingsScreen(): React.JSX.Element {
     const result = await update.checkNow();
     if (result.error) {
       showAlert('Обновление', `Не удалось проверить: ${result.error}`);
+    } else if (result.revoked) {
+      // Сервер снял эту сборку с раздачи: обновляться некуда, но человека надо увести на сайт.
+      showAlert(
+        'Обновление',
+        `Сервер отозвал установленную сборку: ${result.revoked}. Скачайте новую версию на странице загрузки.`,
+        [
+          { text: 'Закрыть', style: 'cancel' },
+          {
+            text: 'Страница загрузки',
+            onPress: () => call('open_url', { url: DOWNLOAD_PAGE }).catch(() => undefined),
+          },
+        ],
+      );
     } else if (result.available) {
       showAlert('Обновление', `Доступна версия ${result.label}. Обновить сейчас?`, [
         { text: 'Позже', style: 'cancel' },

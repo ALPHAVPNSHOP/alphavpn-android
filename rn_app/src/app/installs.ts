@@ -1,5 +1,5 @@
 import { call } from '../native';
-import { VersionManifest } from '../update/update';
+import { InstallReport, VersionManifest } from '../update/update';
 
 const INSTALL_URL = 'https://alphavpnshop.ru/api/app/install';
 
@@ -42,12 +42,13 @@ export async function deviceProfile(): Promise<DeviceProfile | null> {
 
 /**
  * Сообщает серверу, что приложение установлено и с какой версией.
- * Ответ может содержать адресное обновление — доставку для этого устройства.
+ * Ответ может содержать адресное обновление — доставку для этого устройства,
+ * либо отзыв сборки: тогда сервер просит уйти на другую версию.
  */
-export async function reportInstall(
+export async function reportInstallReport(
   profile?: DeviceProfile | null,
   extra?: { stage?: string; error?: string },
-): Promise<VersionManifest | null> {
+): Promise<InstallReport | null> {
   const device = profile ?? (await deviceProfile());
   if (!device) {
     return null;
@@ -74,14 +75,31 @@ export async function reportInstall(
     if (!response.ok) {
       return null;
     }
-    const data = (await response.json()) as { update?: VersionManifest | null };
+    const data = (await response.json()) as {
+      update?: VersionManifest | null;
+      revoked?: boolean;
+      reason?: string;
+    };
     const update = data?.update ?? null;
-    return update && (update.versionCode ?? 0) > device.code ? update : null;
+    return {
+      update: update && (update.versionCode ?? 0) > device.code ? update : null,
+      revoked: data?.revoked === true,
+      reason: typeof data?.reason === 'string' ? data.reason : '',
+    };
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Только манифест доставки: отзыв сборки этой функцией не виден. */
+export async function reportInstall(
+  profile?: DeviceProfile | null,
+  extra?: { stage?: string; error?: string },
+): Promise<VersionManifest | null> {
+  const report = await reportInstallReport(profile, extra);
+  return report?.update ?? null;
 }
 
 /** Этап установки уходит на сервер: по нему видно, где именно встало обновление. */

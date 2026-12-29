@@ -16,7 +16,7 @@ jest.mock('../src/native', () => ({
   call: jest.fn((method: string) => Promise.resolve(mockAnswers[method] ?? null)),
 }));
 
-import { reportInstall } from '../src/app/installs';
+import { reportInstall, reportInstallReport } from '../src/app/installs';
 
 const fetchMock = jest.fn();
 (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
@@ -69,4 +69,29 @@ test('доставка не новее установленной игнорир
 
   fetchMock.mockRejectedValue(new Error('нет сети'));
   await expect(reportInstall()).resolves.toBeNull();
+});
+
+test('отозванная сборка приходит с причиной, а не как обновление', async () => {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      ok: true,
+      update: null,
+      revoked: true,
+      revokedCode: 1032,
+      reason: 'сборка падала на Android 14',
+    }),
+  });
+
+  const report = await reportInstallReport();
+
+  expect(report).toMatchObject({ revoked: true, reason: 'сборка падала на Android 14' });
+  expect(report?.update).toBeNull();
+  // Старый путь видит только доставку и потому молчит: молчание здесь безопасно.
+  await expect(reportInstall()).resolves.toBeNull();
+});
+
+test('обычный ответ без отзыва не пугает человека', async () => {
+  fetchMock.mockResolvedValue({ ok: true, json: async () => ({ ok: true, update: null }) });
+  await expect(reportInstallReport()).resolves.toMatchObject({ revoked: false, reason: '' });
 });

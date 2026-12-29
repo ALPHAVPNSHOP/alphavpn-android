@@ -75,7 +75,7 @@ jobs:
       - name: Build release APK
         working-directory: rn_app/android
         env:
-          ALPHAVPN_VERSION_NAME: "4.9.12-rn"
+          ALPHAVPN_VERSION_NAME: "4.9.78-rn"
         run: |
           set -euo pipefail
           # Счётчик начинается с 2000: откат 4.1.1 вышел с кодом 2000, иначе APK
@@ -143,6 +143,6 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "AlphaVPN RN build ${CODE}" \
-            --notes "RN APK, versionCode ${CODE}, versionName 4.0.0-rn, commit ${GITHUB_SHA}. Signed with the same debug key as the Flutter build, so it installs over it." \
+            --notes "RN APK, versionCode ${CODE}, versionName 4.9.78-rn, commit ${GITHUB_SHA}. Signed with the same debug key as the Flutter build, so it installs over it." \
             --prerelease \
             --latest=false

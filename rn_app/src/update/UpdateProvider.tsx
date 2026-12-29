@@ -8,7 +8,7 @@ import React, {
   useState,
 } from 'react';
 import { AppState, Modal, Pressable, Text, View } from 'react-native';
-import { reportInstall, reportStage } from '../app/installs';
+import { reportInstallReport, reportStage } from '../app/installs';
 import { call, onEvent } from '../native';
 import { useTheme } from '../theme/ThemeProvider';
 import { DISPLAY_FONT, RADIUS } from '../theme/theme';
@@ -17,6 +17,11 @@ import {
   AppConfig,
   chooseManifest,
   CONFIG_URL,
+  SNOOZE_CODE_KEY,
+  SNOOZE_MS,
+  SNOOZE_UNTIL_KEY,
+  snoozeHolds,
+  storedNumber,
   UpdateTarget,
   VERSION_URL,
   VersionManifest,
@@ -43,8 +48,10 @@ type UpdateContextValue = {
   progress: number | null;
   busy: boolean;
   message: string | null;
+  /** Сборка отозвана сервером: причину показываем человеку. */
+  revoked: string;
   check: () => Promise<void>;
-  checkNow: () => Promise<{ available: boolean; label: string; error?: string }>;
+  checkNow: () => Promise<{ available: boolean; label: string; error?: string; revoked?: string }>;
   install: () => Promise<void>;
   open: () => void;
   dismiss: () => void;
@@ -74,8 +81,27 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   const [message, setMessage] = useState<string | null>(null);
   const [visible, setVisible] = useState(false);
   const installed = useRef<InstallResult>(null);
-  // «Позже» уважаем до конца сеанса: иначе окно возвращается на каждый выход из приложения.
+  // «Позже» живёт в настройках сутки: иначе окно возвращается на каждый запуск.
   const dismissed = useRef(false);
+  const [revoked, setRevoked] = useState('');
+  // Один и тот же отзыв не пишем в журнал повторно на каждом выходе из фона.
+  const revokedLogged = useRef('');
+
+  /** Отложено ли это обновление: настройки читаем у ядра, они живут между запусками. */
+  const snoozed = useCallback(async (targetCode: number, required: boolean): Promise<boolean> => {
+    if (required || targetCode <= 0) {
+      return false;
+    }
+    try {
+      const [code, until] = await Promise.all([
+        call<string | null>('prefs_get', { key: SNOOZE_CODE_KEY }).catch(() => null),
+        call<string | null>('prefs_get', { key: SNOOZE_UNTIL_KEY }).catch(() => null),
+      ]);
+      return snoozeHolds(storedNumber(code), targetCode, storedNumber(until), required);
+    } catch {
+      return false;
+    }
+  }, []);
 
   const target: UpdateTarget | null = useMemo(
     () => (manifest ? pickTarget(manifest, version.abi ?? '') : null),
@@ -88,7 +114,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   );
 
   const load = useCallback(
-    async (auto = true): Promise<{ available: boolean; label: string }> => {
+    async (auto = true): Promise<{ available: boolean; label: string; revoked: string }> => {
     const [nextManifest, nextConfig, nextVersion] = await Promise.all([
       fetchJson<VersionManifest>(VERSION_URL),
       fetchJson<AppConfig>(CONFIG_URL),
@@ -96,8 +122,17 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     ]);
     // Отчёт об установке: сервер видит, у кого приложение есть и с какой версией.
     // Ответ может содержать адресную доставку — она приоритетнее общего манифеста.
-    const targeted = await reportInstall().catch(() => null);
-    const effective = chooseManifest(nextManifest, targeted, nextVersion?.code ?? 0);
+    const report = await reportInstallReport().catch(() => null);
+    const effective = chooseManifest(nextManifest, report?.update ?? null, nextVersion?.code ?? 0);
+    // Сервер может отозвать сборку: тогда обновления нет, но человеку нужна причина.
+    const revocation = report?.revoked ? report.reason : '';
+    setRevoked(revocation);
+    if (revocation && revokedLogged.current !== revocation) {
+      revokedLogged.current = revocation;
+      call('log_event', { text: `Сборка отозвана сервером: ${revocation || 'без причины'}` }).catch(
+        () => undefined,
+      );
+    }
     setManifest(effective);
     setConfig(nextConfig);
     setVersion(nextVersion ?? {});
@@ -113,7 +148,8 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
 
     const fresh = updateState(nextVersion?.code ?? 0, effective, nextConfig);
     if (fresh.available) {
-      if (auto && !dismissed.current) {
+      const held = await snoozed(effective?.versionCode ?? 0, fresh.required);
+      if (auto && !dismissed.current && !held) {
         setVisible(true);
       }
       if (effective) {
@@ -125,9 +161,13 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
       }
     }
       const paused = nextConfig?.updatesPaused === true || effective?.paused === true;
-      return { available: fresh.available, label: paused ? 'обновления приостановлены' : effective?.version ?? '' };
+      return {
+        available: fresh.available,
+        label: paused ? 'обновления приостановлены' : effective?.version ?? '',
+        revoked: revocation,
+      };
     },
-    [],
+    [snoozed],
   );
 
   const check = useCallback(
@@ -143,7 +183,12 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
       // Ручная проверка показывает модалку только после подтверждения в диалоге настроек.
       return await load(false);
     } catch (e) {
-      return { available: false, label: '', error: e instanceof Error ? e.message : String(e) };
+      return {
+        available: false,
+        label: '',
+        revoked: '',
+        error: e instanceof Error ? e.message : String(e),
+      };
     }
   }, [load]);
 
@@ -228,6 +273,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
     progress,
     busy,
     message,
+    revoked,
     check,
     checkNow,
     install,
@@ -236,9 +282,19 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
       setVisible(true);
     },
     dismiss: () => {
-      if (!state.required) {
-        dismissed.current = true;
-        setVisible(false);
+      if (state.required) {
+        return;
+      }
+      dismissed.current = true;
+      setVisible(false);
+      // Отказ помним сутки и только для этой версии: новую сборку покажем сразу.
+      const code = manifest?.versionCode ?? 0;
+      if (code > 0) {
+        call('prefs_set', { key: SNOOZE_CODE_KEY, value: String(code) }).catch(() => undefined);
+        call('prefs_set', {
+          key: SNOOZE_UNTIL_KEY,
+          value: String(Date.now() + SNOOZE_MS),
+        }).catch(() => undefined);
       }
     },
   };

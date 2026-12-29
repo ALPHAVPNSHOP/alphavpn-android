@@ -53,6 +53,8 @@ export const METHODS = [
   'update_state',
   'update_request_permission',
   'update_cancel',
+  'prefs_get',
+  'prefs_set',
   'update_prefetch',
   'update_last_result',
   'update_install',

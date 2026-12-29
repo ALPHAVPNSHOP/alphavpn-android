@@ -1,5 +1,17 @@
 export const VERSION_URL = 'https://alphavpnshop.ru/download/version.json';
 export const CONFIG_URL = 'https://alphavpnshop.ru/download/app-config.json';
+export const DOWNLOAD_PAGE = 'https://alphavpnshop.ru/download/';
+/** Отложенное обновление живёт в настройках приложения, а не в памяти экрана. */
+export const SNOOZE_CODE_KEY = 'update_snooze_code';
+export const SNOOZE_UNTIL_KEY = 'update_snooze_until';
+export const SNOOZE_MS = 24 * 60 * 60 * 1000;
+
+/** Ответ /api/app/install: адресная доставка либо отзыв сборки сервером. */
+export type InstallReport = {
+  update: VersionManifest | null;
+  revoked: boolean;
+  reason: string;
+};
 
 export type VersionManifest = {
   version?: string;
@@ -130,4 +142,27 @@ export function chooseManifest(
     return targeted;
   }
   return base;
+}
+
+/** Число из настроек: пустое значение и мусор считаем нулём. */
+export function storedNumber(value: unknown): number {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+/**
+ * Отложили ли обновление. Обязательное обновление не откладывается никогда,
+ * иначе устройство навсегда остаётся на сборке, которую сервер уже не держит.
+ */
+export function snoozeHolds(
+  snoozeCode: number,
+  targetCode: number,
+  until: number,
+  required: boolean,
+  now: number = Date.now(),
+): boolean {
+  if (required) {
+    return false;
+  }
+  return snoozeCode > 0 && snoozeCode === targetCode && until > now;
 }

@@ -598,6 +598,22 @@ class VpnBridge(private val host: Host) {
         host.runOnUi { promise.reject3("PROVE_SITES", e.message ?: "Проверка не удалась", null) }
     }
 }.start()
+            // Настройки, которые интерфейс хранит сам: отложенное обновление и прочее.
+            // Значения строками — JS приводит их к числу сам.
+            "prefs_get" -> {
+                val key = arg<String>(args, "key") ?: ""
+                promise.resolveAny(if (key.isBlank()) null else NativeApi.prefsGet(ctx, key))
+            }
+            "prefs_set" -> {
+                val key = arg<String>(args, "key") ?: ""
+                val value = args["value"]
+                if (key.isBlank()) {
+                    promise.resolveAny(false)
+                } else {
+                    NativeApi.prefsSet(ctx, key, if (value == null) null else value.toString())
+                    promise.resolveAny(true)
+                }
+            }
             "handle_deep_link" -> promise.resolveAny(handleDeepLink(arg<String>(args, "url")))
             // Ссылка, пришедшая до загрузки JS: забираем её при старте приложения.
             "take_deep_link" -> {
