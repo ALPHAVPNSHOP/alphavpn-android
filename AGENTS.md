@@ -541,3 +541,34 @@ APK собирается локально: JDK 17 в `/opt/jdk17`, SDK в `/opt/
 2003 один раз уехала в эфир как «4.0.0-rn (код 2003)» — приложение сравнивает код,
 поэтому обновление разошлось, но подпись версии врала. Теперь без имени версии
 скрипт отказывается работать.
+
+## Сборка без CI (29.12.2026)
+
+GitHub Actions в аккаунте не запускается: любой прогон `build-rn.yml` падает за
+~10 секунд, у задачи ноль шагов и нет логов (сравните 51601552268, 51291687842,
+52493913456). Поэтому APK собирается только локально — так и делались релизы
+4.9.x. Рецепт, проверенный в чистой песочнице:
+
+```bash
+sudo apt-get install -y openjdk-21-jdk-headless unzip openssh-client
+# Android: cmdline-tools 11076708, затем
+yes | sdkmanager --licenses
+sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
+           "ndk;28.2.13676358" "cmake;3.22.1"
+echo "sdk.dir=$ANDROID_HOME" > rn_app/android/local.properties
+cd rn_app/android
+JAVA_HOME=... ANDROID_HOME=... ALPHAVPN_VERSION_NAME=4.9.78-rn ALPHAVPN_VERSION_CODE=2200 \
+  ./gradlew assembleRelease --no-daemon --console=plain
+```
+
+- Сборка занимает ~4 минуты на 4 ядрах, нужны `rn_app/android/app/libs/libv2ray.aar`
+  и `hev-socks5-tunnel.aar` (в репозитории).
+- На выходе два APK: `app-arm64-v8a-release.apk` и `app-armeabi-v7a-release.apk`
+  (сплиты по ABI включены в `app/build.gradle`).
+- Подпись — `ci/debug.keystore`. Отпечаток сертификата
+  `SHA-256 6d91996c0bbe60eababdd6ce6fe896d8e5720f38fc4e73f18b0cd4c4a5609df4`
+  совпадает с опубликованным 4.9.77, значит APK встаёт обновлением.
+- `versionCode` обязан быть больше опубликованного (сейчас 2067): CI-шная формула
+  `2000 + run_number` без CI не работает, код передаётся через окружение.
+- Проверка результата: `aapt2 dump badging` (версия), `apksigner verify --print-certs`
+  (подпись), `sha256sum` (контроль при выкладке).
