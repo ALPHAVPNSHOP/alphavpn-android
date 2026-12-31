@@ -54,3 +54,14 @@ SplitTunnel, Support, `useVpn.ts`, `UpdateProvider.tsx`, UI-кит, тема.
 `gradle.properties`: `-Xmx4g`, демон включён, configuration cache включён с `problems=warn`.
 Никакого `--no-daemon`, никакого `clean` в итерациях. Первый прогрев кэша — один раз,
 дальше инкрементально.
+
+## D8. Тулчейн песочницы установлен, кэш Gradle прогрет
+
+`.openhands/setup.sh` поставил: OpenJDK 21.0.13.1, Android cmdline-tools, `platforms;android-35`,
+`build-tools;35.0.0`, `platform-tools`, Flutter stable, Gradle 8.7 + wrapper в репозитории.
+
+Первый прогон `:app:compileDebugKotlin` занял 34 с и упал на компиляции (см. `BLOCKERS.md` B5) —
+то есть кэш зависимостей прогрет, дальше итерации идут инкрементально.
+
+`gradle wrapper` под `nohup` падает с `IOException: Bad file descriptor` — Gradle читает stdin.
+Запускать с `< /dev/null`. Записано в `AGENTS.md`.

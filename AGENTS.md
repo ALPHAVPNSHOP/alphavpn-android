@@ -42,3 +42,8 @@
 - Песочница: 4 vCPU, 15 ГиБ RAM, 25 ГБ диска. Держать ≥5 ГБ свободными.
 - Сервер 179.253.146.15: 961 МиБ RAM — сборщиком не использовать.
 - `/dev/kvm` в песочнице нет: эмулятор только в CI.
+- **`gradle wrapper` под nohup.** Падает с `Bad file descriptor`: Gradle читает stdin.
+  Запускать как `gradle wrapper < /dev/null`.
+- **`app/` не самодостаточен.** 7 файлов без `VpnWidget`, `SplitTunnel`, `MainActivity`.
+  Полный нативный слой — `rn_app/android/app/src/main/java/com/alphavpn/app/` (22 файла).
+  `libv2ray.aar` лежит в `rn_app/android/app/libs/`, не в `app/libs/`. См. `BLOCKERS.md` B5.

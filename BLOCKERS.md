@@ -40,3 +40,40 @@ Tier B (эмулятор) расходует минуты. На приватно
 
 Боевая панель — только чтение. Тестовый инстанс поднимается в docker локально
 (host network в песочнице). Токен тестового инстанса генерируется при провижне.
+
+## B5. Модуль `app/` не собирается сам по себе — ядро размазано по трём местам
+
+**Проверено компиляцией** `./gradlew :app:compileDebugKotlin` (JDK 21, AGP 8.5.2, Gradle 8.7).
+
+Первая ошибка: `Unresolved reference: Libv2ray` — в `app/libs/` лежал только
+`hev-socks5-tunnel.aar`, а `libv2ray.aar` отсутствовал. Он есть в репозитории, но в другом месте:
+`rn_app/android/app/libs/libv2ray.aar` (62 МБ).
+
+После подстановки AAR компиляция продвинулась и упала на другом:
+
+```
+e: AlphaVpnService.kt:63:21 Unresolved reference: VpnWidget
+e: AlphaVpnService.kt:101:33 Unresolved reference: SplitTunnel
+e: QuestReminder.kt:72:36  Unresolved reference: MainActivity
+```
+
+**Причина структурная.** В репозитории три набора Kotlin, и они не самодостаточны:
+
+| Где | Файлов | Что это |
+|---|---|---|
+| `app/src/main/java/com/alphavpn/app/` | 7 | фрагмент ядра, без `VpnWidget`, `SplitTunnel`, `MainActivity` — не компилируется |
+| `flutter_native/` | 9 | хост Flutter: `MainActivity`, `NativeApi`, `SplitTunnel`, `VpnWidget`, `VpnTileService`, `UpdateInstaller` |
+| `rn_app/android/app/src/main/java/com/alphavpn/app/` | 22 | **полный** нативный слой RN-сборки: ядро + мост `VpnModule`/`VpnPackage`/`VpnBridge` |
+
+`AGENTS.md` это подтверждает: «`app/` — исходники Kotlin, которые копируются в Flutter-хост при сборке».
+
+**Следствие для Р1.** «Переиспользовать `AlphaVpnService.kt` / `XrayConfig.kt` / `Api.kt`»
+нельзя буквально из `app/` — там фрагмент. Канонический, полный и самый свежий нативный код —
+`rn_app/android/app/src/main/java/com/alphavpn/app/` (22 файла, ушёл в прод как 4.9.77-rn).
+
+**Обход, который я применил.** 62-мегабайтный AAR в `app/libs/` не копирую, чтобы не дублировать
+бинарник в репозитории. `:app` остаётся красным до решения по B1.
+
+**Что нужно от заказчика.** В рамках B1: считать каноническим нативный слой из `rn_app/android/`
+(тогда Compose-клиент строится на нём, `app/` уходит в `archive/`) или из `flutter_native/`
+(тогда Flutter остаётся).
