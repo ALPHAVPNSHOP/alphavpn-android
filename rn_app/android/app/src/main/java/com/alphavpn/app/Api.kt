@@ -26,8 +26,9 @@ data class GuestTrial(val subscriptionUrl: String, val expiresAt: String, val da
 object Api {
     private const val UA = "AlphaVPN-Android/1.0"
 
-    private fun open(url: String, method: String, token: String?, extra: Map<String, String>?): HttpURLConnection {
-        val c = URL(url).openConnection() as HttpURLConnection
+    private fun open(path: String, method: String, token: String?, extra: Map<String, String>?): HttpURLConnection {
+        Hosts.ensure()
+        val c = URL(Hosts.base + path).openConnection() as HttpURLConnection
         c.requestMethod = method
         c.connectTimeout = 15000
         c.readTimeout = 20000
@@ -38,13 +39,18 @@ object Api {
     }
 
     private fun readBody(c: HttpURLConnection): String {
-        val s = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        val s = try {
+            if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        } catch (e: java.io.IOException) {
+            Hosts.invalidate()
+            throw e
+        }
         return s?.bufferedReader()?.use { it.readText() } ?: ""
     }
 
     /** POST /api/auth/login -> access_token */
     fun login(email: String, password: String): String {
-        val c = open(BuildConfig.BASE_URL + "/api/auth/login", "POST", null, null)
+        val c = open("/api/auth/login", "POST", null, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {
@@ -60,7 +66,7 @@ object Api {
 
     /** POST /api/auth/app-login -> access_token for the one-time code from the site cabinet. */
     fun loginWithCode(code: String): Pair<String, String> {
-        val c = open(BuildConfig.BASE_URL + "/api/auth/app-login", "POST", null, null)
+        val c = open("/api/auth/app-login", "POST", null, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {
@@ -77,7 +83,7 @@ object Api {
 
     /** POST /api/auth/register -> create a user account. */
     fun register(email: String, password: String) {
-        val c = open(BuildConfig.BASE_URL + "/api/auth/register", "POST", null, null)
+        val c = open("/api/auth/register", "POST", null, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {
@@ -92,7 +98,7 @@ object Api {
 
     /** GET /api/plans -> the price list published by the panel. */
     fun plans(): JSONArray {
-        val c = open(BuildConfig.BASE_URL + "/api/plans", "GET", null, null)
+        val c = open("/api/plans", "GET", null, null)
         val text = readBody(c)
         if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить тарифы (" + c.responseCode + ")")
         return JSONArray(text)
@@ -100,7 +106,7 @@ object Api {
 
     /** GET /api/promo/check -> {valid, percent, reason} for a promo code. */
     fun promoCheck(code: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/promo/check?code=" + URLEncoder.encode(code, "UTF-8"), "GET", null, null)
+        val c = open("/api/promo/check?code=" + URLEncoder.encode(code, "UTF-8"), "GET", null, null)
         val text = readBody(c)
         if (c.responseCode !in 200..299) {
             val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
@@ -112,7 +118,7 @@ object Api {
     /** POST /api/orders -> create a Platega payment for the signed-in user. */
     fun createOrder(token: String, planId: String, promo: String = ""): JSONObject {
         val headers = promo.trim().takeIf { it.isNotEmpty() }?.let { mapOf("x-promo-code" to it.uppercase()) }
-        val c = open(BuildConfig.BASE_URL + "/api/orders", "POST", token, headers)
+        val c = open("/api/orders", "POST", token, headers)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {
@@ -133,7 +139,7 @@ object Api {
     /** GET /api/orders/{id} -> current payment/provisioning status. */
     fun getOrder(token: String, orderId: String): JSONObject {
         require(orderId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Некорректный номер заказа" }
-        val c = open(BuildConfig.BASE_URL + "/api/orders/" + orderId, "GET", token, null)
+        val c = open("/api/orders/" + orderId, "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) {
@@ -145,7 +151,7 @@ object Api {
 
     /** GET /api/account/orders -> authenticated order history. */
     fun accountOrders(token: String): JSONArray {
-        val c = open(BuildConfig.BASE_URL + "/api/account/orders", "GET", token, null)
+        val c = open("/api/account/orders", "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить историю заказов (" + c.responseCode + ")")
@@ -155,7 +161,7 @@ object Api {
     /** POST /api/orders/{id}/pay -> payment link again for an order that is still pending. */
     fun payOrder(token: String, orderId: String): JSONObject {
         require(orderId.matches(Regex("[A-Za-z0-9_-]{1,80}"))) { "Некорректный номер заказа" }
-        val c = open(BuildConfig.BASE_URL + "/api/orders/" + orderId + "/pay", "POST", token, null)
+        val c = open("/api/orders/" + orderId + "/pay", "POST", token, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
@@ -170,7 +176,7 @@ object Api {
 
     /** GET /api/myip -> exit address as the server sees it; through the tunnel this is the VPN address. */
     fun myIp(): String {
-        val c = open(BuildConfig.BASE_URL + "/api/myip", "GET", null, null)
+        val c = open("/api/myip", "GET", null, null)
         val text = readBody(c)
         if (c.responseCode !in 200..299) throw ApiException("Не удалось узнать IP (" + c.responseCode + ")")
         return JSONObject(text).optString("ip")
@@ -178,7 +184,7 @@ object Api {
 
     /** GET /api/push/pending -> сообщения рассылки, которые этот пользователь ещё не видел. */
     fun pushPending(token: String?, headers: Map<String, String>): JSONArray {
-        val c = open(BuildConfig.BASE_URL + "/api/push/pending", "GET", token, headers)
+        val c = open("/api/push/pending", "GET", token, headers)
         val text = readBody(c)
         if (c.responseCode !in 200..299) return JSONArray()
         return JSONObject(text).optJSONArray("messages") ?: JSONArray()
@@ -186,7 +192,7 @@ object Api {
 
     /** POST /api/push/seen -> сообщение больше не показывать на этом устройстве. */
     fun pushSeen(token: String?, headers: Map<String, String>, ids: List<Int>) {
-        val c = open(BuildConfig.BASE_URL + "/api/push/seen", "POST", token, headers)
+        val c = open("/api/push/seen", "POST", token, headers)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write(JSONObject().put("ids", JSONArray(ids)).toString().toByteArray()) }
@@ -195,7 +201,7 @@ object Api {
 
     /** GET /api/me -> the single account response every client prints from. */
     fun me(token: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/me", "GET", token, null)
+        val c = open("/api/me", "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить аккаунт (" + c.responseCode + ")")
@@ -204,7 +210,7 @@ object Api {
 
     /** POST /api/account/web-code -> one-time link that opens the web cabinet signed in. */
     fun webCode(token: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/account/web-code", "POST", token, emptyMap())
+        val c = open("/api/account/web-code", "POST", token, emptyMap())
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось открыть кабинет (" + c.responseCode + ")")
@@ -213,7 +219,7 @@ object Api {
 
     /** GET /api/account/summary -> plan name and device limit for the signed-in account. */
     fun accountSummary(token: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/account/summary", "GET", token, null)
+        val c = open("/api/account/summary", "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить тариф (" + c.responseCode + ")")
@@ -222,7 +228,7 @@ object Api {
 
     /** GET /api/account/devices -> devices bound to the subscription plus the device limit. */
     fun devices(token: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/account/devices", "GET", token, null)
+        val c = open("/api/account/devices", "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить устройства (" + c.responseCode + ")")
@@ -231,7 +237,7 @@ object Api {
 
     /** POST /api/account/devices/delete -> unbind one device. */
     fun deleteDevice(token: String, hwid: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/account/devices/delete", "POST", token, null)
+        val c = open("/api/account/devices/delete", "POST", token, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write(JSONObject().put("hwid", hwid).toString().toByteArray(Charsets.UTF_8)) }
@@ -246,7 +252,7 @@ object Api {
 
     /** POST /api/auth/forgot-password -> sends the reset link to the account email. */
     fun forgotPassword(email: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/auth/forgot-password", "POST", null, null)
+        val c = open("/api/auth/forgot-password", "POST", null, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write(JSONObject().put("email", email.trim()).toString().toByteArray(Charsets.UTF_8)) }
@@ -262,7 +268,7 @@ object Api {
     /** POST /api/quests/referral/apply -> pay the invite bonus to both sides. */
     fun applyReferral(token: String?, headers: Map<String, String>, code: String): JSONObject {
         require(code.matches(Regex("[A-Za-z0-9]{4,16}"))) { "Код приглашения состоит из букв и цифр" }
-        val c = open(BuildConfig.BASE_URL + "/api/quests/referral/apply", "POST", token, headers)
+        val c = open("/api/quests/referral/apply", "POST", token, headers)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use { it.write(JSONObject().put("code", code.lowercase()).toString().toByteArray()) }
@@ -276,7 +282,7 @@ object Api {
 
     /** GET /api/support/tickets -> тикеты текущего аккаунта. */
     fun supportList(token: String, headers: Map<String, String>): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/support/tickets", "GET", token, headers)
+        val c = open("/api/support/tickets", "GET", token, headers)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("Войдите в аккаунт, чтобы видеть историю обращений")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось загрузить обращения (${c.responseCode})")
@@ -285,7 +291,7 @@ object Api {
 
     /** POST /api/support/tickets -> {id, token, status}; token нужен гостю для переписки. */
     fun supportCreate(token: String?, headers: Map<String, String>, subject: String, message: String, email: String): JSONObject {
-        val c = open(BuildConfig.BASE_URL + "/api/support/tickets", "POST", token, headers)
+        val c = open("/api/support/tickets", "POST", token, headers)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         val payload = JSONObject().put("subject", subject).put("message", message)
@@ -303,7 +309,7 @@ object Api {
     fun supportTicket(token: String?, headers: Map<String, String>, ticketId: String, guestToken: String?): JSONObject {
         val query = if (guestToken.isNullOrBlank()) "" else "?token=" + URLEncoder.encode(guestToken, "UTF-8")
         val c = open(
-            BuildConfig.BASE_URL + "/api/support/tickets/" + URLEncoder.encode(ticketId, "UTF-8") + query,
+            "/api/support/tickets/" + URLEncoder.encode(ticketId, "UTF-8") + query,
             "GET", token, headers,
         )
         val text = readBody(c)
@@ -316,7 +322,7 @@ object Api {
     fun supportReply(token: String?, headers: Map<String, String>, ticketId: String, message: String, guestToken: String?): JSONObject {
         val query = if (guestToken.isNullOrBlank()) "" else "?token=" + URLEncoder.encode(guestToken, "UTF-8")
         val c = open(
-            BuildConfig.BASE_URL + "/api/support/tickets/" + URLEncoder.encode(ticketId, "UTF-8") + "/messages" + query,
+            "/api/support/tickets/" + URLEncoder.encode(ticketId, "UTF-8") + "/messages" + query,
             "POST", token, headers,
         )
         c.doOutput = true
@@ -332,7 +338,7 @@ object Api {
 
     /** GET /api/auth/me -> authenticated user profile. */
     fun currentUserEmail(token: String): String {
-        val c = open(BuildConfig.BASE_URL + "/api/auth/me", "GET", token, null)
+        val c = open("/api/auth/me", "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось получить профиль (" + c.responseCode + ")")
@@ -443,7 +449,7 @@ object Api {
 
     /** POST /api/guest/trial -> отдельная гостевая подписка; не затрагивает аккаунт и заказы. */
     fun guestTrial(context: Context, installId: String, accessKey: String): GuestTrial {
-        val c = open(BuildConfig.BASE_URL + "/api/guest/trial", "POST", null, null)
+        val c = open("/api/guest/trial", "POST", null, null)
         c.doOutput = true
         c.setRequestProperty("Content-Type", "application/json")
         c.outputStream.use {
@@ -481,7 +487,7 @@ object Api {
 
     /** GET /api/account/orders -> subscription_url последнего оплаченного заказа */
     fun subscriptionUrl(token: String): String {
-        val c = open(BuildConfig.BASE_URL + "/api/account/orders", "GET", token, null)
+        val c = open("/api/account/orders", "GET", token, null)
         val text = readBody(c)
         if (c.responseCode == 401) throw ApiException("SESSION")
         if (c.responseCode !in 200..299) throw ApiException("Не удалось получить подписку (${c.responseCode})")
@@ -525,7 +531,7 @@ object Api {
     /** Measures reachability of the AlphaVPN API without changing account or VPN state. */
     fun checkReachability(): Long {
         val started = System.nanoTime()
-        val c = URL(BuildConfig.BASE_URL + "/openapi.json").openConnection() as HttpURLConnection
+        val c = URL(Hosts.base + "/openapi.json").openConnection() as HttpURLConnection
         try {
             c.requestMethod = "HEAD"
             c.connectTimeout = 7000

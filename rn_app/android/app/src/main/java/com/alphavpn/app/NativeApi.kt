@@ -680,7 +680,7 @@ object NativeApi {
                 "\n--- ядро ---\n" + XrayCore.statusTail(1200) +
                 "\n--- журнал ядра ---\n" + xrayTail(context) +
                 "\n--- этапы запуска и падения ---\n" + bootStages(context))
-        val connection = java.net.URL(BuildConfig.BASE_URL + "/api/diagnostics/report")
+        val connection = java.net.URL(Hosts.base + "/api/diagnostics/report")
             .openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "POST"
         connection.connectTimeout = 12_000
@@ -837,7 +837,7 @@ object NativeApi {
             .put("os", (version["os"] ?: "").toString())
             .put("version_code", version["code"])
             .put("version_name", (version["name"] ?: "").toString())
-        val connection = java.net.URL(BuildConfig.BASE_URL + "/api/app/presence")
+        val connection = java.net.URL(Hosts.base + "/api/app/presence")
             .openConnection() as java.net.HttpURLConnection
         connection.requestMethod = "POST"
         connection.connectTimeout = 6_000

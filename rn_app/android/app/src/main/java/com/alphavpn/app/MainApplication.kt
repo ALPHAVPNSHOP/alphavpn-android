@@ -23,9 +23,11 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     CrashDump.stage(this, "application.onCreate")
+    Hosts.init(this)
     installCrashHandler()
     loadReactNative(this)
     CrashDump.stage(this, "react native загружен")
+    Thread { Hosts.resolve() }.start()
   }
 
   private fun installCrashHandler() {
