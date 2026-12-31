@@ -1,0 +1,8 @@
+{
+  "stop": [{ "matcher": "*", "hooks": [
+    { "command": "python3 .openhands/hooks/done_gate.py", "timeout": 120 } ] }],
+  "pre_tool_use": [{ "matcher": "terminal", "hooks": [
+    { "command": "python3 .openhands/hooks/guard.py", "timeout": 10 } ] }],
+  "session_start": [{ "matcher": "*", "hooks": [
+    { "command": "bash .openhands/hooks/seed_context.sh", "timeout": 20 } ] }]
+}

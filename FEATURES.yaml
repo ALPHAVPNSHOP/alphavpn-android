@@ -1,0 +1,263 @@
+version: 1
+repo: alphavpn-android
+features:
+  - id: client.onboarding
+    title: "Онбординг"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.splash
+    title: "SplashScreen"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.login.subscription
+    title: "Вход по subscription-ссылке"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.login.password
+    title: "Вход email+пароль через FastAPI"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.login.code
+    title: "Вход по короткому коду"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.login.qr
+    title: "Вход по QR"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.deeplink
+    title: "Deeplink и universal links"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.register
+    title: "Регистрация"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.password.recovery
+    title: "Восстановление пароля"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.2fa
+    title: "2FA/TOTP"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.tokens.refresh
+    title: "Refresh-токены и авто-логаут"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.multiacсcount
+    title: "Мультиаккаунт"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.hwid.bind
+    title: "Привязка HWID"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.devices
+    title: "Экран устройств с отзывом"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.biometric
+    title: "Биометрический лок"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.engine
+    title: "VpnEngine + Xray (VLESS+Reality, VMess, Trojan, SS)"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.service
+    title: "VpnService, TUN, tun2socks"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.foreground
+    title: "Foreground service с уведомлением о скорости и трафике"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.protect
+    title: "protect() сокетов и onRevoke"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.alwayson
+    title: "Always-on VPN"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.reconnect
+    title: "Реконнект при смене сети"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.doze
+    title: "Поведение в Doze"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.ipv6
+    title: "IPv6 в туннеле"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.mtu
+    title: "Настройка MTU"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.dns
+    title: "DNS без утечек"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.killswitch
+    title: "Kill switch"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.vpn.perapp
+    title: "Per-app туннелирование"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.tile
+    title: "Quick Settings Tile"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.shortcut
+    title: "Ярлык приложения"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.widget
+    title: "Glance-виджет"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.locations
+    title: "Экран локаций с флагами, пингом и нагрузкой"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.locations.favorites
+    title: "Избранное и недавние"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.locations.search
+    title: "Поиск и сортировка"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.locations.auto
+    title: "Авто-выбор лучшей локации"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.locations.switch
+    title: "Смена локации без разрыва"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.speedtest
+    title: "Тест скорости"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.routing.rules
+    title: "Правила маршрутизации (LAN, реклама, geo, кастом)"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.home.states
+    title: "Главный экран: idle/connecting/connected/error"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.home.metrics
+    title: "Аптайм, скорости, график трафика"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.quota
+    title: "Остаток квоты и дней"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.ip.beforeafter
+    title: "IP и страна до и после подключения"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.subscription.autorefresh
+    title: "Автообновление подписки через WorkManager"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.subscription.headers
+    title: "Разбор заголовков subscription-userinfo и announce"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.devices.limit
+    title: "Лимит устройств"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.plans
+    title: "Тариф и продление"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.promo
+    title: "Промокоды и рефералка"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.history
+    title: "История подключений"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.logs
+    title: "Лог с экспортом и маскированием"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.diagnostics
+    title: "Диагностика: пинг, DNS, утечки"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.socks
+    title: "Режим SOCKS"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.config.import
+    title: "Импорт конфига из буфера, файла, QR"
+    required: true
+    status: pending
+    evidence: []
+  - id: client.settings
+    title: "Настройки: темы, язык ru/en, автоподключение, уведомления"
+    required: true
+    status: pending
+    evidence: []

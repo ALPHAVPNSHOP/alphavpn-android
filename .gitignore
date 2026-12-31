@@ -23,3 +23,17 @@ apk/
 flutter_ui/.dart_tool/
 flutter_ui/pubspec.lock
 flutter_ui/shots/
+
+# Build outputs and secrets (never commit)
+*.apk
+*.aab
+*.jks
+*.keystore.bak
+.env
+.env.*
+__pycache__/
+*.pyc
+/openapi.json
+
+# Hook runtime state
+.openhands/state/
