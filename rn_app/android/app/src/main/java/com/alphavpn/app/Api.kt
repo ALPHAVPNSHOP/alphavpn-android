@@ -27,8 +27,10 @@ object Api {
     private const val UA = "AlphaVPN-Android/1.0"
 
     private fun open(path: String, method: String, token: String?, extra: Map<String, String>?): HttpURLConnection {
-        Hosts.ensure()
-        val c = URL(Hosts.base + path).openConnection() as HttpURLConnection
+        // Subscription URLs are absolute and already point at a host of their own.
+        val absolute = path.startsWith("http://") || path.startsWith("https://")
+        if (!absolute) Hosts.ensure()
+        val c = URL(if (absolute) path else Hosts.base + path).openConnection() as HttpURLConnection
         c.requestMethod = method
         c.connectTimeout = 15000
         c.readTimeout = 20000
