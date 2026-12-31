@@ -1,5 +1,18 @@
-export const VERSION_URL = 'https://alphavpnshop.ru/download/version.json';
-export const CONFIG_URL = 'https://alphavpnshop.ru/download/app-config.json';
+/** Запасной адрес: используется, пока ядро не сообщило выбранный рабочий хост. */
+export const DEFAULT_HOST = 'https://alphavpnshop.ru';
+
+export function versionUrl(base: string): string {
+  return `${base}/download/version.json`;
+}
+
+export function configUrl(base: string): string {
+  return `${base}/download/app-config.json`;
+}
+
+/** Манифест может отдавать APK относительным путём: тогда файл лежит на том же хосте. */
+export function absoluteUrl(base: string, url: string): string {
+  return url.startsWith('/') ? base + url : url;
+}
 
 export type VersionManifest = {
   version?: string;

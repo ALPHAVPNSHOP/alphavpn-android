@@ -14,11 +14,13 @@ import { useTheme } from '../theme/ThemeProvider';
 import { DISPLAY_FONT, RADIUS } from '../theme/theme';
 import { Bar, PrimaryButton } from '../ui/kit';
 import {
+  absoluteUrl,
   AppConfig,
   chooseManifest,
-  CONFIG_URL,
+  configUrl,
+  DEFAULT_HOST,
   UpdateTarget,
-  VERSION_URL,
+  versionUrl,
   VersionManifest,
   fetchJson,
   formatSize,
@@ -65,6 +67,7 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   const [manifest, setManifest] = useState<VersionManifest | null>(null);
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [version, setVersion] = useState<AppVersion>({});
+  const [host, setHost] = useState<string>(DEFAULT_HOST);
   const [progress, setProgress] = useState<number | null>(null);
   const [stage, setStage] = useState<InstallStage | null>(null);
   // Один и тот же этап не пересылаем повторно: окно установки переоткрывается.
@@ -77,10 +80,10 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
   // «Позже» уважаем до конца сеанса: иначе окно возвращается на каждый выход из приложения.
   const dismissed = useRef(false);
 
-  const target: UpdateTarget | null = useMemo(
-    () => (manifest ? pickTarget(manifest, version.abi ?? '') : null),
-    [manifest, version.abi],
-  );
+  const target: UpdateTarget | null = useMemo(() => {
+    const picked = manifest ? pickTarget(manifest, version.abi ?? '') : null;
+    return picked ? { ...picked, url: absoluteUrl(host, picked.url) } : null;
+  }, [manifest, version.abi, host]);
 
   const state = useMemo(
     () => updateState(version.code ?? 0, manifest, config),
@@ -89,9 +92,12 @@ export function UpdateProvider({ children }: { children: React.ReactNode }): Rea
 
   const load = useCallback(
     async (auto = true): Promise<{ available: boolean; label: string }> => {
+    // Манифест берём с рабочего адреса: основной домен может быть заблокирован.
+    const base = (await call<string>('base_url').catch(() => '')) || DEFAULT_HOST;
+    setHost(base);
     const [nextManifest, nextConfig, nextVersion] = await Promise.all([
-      fetchJson<VersionManifest>(VERSION_URL),
-      fetchJson<AppConfig>(CONFIG_URL),
+      fetchJson<VersionManifest>(versionUrl(base)),
+      fetchJson<AppConfig>(configUrl(base)),
       call<AppVersion>('app_version').catch(() => ({} as AppVersion)),
     ]);
     // Отчёт об установке: сервер видит, у кого приложение есть и с какой версией.

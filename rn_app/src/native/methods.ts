@@ -1,4 +1,5 @@
 export const METHODS = [
+  'base_url',
   'request_notification_permission',
   'notify_tunnel_drop',
   'haptic',

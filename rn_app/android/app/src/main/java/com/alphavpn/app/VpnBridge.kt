@@ -83,6 +83,8 @@ class VpnBridge(private val host: Host) {
 // Метки старта из JS: без них падение до первого экрана не видно.
 // Ссылка последнего узла: по ней интерфейс отмечает выбранный сервер.
 "last_link" -> promise.resolveAny(NativeApi.lastLink(ctx))
+// Рабочий адрес API: манифест обновлений и сам APK отдаёт тот же хост.
+"base_url" -> promise.resolveAny(Hosts.base)
 "boot_ok" -> {
     CrashDump.clear(ctx)
     promise.resolveAny(true)
