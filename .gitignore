@@ -1,20 +1,34 @@
-.gradle/
+# Build outputs
 build/
+.gradle/
+*.apk
+*.aab
 local.properties
+
+# Native Xray core is downloaded by .openhands/setup.sh, not stored in git
+app/libs/libv2ray.aar
+app/src/main/jni/hev-socks5-tunnel/
+
+# Secrets and signing material
+*.jks
+*.keystore
+!ci/debug.keystore
+.env
+.env.*
+
+# IDE
 .idea/
 *.iml
-# app/libs/*.aar
-!app/libs/hev-socks5-tunnel.aar
-app/src/main/jni/hev-socks5-tunnel/
-api-probe.txt
-/aar-check/
-/aar-classes/
-/aar-check.zip
-/aar-classes.zip
-/apk/
-/apk-extracted/
-/apk-check.zip
 
-# Не коммитить собранные APK
+# Large artefacts kept out of history
 apk/
-!app/libs/hev-socks5-tunnel.aar
+apk-extracted/
+apk-check.zip
+aar-check/
+aar-check.zip
+aar-classes/
+aar-classes.zip
+api-probe.txt
+
+# Generated verification reports
+.openhands/.gate.json
