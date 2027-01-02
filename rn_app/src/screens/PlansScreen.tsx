@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useAccount } from '../data/account';
+import { startPaymentPolling } from '../data/paymentPolling';
 import { track } from '../analytics/track';
 import { useNav } from '../nav';
 import { call } from '../native';
@@ -30,8 +31,6 @@ type Order = {
 
 type Payment = { order_id?: string; payment_url?: string; reused?: boolean };
 
-const PAID = ['paid', 'active', 'succeeded', 'provisioned'];
-
 export function PlansScreen(): React.JSX.Element {
   const { theme } = useTheme();
   const { pop } = useNav();
@@ -44,16 +43,21 @@ export function PlansScreen(): React.JSX.Element {
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  const cancelPolling = useRef<(() => void) | null>(null);
+  const mounted = useRef(true);
 
   const stopPolling = useCallback(() => {
-    if (timer.current) {
-      clearInterval(timer.current);
-      timer.current = null;
-    }
+    cancelPolling.current?.();
+    cancelPolling.current = null;
   }, []);
 
-  useEffect(() => stopPolling, [stopPolling]);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stopPolling();
+    };
+  }, [stopPolling]);
 
   const loadPlans = useCallback(async () => {
     setError(null);
@@ -101,27 +105,27 @@ export function PlansScreen(): React.JSX.Element {
 
   const watchOrder = useCallback(
     (orderId: string) => {
+      if (!mounted.current) return;
       stopPolling();
-      const startedAt = Date.now();
-      timer.current = setInterval(async () => {
-        try {
+      cancelPolling.current = startPaymentPolling({
+        check: async () => {
           const order = await call<Order>('check_order', { order_id: orderId });
-          const status = (order?.status ?? '').toLowerCase();
-          if (PAID.includes(status)) {
-            stopPolling();
-            await reload(true);
+          return order?.status ?? '';
+        },
+        onSettled: status => {
+          cancelPolling.current = null;
+          if (status === 'paid') {
             setNotice('Оплата прошла, подписка активна. Можно подключаться.');
-          } else if (['cancelled', 'failed', 'refunded'].includes(status)) {
-            stopPolling();
-            setError(`Заказ ${status === 'cancelled' ? 'отменён' : 'не прошёл'}. Попробуйте ещё раз.`);
-          } else if (Date.now() - startedAt > 180000) {
-            stopPolling();
-            setNotice('Платёж ещё обрабатывается. Вернитесь в раздел «Аккаунт» через пару минут.');
+            void reload(true).catch(() => {});
+          } else {
+            setError('Заказ ' + (status === 'cancelled' ? 'отменён' : 'не прошёл') + '. Попробуйте ещё раз.');
           }
-        } catch {
-          // сеть отвалилась — продолжаем ждать
-        }
-      }, 3000);
+        },
+        onTimeout: () => {
+          cancelPolling.current = null;
+          setNotice('Платёж ещё обрабатывается. Вернитесь в раздел «Аккаунт» через пару минут.');
+        },
+      });
     },
     [reload, stopPolling],
   );
@@ -131,6 +135,7 @@ export function PlansScreen(): React.JSX.Element {
       if (!selected) {
         throw new Error('Выберите тариф');
       }
+      stopPolling();
       const order = await call<Order>('create_order', {
         plan_id: selected,
         promo: promoPercent > 0 ? promo.trim().toUpperCase() : '',
